@@ -215,6 +215,7 @@ export function TopBar({
           <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 lg:order-3">
             <button
               type="button"
+              data-tour="audit-status"
               onClick={onOpenAuditPanel}
               aria-label={`Status audit ${auditStatus}`}
               className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${auditConfig.cls}`}

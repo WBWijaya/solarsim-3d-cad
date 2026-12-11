@@ -40,6 +40,71 @@ export function formatBatteryDisplayName(batt: BatterySpec): string {
   return `${batt.brand} ${batt.model}`;
 }
 
+export type PvTechnologyFilter = 'ALL' | 'PERC' | 'TOPCON' | 'BIFACIAL';
+
+export interface PvComparisonMeta {
+  powerWp: number;
+  technology: 'PERC' | 'TOPCon';
+  isBifacial: boolean;
+  efficiencyPct: number;
+  pricePerWpIdr: number;
+  areaM2: number;
+}
+
+export function isPvBifacial(pv: PVModuleSpec): boolean {
+  return pv.cellType.includes('Bifacial');
+}
+
+export function getPvTechnologyLabel(pv: PVModuleSpec): 'PERC' | 'TOPCon' {
+  return pv.cellType.includes('TOPCon') ? 'TOPCon' : 'PERC';
+}
+
+export function getPvComparisonMeta(pv: PVModuleSpec): PvComparisonMeta {
+  const areaM2 =
+    Math.round(pv.dimensionsM.length * pv.dimensionsM.width * 100) / 100;
+  return {
+    powerWp: pv.pmaxW,
+    technology: getPvTechnologyLabel(pv),
+    isBifacial: isPvBifacial(pv),
+    efficiencyPct: pv.efficiencyPct,
+    pricePerWpIdr: Math.round(pv.priceIdr / Math.max(1, pv.pmaxW)),
+    areaM2,
+  };
+}
+
+export interface InverterComparisonMeta {
+  powerKw: number;
+  topologyLabel: string;
+  phaseLabel: '1-Fasa' | '3-Fasa';
+  mpptCount: number;
+  maxDcVoltageV: number;
+  efficiencyPct: number;
+  pricePerKwIdr: number;
+}
+
+export function getInverterComparisonMeta(
+  inv: InverterSpec,
+): InverterComparisonMeta {
+  const powerKw = Math.round((inv.ratedAcPowerW / 1000) * 10) / 10;
+  return {
+    powerKw,
+    topologyLabel: formatTopologyLabel(inv.type),
+    phaseLabel: inv.phase === 3 ? '3-Fasa' : '1-Fasa',
+    mpptCount: inv.mpptCount,
+    maxDcVoltageV: inv.maxDcVoltageV,
+    efficiencyPct: inv.efficiencyPct,
+    pricePerKwIdr: Math.round(inv.priceIdr / Math.max(0.1, powerKw)),
+  };
+}
+
+export const PV_POWER_TIERS_WP = [410, 450, 500, 550, 580, 600, 650, 700] as const;
+
+export const INVERTER_POWER_TIERS_KW: Record<SystemTopology, readonly number[]> = {
+  ON_GRID: [2, 3, 5, 8, 10, 15, 20, 30, 50, 100, 125, 250, 500],
+  HYBRID: [3, 3.6, 5, 6, 8, 10, 12, 15, 20, 25, 30, 50],
+  OFF_GRID: [1.5, 3, 5, 8, 10, 15, 20],
+};
+
 export const SOLAR_CATALOG: SolarCatalog = {
   pvModules: [
     {
@@ -87,6 +152,75 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 20.8,
       priceIdr: 1450000,
       glbModelPath: '/models/pv/pv_panel_450wp.glb',
+    },
+    {
+      id: 'pv_jinko_450_topcon',
+      brand: 'JinkoSolar',
+      model: 'Tiger Neo JKM450N N-Type TOPCon 450 Wp',
+      cellType: 'N-Type TOPCon',
+      pmaxW: 450,
+      vmpV: 33.48,
+      impA: 13.44,
+      vocV: 40.17,
+      iscA: 14.08,
+      efficiencyPct: 22.5,
+      tempCoeffVoc: -0.25,
+      tempCoeffPmax: -0.29,
+      noctC: 45,
+      dimensionsM: {
+        length: 1.762,
+        width: 1.134,
+        thickness: 0.03,
+      },
+      weightKg: 21.0,
+      priceIdr: 1580000,
+      glbModelPath: '/models/pv/pv_panel_450wp.glb',
+    },
+    {
+      id: 'pv_longi_500_perc',
+      brand: 'LONGi',
+      model: 'Hi-MO 5m LR5-66HPH Mono PERC 500 Wp',
+      cellType: 'Monocrystalline PERC',
+      pmaxW: 500,
+      vmpV: 38.38,
+      impA: 13.03,
+      vocV: 45.55,
+      iscA: 13.9,
+      efficiencyPct: 21.3,
+      tempCoeffVoc: -0.265,
+      tempCoeffPmax: -0.34,
+      noctC: 45,
+      dimensionsM: {
+        length: 2.094,
+        width: 1.134,
+        thickness: 0.035,
+      },
+      weightKg: 25.3,
+      priceIdr: 1620000,
+      glbModelPath: '/models/pv/pv_panel_550wp.glb',
+    },
+    {
+      id: 'pv_trina_500_topcon',
+      brand: 'Trina Solar',
+      model: 'Vertex S+ NEG18R.28 TOPCon Bifacial 500 Wp',
+      cellType: 'N-Type TOPCon Bifacial',
+      pmaxW: 500,
+      vmpV: 44.3,
+      impA: 11.29,
+      vocV: 52.6,
+      iscA: 11.97,
+      efficiencyPct: 22.5,
+      tempCoeffVoc: -0.24,
+      tempCoeffPmax: -0.29,
+      noctC: 43,
+      dimensionsM: {
+        length: 1.961,
+        width: 1.134,
+        thickness: 0.03,
+      },
+      weightKg: 23.5,
+      priceIdr: 1720000,
+      glbModelPath: '/models/pv/pv_panel_550wp.glb',
     },
     {
       id: 'pv_jasolar_550',
@@ -158,6 +292,52 @@ export const SOLAR_CATALOG: SolarCatalog = {
       glbModelPath: '/models/pv/pv_panel_580wp.glb',
     },
     {
+      id: 'pv_longi_600_perc_bifacial',
+      brand: 'LONGi',
+      model: 'Hi-MO 5 LR5-72HBD Mono PERC Bifacial 600 Wp',
+      cellType: 'Monocrystalline PERC Bifacial',
+      pmaxW: 600,
+      vmpV: 44.65,
+      impA: 13.44,
+      vocV: 53.05,
+      iscA: 14.22,
+      efficiencyPct: 22.0,
+      tempCoeffVoc: -0.26,
+      tempCoeffPmax: -0.34,
+      noctC: 45,
+      dimensionsM: {
+        length: 2.278,
+        width: 1.134,
+        thickness: 0.03,
+      },
+      weightKg: 32.2,
+      priceIdr: 2080000,
+      glbModelPath: '/models/pv/pv_panel_580wp.glb',
+    },
+    {
+      id: 'pv_canadian_600_topcon',
+      brand: 'Canadian Solar',
+      model: 'TOPBiHiKu6 CS6W-600T N-Type TOPCon Bifacial 600 Wp',
+      cellType: 'N-Type TOPCon Bifacial',
+      pmaxW: 600,
+      vmpV: 44.4,
+      impA: 13.52,
+      vocV: 52.9,
+      iscA: 14.28,
+      efficiencyPct: 22.6,
+      tempCoeffVoc: -0.25,
+      tempCoeffPmax: -0.29,
+      noctC: 43,
+      dimensionsM: {
+        length: 2.278,
+        width: 1.134,
+        thickness: 0.03,
+      },
+      weightKg: 32.4,
+      priceIdr: 2150000,
+      glbModelPath: '/models/pv/pv_panel_580wp.glb',
+    },
+    {
       id: 'pv_trina_650',
       brand: 'Trina Solar',
       model: 'Vertex N DEG21C.20 Bifacial 650 Wp',
@@ -209,6 +389,26 @@ export const SOLAR_CATALOG: SolarCatalog = {
     // =========================================================================
     // ON-GRID (1-FASA & 3-FASA)
     // =========================================================================
+    {
+      id: 'inv_solis_2k_ongrid',
+      brand: 'Solis',
+      model: 'S6-GR1P2K On-Grid 2 kW',
+      type: 'ON_GRID',
+      phase: 1,
+      ratedAcPowerW: 2000,
+      maxSurgePowerW: 2200,
+      mpptCount: 1,
+      stringsPerMppt: 1,
+      maxDcVoltageV: 500,
+      mpptMinVoltageV: 60,
+      mpptMaxVoltageV: 450,
+      maxInputCurrentPerMpptA: 16.0,
+      maxIscPerMpptA: 22.0,
+      efficiencyPct: 97.3,
+      dimensionsM: { width: 0.31, height: 0.373, depth: 0.16 },
+      priceIdr: 5800000,
+      glbModelPath: '/models/bos/ongrid_inverter_3kw.glb',
+    },
     {
       id: 'inv_growatt_3k_ongrid',
       brand: 'Growatt',
@@ -450,6 +650,26 @@ export const SOLAR_CATALOG: SolarCatalog = {
       glbModelPath: '/models/bos/ongrid_inverter_100kw_3p.glb',
     },
     {
+      id: 'inv_sungrow_250k_ongrid',
+      brand: 'Sungrow',
+      model: 'SG250HX On-Grid 250 kW',
+      type: 'ON_GRID',
+      phase: 3,
+      ratedAcPowerW: 250000,
+      maxSurgePowerW: 275000,
+      mpptCount: 12,
+      stringsPerMppt: 2,
+      maxDcVoltageV: 1500,
+      mpptMinVoltageV: 450,
+      mpptMaxVoltageV: 1300,
+      maxInputCurrentPerMpptA: 30.0,
+      maxIscPerMpptA: 45.0,
+      efficiencyPct: 99.0,
+      dimensionsM: { width: 1.05, height: 0.85, depth: 0.37 },
+      priceIdr: 245000000,
+      glbModelPath: '/models/bos/central_inverter_500kw.glb',
+    },
+    {
       id: 'inv_sungrow_500k_utility',
       brand: 'Sungrow',
       model: 'SG500MX Central On-Grid 500 kW',
@@ -473,6 +693,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
     // =========================================================================
     // HYBRID (1-FASA & 3-FASA)
     // =========================================================================
+    {
+      id: 'inv_deye_3k_hybrid',
+      brand: 'Deye',
+      model: 'SUN-3K-SG04LP1 Hybrid 3 kW',
+      type: 'HYBRID',
+      phase: 1,
+      ratedAcPowerW: 3000,
+      maxSurgePowerW: 6000,
+      mpptCount: 1,
+      stringsPerMppt: 1,
+      maxDcVoltageV: 500,
+      mpptMinVoltageV: 125,
+      mpptMaxVoltageV: 425,
+      maxInputCurrentPerMpptA: 18.0,
+      maxIscPerMpptA: 24.0,
+      efficiencyPct: 97.6,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.33, height: 0.58, depth: 0.232 },
+      priceIdr: 12200000,
+      glbModelPath: '/models/bos/hybrid_inverter_5kw.glb',
+    },
     {
       id: 'inv_goodwe_3k_hybrid',
       brand: 'GoodWe',
@@ -516,6 +757,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
       glbModelPath: '/models/bos/hybrid_inverter_5kw.glb',
     },
     {
+      id: 'inv_deye_6k_hybrid',
+      brand: 'Deye',
+      model: 'SUN-6K-SG03LP1 Hybrid 6 kW',
+      type: 'HYBRID',
+      phase: 1,
+      ratedAcPowerW: 6000,
+      maxSurgePowerW: 12000,
+      mpptCount: 2,
+      stringsPerMppt: 1,
+      maxDcVoltageV: 500,
+      mpptMinVoltageV: 125,
+      mpptMaxVoltageV: 425,
+      maxInputCurrentPerMpptA: 18.0,
+      maxIscPerMpptA: 24.0,
+      efficiencyPct: 97.6,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.33, height: 0.58, depth: 0.232 },
+      priceIdr: 19200000,
+      glbModelPath: '/models/bos/hybrid_inverter_5kw.glb',
+    },
+    {
       id: 'inv_deye_8k_hybrid',
       brand: 'Deye',
       model: 'SUN-8K-SG01LP1 Hybrid 8 kW',
@@ -555,6 +817,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
       batteryVoltageV: 48,
       dimensionsM: { width: 0.415, height: 0.516, depth: 0.18 },
       priceIdr: 34000000,
+      glbModelPath: '/models/bos/hybrid_inverter_25kw_3p.glb',
+    },
+    {
+      id: 'inv_deye_12k_hybrid_3p',
+      brand: 'Deye',
+      model: 'SUN-12K-SG04LP3 Hybrid 12 kW',
+      type: 'HYBRID',
+      phase: 3,
+      ratedAcPowerW: 12000,
+      maxSurgePowerW: 24000,
+      mpptCount: 2,
+      stringsPerMppt: 2,
+      maxDcVoltageV: 800,
+      mpptMinVoltageV: 200,
+      mpptMaxVoltageV: 650,
+      maxInputCurrentPerMpptA: 26.0,
+      maxIscPerMpptA: 34.0,
+      efficiencyPct: 97.6,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.422, height: 0.702, depth: 0.281 },
+      priceIdr: 41000000,
       glbModelPath: '/models/bos/hybrid_inverter_25kw_3p.glb',
     },
     {
@@ -621,6 +904,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
       glbModelPath: '/models/bos/hybrid_inverter_25kw_3p.glb',
     },
     {
+      id: 'inv_deye_30k_hybrid_3p',
+      brand: 'Deye',
+      model: 'SUN-30K-SG01HP3 Hybrid 30 kW',
+      type: 'HYBRID',
+      phase: 3,
+      ratedAcPowerW: 30000,
+      maxSurgePowerW: 45000,
+      mpptCount: 3,
+      stringsPerMppt: 2,
+      maxDcVoltageV: 1000,
+      mpptMinVoltageV: 150,
+      mpptMaxVoltageV: 850,
+      maxInputCurrentPerMpptA: 36.0,
+      maxIscPerMpptA: 55.0,
+      efficiencyPct: 97.6,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.527, height: 0.894, depth: 0.294 },
+      priceIdr: 82000000,
+      glbModelPath: '/models/bos/hybrid_inverter_25kw_3p.glb',
+    },
+    {
       id: 'inv_deye_50k_hybrid_3p',
       brand: 'Deye',
       model: 'SUN-50K-SG01HP3 Hybrid 50 kW',
@@ -645,6 +949,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
     // =========================================================================
     // OFF-GRID (1-FASA & 3-FASA)
     // =========================================================================
+    {
+      id: 'inv_epever_1_5k_offgrid',
+      brand: 'EPEVER',
+      model: 'UP1500-M3222 Off-Grid 1.5 kW',
+      type: 'OFF_GRID',
+      phase: 1,
+      ratedAcPowerW: 1500,
+      maxSurgePowerW: 3000,
+      mpptCount: 1,
+      stringsPerMppt: 1,
+      maxDcVoltageV: 150,
+      mpptMinVoltageV: 60,
+      mpptMaxVoltageV: 120,
+      maxInputCurrentPerMpptA: 30.0,
+      maxIscPerMpptA: 40.0,
+      efficiencyPct: 93.0,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.305, height: 0.39, depth: 0.125 },
+      priceIdr: 4650000,
+      glbModelPath: '/models/bos/offgrid_inverter_3kw.glb',
+    },
     {
       id: 'inv_growatt_3k_offgrid',
       brand: 'Growatt',
@@ -688,6 +1013,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
       glbModelPath: '/models/bos/offgrid_inverter_5kw.glb',
     },
     {
+      id: 'inv_growatt_8k_offgrid',
+      brand: 'Growatt',
+      model: 'SPF 8000T DVM Off-Grid 8 kW',
+      type: 'OFF_GRID',
+      phase: 1,
+      ratedAcPowerW: 8000,
+      maxSurgePowerW: 16000,
+      mpptCount: 2,
+      stringsPerMppt: 2,
+      maxDcVoltageV: 450,
+      mpptMinVoltageV: 120,
+      mpptMaxVoltageV: 400,
+      maxInputCurrentPerMpptA: 24.0,
+      maxIscPerMpptA: 32.0,
+      efficiencyPct: 93.5,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.45, height: 0.62, depth: 0.2 },
+      priceIdr: 19800000,
+      glbModelPath: '/models/bos/offgrid_inverter_5kw.glb',
+    },
+    {
       id: 'inv_growatt_10k_offgrid',
       brand: 'Growatt',
       model: 'SPF 10000T DVM Off-Grid 10 kW',
@@ -727,6 +1073,27 @@ export const SOLAR_CATALOG: SolarCatalog = {
       batteryVoltageV: 48,
       dimensionsM: { width: 0.467, height: 0.612, depth: 0.242 },
       priceIdr: 78000000,
+      glbModelPath: '/models/bos/offgrid_inverter_5kw.glb',
+    },
+    {
+      id: 'inv_victron_20k_offgrid',
+      brand: 'Victron Energy',
+      model: 'Quattro 48/20000 Cluster Off-Grid 20 kW',
+      type: 'OFF_GRID',
+      phase: 3,
+      ratedAcPowerW: 20000,
+      maxSurgePowerW: 40000,
+      mpptCount: 4,
+      stringsPerMppt: 2,
+      maxDcVoltageV: 600,
+      mpptMinVoltageV: 120,
+      mpptMaxVoltageV: 500,
+      maxInputCurrentPerMpptA: 30.0,
+      maxIscPerMpptA: 40.0,
+      efficiencyPct: 95.5,
+      batteryVoltageV: 48,
+      dimensionsM: { width: 0.52, height: 0.65, depth: 0.26 },
+      priceIdr: 96000000,
       glbModelPath: '/models/bos/offgrid_inverter_5kw.glb',
     },
   ],
@@ -1291,7 +1658,7 @@ export const SOLAR_CATALOG: SolarCatalog = {
         'Tegangan Voc dingin yang melebihi Max DC Voltage inverter akan menghanguskan papan input dan membatalkan garansi pabrikan.',
       ],
       keySpecsSummary:
-        '3 kW - 500 kW | 1-Fasa 220V & 3-Fasa 380V | Efisiensi 93%-98.8% | Pure Sine Wave 50Hz',
+        '1.5 kW - 500 kW | 1-Fasa 220V & 3-Fasa 380V | Efisiensi 93%-99.0% | Pure Sine Wave 50Hz',
       relatedStandards: ['IEC 62109-1/2', 'IEC 61727', 'IEC 62116 (Anti-Islanding)'],
     },
 

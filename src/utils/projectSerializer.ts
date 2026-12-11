@@ -490,8 +490,29 @@ export function parseProjectJson(rawJson: string): ParseProjectResult {
   };
 }
 
+function sanitizeProjectFilenameBase(raw: string): string {
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/[^a-zA-Z0-9\s-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function getProjectFilename(
+  scenarioId: ScenarioId,
+  projectName?: string,
+  date: Date = new Date(),
+): string {
+  const preset = SCENARIO_PRESETS[scenarioId];
+  const defaultBase = `Proyek PLTS ${preset ? preset.name : 'SolarSim'}`;
+  const cleanBase =
+    sanitizeProjectFilenameBase(projectName?.trim() || defaultBase) ||
+    'Proyek PLTS';
+  return `${cleanBase} ${formatDateYmd(date)}.solarproj.json`;
+}
+
 /**
- * Mengunduh file .solarproj.json di browser.
+ * Mengunduh file .solarproj.json di browser dengan nama file rapi tanpa underscore.
  */
 export function downloadProjectFile(
   state: SolarSimulatorState,
@@ -499,10 +520,7 @@ export function downloadProjectFile(
   date: Date = new Date(),
 ): string {
   const json = serializeProject(state, projectName);
-  const safeBase = (projectName?.trim() || state.scenarioId)
-    .replace(/[^a-zA-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  const filename = `${safeBase}_${formatDateYmd(date)}.solarproj.json`;
+  const filename = getProjectFilename(state.scenarioId, projectName, date);
 
   if (typeof document !== 'undefined' && typeof Blob !== 'undefined') {
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });

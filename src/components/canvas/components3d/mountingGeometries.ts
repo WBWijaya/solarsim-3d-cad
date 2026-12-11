@@ -300,31 +300,32 @@ export function createEndClampGeometry(): THREE.BufferGeometry {
 
 /**
  * 9. MC4 CONNECTOR PAIR BODY (Pasangan konektor MC4 IP67 Jantan-Betina dalam 1 BufferGeometry hemat draw call)
- * Terdiri dari 2 konektor di x = -0.045 (+) dan +0.045 (-) lengkap dengan bodi PPO silinder, mur kelenjar kompresi atas/bawah, dan leher kabel.
+ * Terdiri dari 2 konektor di x = -0.04 (+) dan +0.04 (-) lengkap dengan bodi PPO silinder, mur kelenjar kompresi atas/bawah, dan leher kabel bawah.
+ * Posisi x sejajar presisi dengan 2 port gland bawah kiri DC Combiner Box (-0.12 & -0.04).
  */
 export function createMc4PairBodyGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  for (const mx of [-0.045, 0.045]) {
-    const body = new THREE.CylinderGeometry(0.0105, 0.0105, 0.068, 12);
+  for (const mx of [-0.04, 0.04]) {
+    const body = new THREE.CylinderGeometry(0.0105, 0.0105, 0.056, 12);
     body.translate(mx, 0, 0);
     parts.push(body);
 
-    const nutTop = new THREE.CylinderGeometry(0.0095, 0.0115, 0.018, 6);
-    nutTop.translate(mx, 0.04, 0);
+    const nutTop = new THREE.CylinderGeometry(0.0115, 0.0095, 0.014, 6);
+    nutTop.translate(mx, 0.033, 0);
     parts.push(nutTop);
 
-    const nutBot = new THREE.CylinderGeometry(0.0115, 0.0095, 0.018, 6);
-    nutBot.translate(mx, -0.04, 0);
+    const nutBot = new THREE.CylinderGeometry(0.0095, 0.0115, 0.015, 6);
+    nutBot.translate(mx, -0.033, 0);
     parts.push(nutBot);
 
-    const cableNeck = new THREE.CylinderGeometry(0.0046, 0.0046, 0.03, 8);
-    cableNeck.translate(mx, 0.06, 0);
+    const cableNeck = new THREE.CylinderGeometry(0.0052, 0.0052, 0.026, 8);
+    cableNeck.translate(mx, -0.052, 0);
     parts.push(cableNeck);
 
-    // Cincin pengunci snap-latch tengah pada sisi negatif (+0.045)
+    // Cincin pengunci snap-latch tengah pada sisi negatif (+0.04)
     if (mx > 0) {
-      const latchNeg = new THREE.CylinderGeometry(0.0135, 0.0135, 0.016, 12);
-      latchNeg.translate(mx, 0.004, 0);
+      const latchNeg = new THREE.CylinderGeometry(0.0135, 0.0135, 0.015, 12);
+      latchNeg.translate(mx, -0.004, 0);
       parts.push(latchNeg);
     }
   }

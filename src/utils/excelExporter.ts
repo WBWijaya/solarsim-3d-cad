@@ -1,5 +1,5 @@
 import XLSX from 'xlsx-js-style';
-import { formatTopologyLabel } from '@/data/catalog';
+import { SOLAR_CATALOG, formatTopologyLabel } from '@/data/catalog';
 import { SCENARIO_PRESETS } from '@/data/scenarios';
 import {
   getEffectivePvTiltDeg,
@@ -195,17 +195,20 @@ function formatDateYmd(date: Date = new Date()): string {
 
 function sanitizeScenarioFilename(scenarioId: ScenarioId): string {
   const preset = SCENARIO_PRESETS[scenarioId];
-  const rawName = preset ? preset.name : scenarioId;
+  const rawName = preset ? preset.name : 'PLTS';
   return rawName
-    .replace(/[^a-zA-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/_/g, ' ')
+    .replace(/[^a-zA-Z0-9\s-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function getExcelFilename(
   scenarioId: ScenarioId,
   date: Date = new Date(),
 ): string {
-  return `Desain_PLTS_${sanitizeScenarioFilename(scenarioId)}_${formatDateYmd(date)}.xlsx`;
+  const scenarioLabel = sanitizeScenarioFilename(scenarioId) || 'PLTS';
+  return `RAB PLTS ${scenarioLabel} ${formatDateYmd(date)}.xlsx`;
 }
 
 function setCell(
@@ -1243,12 +1246,15 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
     });
   } else {
     state.validationIssues.forEach((issue) => {
+      const componentLabel =
+        SOLAR_CATALOG.education[issue.componentId]?.name ??
+        issue.componentId.replace(/_/g, ' ');
       rows.push({
         kind: 'data',
         cols: [
           issue.title,
           formatSeverityLabel(issue.severity),
-          issue.componentId.replace(/_/g, ' '),
+          componentLabel,
           `${issue.message} Solusi: ${issue.recommendation}`,
         ],
       });
@@ -1498,7 +1504,7 @@ export function buildSolarWorkbook(state: SolarSimulatorState): XLSX.WorkBook {
 }
 
 /**
- * Mengunduh file Excel Desain_PLTS_[Skenario]_[YYYY-MM-DD].xlsx langsung di browser.
+ * Mengunduh file Excel RAB PLTS [Skenario] [YYYY-MM-DD].xlsx langsung di browser.
  */
 export function downloadSolarExcel(
   state: SolarSimulatorState,

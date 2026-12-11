@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import XLSX from 'xlsx-js-style';
 import { APPLIANCE_LIBRARY } from '@/data/appliances';
-import { SOLAR_CATALOG } from '@/data/catalog';
+import {
+  INVERTER_POWER_TIERS_KW,
+  PV_POWER_TIERS_WP,
+  SOLAR_CATALOG,
+  getInverterComparisonMeta,
+  getPvComparisonMeta,
+} from '@/data/catalog';
+import { SCENARIO_PRESETS } from '@/data/scenarios';
 import { SCENARIO_ROOF_LIMITS, useSolarStore } from '@/store/useSolarStore';
 import type { ScenarioId } from '@/types/solar';
 import {
@@ -13,6 +20,7 @@ import {
 import {
   PROJECT_FILE_FORMAT,
   PROJECT_FILE_VERSION,
+  getProjectFilename,
   parseProjectJson,
   serializeProject,
 } from '@/utils/projectSerializer';
@@ -275,9 +283,19 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     expect(sheet5['F26'].f).toBe('SUM(F2:F25)/1000');
     expect(sheet5['H26'].f).toBe('AVERAGE(H2:H25)');
 
-    // Cek format nama file ekspor
-    const filename = getExcelFilename('SCEN_HOUSE', new Date(2026, 11, 11));
-    expect(filename).toBe('Desain_PLTS_Rumah_Tinggal_2026-12-11.xlsx');
+    // Cek format nama file ekspor RAB bersih tanpa underscore
+    expect(getExcelFilename('SCEN_HOUSE', new Date(2026, 11, 11))).toBe(
+      'RAB PLTS Rumah Tinggal 2026-12-11.xlsx',
+    );
+    expect(getExcelFilename('SCEN_CLUSTER', new Date(2026, 11, 12))).toBe(
+      'RAB PLTS Perumahan 2026-12-12.xlsx',
+    );
+    expect(getExcelFilename('SCEN_INDUSTRY', new Date(2026, 11, 12))).toBe(
+      'RAB PLTS Industri Pabrik 2026-12-12.xlsx',
+    );
+    expect(getExcelFilename('SCEN_UTILITY', new Date(2026, 11, 12))).toBe(
+      'RAB PLTS Pembangkit PLTS 2026-12-12.xlsx',
+    );
   });
 
   it('projectSerializer menyimpan dan memuat .solarproj.json dengan validasi aman', () => {
@@ -515,23 +533,57 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
   });
 
   it('katalog V3 memiliki variasi perangkat & beban nyata lengkap dengan penamaan bersih tanpa garis bawah', () => {
-    // PV: 410 Wp - 700 Wp (minimal 6 varian)
-    expect(SOLAR_CATALOG.pvModules.length).toBeGreaterThanOrEqual(6);
-    expect(SOLAR_CATALOG.pvModules.some((p) => p.pmaxW === 410)).toBe(true);
-    expect(SOLAR_CATALOG.pvModules.some((p) => p.pmaxW === 700)).toBe(true);
+    // PV: 410 Wp - 700 Wp (mencakup PERC, TOPCon, dan Bifacial)
+    expect(SOLAR_CATALOG.pvModules.length).toBeGreaterThanOrEqual(10);
+    for (const wp of PV_POWER_TIERS_WP) {
+      expect(SOLAR_CATALOG.pvModules.some((p) => p.pmaxW === wp)).toBe(true);
+    }
+    expect(
+      SOLAR_CATALOG.pvModules.some((p) => p.cellType === 'Monocrystalline PERC'),
+    ).toBe(true);
+    expect(
+      SOLAR_CATALOG.pvModules.some((p) => p.cellType === 'N-Type TOPCon'),
+    ).toBe(true);
+    expect(
+      SOLAR_CATALOG.pvModules.some((p) => p.cellType.includes('Bifacial')),
+    ).toBe(true);
 
-    // Inverter: mencakup On-Grid, Hybrid, Off-Grid dari 3 kW hingga 500 kW
-    expect(SOLAR_CATALOG.inverters.length).toBeGreaterThanOrEqual(20);
-    expect(
-      SOLAR_CATALOG.inverters.some(
-        (inv) => inv.type === 'ON_GRID' && inv.ratedAcPowerW === 125000,
-      ),
-    ).toBe(true);
-    expect(
-      SOLAR_CATALOG.inverters.some(
-        (inv) => inv.type === 'HYBRID' && inv.ratedAcPowerW === 50000,
-      ),
-    ).toBe(true);
+    // Inverter: mencakup seluruh varian daya nyata On-Grid, Hybrid, Off-Grid
+    expect(SOLAR_CATALOG.inverters.length).toBeGreaterThanOrEqual(30);
+    for (const kw of INVERTER_POWER_TIERS_KW.ON_GRID) {
+      expect(
+        SOLAR_CATALOG.inverters.some(
+          (inv) =>
+            inv.type === 'ON_GRID' &&
+            Math.round(inv.ratedAcPowerW / 100) / 10 === kw,
+        ),
+      ).toBe(true);
+    }
+    for (const kw of INVERTER_POWER_TIERS_KW.HYBRID) {
+      expect(
+        SOLAR_CATALOG.inverters.some(
+          (inv) =>
+            inv.type === 'HYBRID' &&
+            Math.round(inv.ratedAcPowerW / 100) / 10 === kw,
+        ),
+      ).toBe(true);
+    }
+    for (const kw of INVERTER_POWER_TIERS_KW.OFF_GRID) {
+      expect(
+        SOLAR_CATALOG.inverters.some(
+          (inv) =>
+            inv.type === 'OFF_GRID' &&
+            Math.round(inv.ratedAcPowerW / 100) / 10 === kw,
+        ),
+      ).toBe(true);
+    }
+
+    // Metadata perbandingan ala HOMER valid
+    const samplePvMeta = getPvComparisonMeta(SOLAR_CATALOG.pvModules[0]);
+    expect(samplePvMeta.pricePerWpIdr).toBeGreaterThan(0);
+    expect(samplePvMeta.areaM2).toBeGreaterThan(0);
+    const sampleInvMeta = getInverterComparisonMeta(SOLAR_CATALOG.inverters[0]);
+    expect(sampleInvMeta.pricePerKwIdr).toBeGreaterThan(0);
 
     // Baterai: modular 2.4 kWh hingga rak komersial 102.4 kWh
     expect(SOLAR_CATALOG.batteries.length).toBeGreaterThanOrEqual(7);
@@ -646,5 +698,44 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     const parsedWb = XLSX.read(buffer, { type: 'buffer' });
     expect(parsedWb.Sheets[EXCEL_SHEET_NAMES.BOM]['H2'].f).toBe('E2*G2');
     expect(parsedWb.Sheets[EXCEL_SHEET_NAMES.LOADS]['H2'].f).toBe('C2*E2*F2');
+  });
+
+  it('penamaan skenario bahasa umum dan nama file proyek bebas underscore serta kode teknis', () => {
+    expect(SCENARIO_PRESETS.SCEN_HOUSE.name).toBe('Rumah Tinggal');
+    expect(SCENARIO_PRESETS.SCEN_CLUSTER.name).toBe('Perumahan');
+    expect(SCENARIO_PRESETS.SCEN_OFFICE.name).toBe('Gedung Kantor');
+    expect(SCENARIO_PRESETS.SCEN_INDUSTRY.name).toBe('Industri / Pabrik');
+    expect(SCENARIO_PRESETS.SCEN_UTILITY.name).toBe('Pembangkit PLTS');
+
+    const techCodeRegex = /\b(WARN_|ERR_|SCEN_)[A-Z0-9_]*\b/;
+    const testDate = new Date(2026, 11, 12);
+    const scenarios: ScenarioId[] = [
+      'SCEN_HOUSE',
+      'SCEN_CLUSTER',
+      'SCEN_OFFICE',
+      'SCEN_INDUSTRY',
+      'SCEN_UTILITY',
+    ];
+
+    for (const id of scenarios) {
+      const preset = SCENARIO_PRESETS[id];
+      expect(preset.name).not.toMatch(techCodeRegex);
+      expect(preset.subtitle).not.toMatch(techCodeRegex);
+
+      const excelName = getExcelFilename(id, testDate);
+      expect(excelName).not.toContain('_');
+      expect(excelName).not.toMatch(techCodeRegex);
+
+      const projName = getProjectFilename(id, undefined, testDate);
+      expect(projName).not.toContain('_');
+      expect(projName).not.toMatch(techCodeRegex);
+    }
+
+    expect(
+      getProjectFilename('SCEN_UTILITY', undefined, testDate),
+    ).toBe('Proyek PLTS Pembangkit PLTS 2026-12-12.solarproj.json');
+    expect(
+      getProjectFilename('SCEN_OFFICE', 'Kantor_Cabang__Bandung', testDate),
+    ).toBe('Kantor Cabang Bandung 2026-12-12.solarproj.json');
   });
 });

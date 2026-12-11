@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
-export const TOUR_STORAGE_KEY = 'solarsim_tour_done_v4';
+export const TOUR_STORAGE_KEY = 'solarsim_tour_done_v5';
 
 interface TourStep {
   target: string;
@@ -13,39 +13,33 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     target: '[data-tour="scenario-nav"]',
-    title: 'Pilih Skenario',
+    title: 'Pilih Bangunan & Sistem',
     description:
-      'Ganti skala proyek: Rumah, Perumahan, Kantor, Industri, atau Pembangkit.',
-  },
-  {
-    target: '[data-tour="view-dropdown"]',
-    title: 'Pilih Sudut View',
-    description:
-      'Ubah sudut kamera (Isometrik, Tampak Atas, Area Atap, Ruang Inverter & Panel, Exploded) atau aktifkan Auto-Rotasi.',
+      'Mulai dengan memilih skala bangunan (Rumah, Perumahan, Kantor, Industri, atau Pembangkit), lalu tentukan sistem On-Grid, Hybrid, atau Off-Grid di panel kiri.',
   },
   {
     target: '[data-tour="config-btn"]',
-    title: 'Atur Perangkat & Beban',
+    title: 'Isi Daftar Beban Listrik',
     description:
-      'Buka panel kiri untuk ubah tipe atap, daftar beban listrik, panel surya, inverter, dan harga RAB.',
+      'Buka panel kiri ke tab 2. Beban untuk mengisi pemakaian harian atau alat listrik agar target kapasitas kWp, inverter, dan baterai terhitung otomatis.',
   },
   {
-    target: '[data-tour="time-slider"]',
-    title: 'Simulasi Siang-Malam',
+    target: '[data-tour="audit-status"]',
+    title: 'Pilih Perangkat Hingga Status Aman',
     description:
-      'Geser jam atau tekan Play untuk melihat arah matahari, bayangan, dan aliran daya 24 jam.',
+      'Bandingkan modul PV, inverter, dan baterai di tab 3. Perangkat (atau klik Auto-Sizing) sampai status audit kelistrikan di sini aman (LOLOS).',
   },
   {
-    target: '[data-tour="inspector-btn"]',
-    title: 'Cek Komponen',
+    target: '[data-tour="view-dropdown"]',
+    title: 'Cek Tata Letak, Kabel & Simulasi 24j',
     description:
-      'Klik komponen di 3D atau buka panel kanan untuk melihat fungsi alat, saklar proteksi, dan audit.',
+      'Lewat dropdown View, tinjau array atap, jalur kabel nyata di Ruang Inverter & Panel, atau Exploded View, lalu geser jam untuk simulasi 24 jam.',
   },
   {
     target: '[data-tour="export-rab"]',
-    title: 'Cetak / Export RAB',
+    title: 'Pelajari Edukasi & Unduh RAB (.xlsx)',
     description:
-      'Unduh tabel rincian biaya (RAB) dan simulasi kelistrikan dalam format Excel di sini.',
+      'Klik komponen 3D atau buka tab Edukasi di panel kanan untuk mempelajari fungsi alat, lalu unduh rincian biaya lengkap lewat tombol Export RAB (.xlsx).',
   },
 ];
 
@@ -128,8 +122,8 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
   const isLast = stepIdx === TOUR_STEPS.length - 1;
 
   // Hitung posisi bubble yang selalu aman di dalam viewport (termasuk 375px mobile)
-  const bubbleWidth = Math.min(312, Math.max(240, viewport.w - 24));
-  const estBubbleHeight = 168;
+  const bubbleWidth = Math.min(324, Math.max(248, viewport.w - 24));
+  const estBubbleHeight = 188;
   const margin = 12;
 
   let bubbleLeft = Math.round((viewport.w - bubbleWidth) / 2);
@@ -185,7 +179,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
           {/* Backdrop tipis; klik di luar menutup panduan */}
           <div
             onClick={onClose}
-            className="fixed inset-0 bg-black/25 backdrop-blur-[1px] dark:bg-black/45"
+            className="fixed inset-0 bg-black/30 dark:bg-black/50"
           />
 
           {/* Sorotan cincin di sekitar kontrol target */}

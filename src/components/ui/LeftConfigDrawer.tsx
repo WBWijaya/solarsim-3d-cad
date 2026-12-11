@@ -26,6 +26,7 @@ import {
 } from '@/store/useSolarStore';
 import type { BOMItem, LoadApplianceItem } from '@/types/solar';
 import { downloadSolarExcel } from '@/utils/excelExporter';
+import { InverterSelector, PvModuleSelector } from './EquipmentSelectors';
 import {
   APPLIANCE_CATEGORY_LABELS,
   BOM_CATEGORY_ORDER,
@@ -1173,36 +1174,23 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                   </div>
 
                   {/* PV, Inverter, SCC, Baterai */}
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     <div>
-                      <label
-                        htmlFor="pv-module-select"
-                        className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                      >
-                        Modul Panel Surya (PV)
-                      </label>
-                      <select
-                        id="pv-module-select"
-                        value={selectedPvId}
-                        onChange={(e) => setSelectedPvId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                      >
-                        {SOLAR_CATALOG.pvModules.map((pv) => (
-                          <option key={pv.id} value={pv.id}>
-                            {pv.brand} {pv.model} · {pv.pmaxW} Wp · efisiensi {pv.efficiencyPct}%
-                          </option>
-                        ))}
-                      </select>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Modul Panel Surya (PV) - HOMER
+                      </p>
+                      <PvModuleSelector
+                        selectedPvId={selectedPvId}
+                        onSelectPv={setSelectedPvId}
+                        compact
+                      />
                     </div>
 
                     <div>
-                      <div className="mb-1 flex items-center justify-between">
-                        <label
-                          htmlFor="inverter-select"
-                          className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
-                        >
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                           Inverter ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
-                        </label>
+                        </p>
                         <div className="flex items-center gap-1">
                           <span className="text-[10px] text-zinc-500">Unit:</span>
                           <button
@@ -1227,20 +1215,12 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                           </button>
                         </div>
                       </div>
-                      <select
-                        id="inverter-select"
-                        value={selectedInverterId}
-                        onChange={(e) => setSelectedInverterId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-                      >
-                        {SOLAR_CATALOG.inverters.map((inv) => (
-                          <option key={inv.id} value={inv.id}>
-                            {inv.brand} {inv.model} (
-                            {(inv.ratedAcPowerW / 1000).toFixed(0)} kW,{' '}
-                            {inv.type === 'ON_GRID' ? 'On-Grid' : inv.type === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
-                          </option>
-                        ))}
-                      </select>
+                      <InverterSelector
+                        selectedInverterId={selectedInverterId}
+                        topology={topology}
+                        onSelectInverter={setSelectedInverterId}
+                        compact
+                      />
                     </div>
 
                     {topology === 'OFF_GRID' && (

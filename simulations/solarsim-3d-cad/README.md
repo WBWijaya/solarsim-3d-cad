@@ -6,7 +6,7 @@ Technical guide for the interactive **React Three Fiber + Three.js** 3D Solar PV
 
 | Entry | Live URL | URL Path | Behavior |
 | :--- | :--- | :--- | :--- |
-| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`) and onboarding tour over the live 3D scene before entering the full CAD HUD |
+| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`, with automatic WebGL pause) and 5-step onboarding tour over the live 3D scene before entering the full CAD HUD |
 | **Standalone 3D Viewport** | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace |
 
 Run standalone mode locally:
@@ -26,7 +26,7 @@ npm run dev:simulation
 | `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), 3D Sun sphere + halo + solar arc, and directional shadow casting |
 | `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`) plus macro zoom (`getComponentFocusPose`) down to `0.32 m` |
 | `ComponentFocusBeacon.tsx` | Animated 3D target reticle and highlight ring when inspecting any of the 19 educational components |
-| `PowerCableFlow.tsx` | Semantic color-coded 3D energy flow tubes (DC PV `#F59E0B`, DC Battery `#10B981`, AC Load `#06B6D4`, Grid PLN `#8B5CF6`, Fault `#EF4444`) |
+| `PowerCableFlow.tsx` | Physical 3D cable routing & semantic energy flow tubes (PV string conduits, drip loops, MC4 drops, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
 | `sceneLayout.ts` | Parametric placement coordinates, roof slope decoupling (`roofTiltDeg` vs `pvTiltDeg`), and BOS equipment room layout |
 | `textures.ts` | Procedural `CanvasTexture` generators for solar cells, galvanized steel, concrete, asphalt, and metallic equipment markings |
 
@@ -51,7 +51,13 @@ All 19 educational components are rendered procedurally in 3D with named hierarc
 | Scenario Key | Scale | Mounting Type | Key Architectural & Shading Features |
 | :--- | :--- | :--- | :--- |
 | `SCEN_HOUSE` | Residential (1.3 - 10 kWp) | `PITCHED_METAL` / `PITCHED_TILE` | 2-story tropical house, movable shade tree, `L-Feet` or `Tile Hook` mounting |
-| `SCEN_CLUSTER` | Microgrid (15 - 60 kWp) | `PITCHED_TILE` | 7-house cluster along asphalt road and sidewalk corridor, 7 PJU street lamps, central Power House |
-| `SCEN_OFFICE` | Commercial (20 - 150 kWp) | `FLAT_CONCRETE` | 3-story office building, rooftop parapet, lobby atrium, HVAC chillers, ballasted tilt racks |
-| `SCEN_INDUSTRY` | Industrial (150 kWp - 1 MWp) | `STANDING_SEAM` | Wide-span warehouse roof, skylights, maintenance walkway, standing seam clamps, MDP room |
-| `SCEN_UTILITY` | Utility (> 1 MWp) | `GROUND_MOUNT` | Fenced solar farm, grounded galvanized steel piles, optional single-axis tracker, central inverter station |
+| `SCEN_CLUSTER` | Perumahan (15 - 60 kWp) | `PITCHED_TILE` | 7-house cluster along asphalt road and sidewalk corridor, 7 PJU street lamps, central Power House |
+| `SCEN_OFFICE` | Gedung Kantor (20 - 150 kWp) | `FLAT_CONCRETE` | 3-story office building, rooftop parapet, lobby atrium, HVAC chillers, ballasted tilt racks |
+| `SCEN_INDUSTRY` | Industri / Pabrik (150 kWp - 1 MWp) | `STANDING_SEAM` | Wide-span warehouse roof, skylights, maintenance walkway, standing seam clamps, MDP room |
+| `SCEN_UTILITY` | Pembangkit PLTS (> 1 MWp) | `GROUND_MOUNT` | Fenced solar farm, grounded galvanized steel piles, 20 kV transformer + SUTM gantry, optional single-axis tracker |
+
+---
+
+<p align="right">
+  <sub>Pre-Release <code>v0.5.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+</p>

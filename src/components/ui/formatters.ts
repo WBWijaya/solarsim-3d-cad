@@ -60,7 +60,7 @@ export const SCENARIO_OPTIONS: Array<{
   {
     id: 'SCEN_CLUSTER',
     shortLabel: 'Perumahan',
-    fullLabel: 'Perumahan Komunal',
+    fullLabel: 'Perumahan',
     capacityRange: '15 - 60 kWp',
   },
   {
@@ -78,7 +78,7 @@ export const SCENARIO_OPTIONS: Array<{
   {
     id: 'SCEN_UTILITY',
     shortLabel: 'Pembangkit',
-    fullLabel: 'Pembangkit Utilitas',
+    fullLabel: 'Pembangkit PLTS',
     capacityRange: '500 kWp - 1 MWp+',
   },
 ];

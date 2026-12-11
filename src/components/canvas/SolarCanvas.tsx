@@ -33,21 +33,31 @@ export interface SolarSimPerfTelemetry {
   drawCalls: number;
   triangles: number;
   fps: number;
+  paused?: boolean;
+}
+
+export interface SolarCanvasProps {
+  /** Jika true, loop WebGL dijeda (frameloop="never") agar Wizard ringan & responsif */
+  isWizardOpen?: boolean;
+  /** Alias eksplisit untuk menjeda loop WebGL */
+  paused?: boolean;
 }
 
 declare global {
   interface Window {
     __SOLARSIM_PERF__?: SolarSimPerfTelemetry;
+    __SOLARSIM_CANVAS_PAUSED__?: boolean;
   }
 }
 
-function PerfTelemetryBridge() {
-  const { gl } = useThree();
+function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
+  const { gl, invalidate } = useThree();
   const framesRef = useRef(0);
   const lastSampleRef = useRef(performance.now());
   const fpsRef = useRef(60);
 
   useFrame(() => {
+    if (isPaused) return;
     framesRef.current += 1;
     const now = performance.now();
     const elapsed = now - lastSampleRef.current;
@@ -63,6 +73,7 @@ function PerfTelemetryBridge() {
         drawCalls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
         fps: fpsRef.current,
+        paused: false,
       };
     }
   });
@@ -76,6 +87,24 @@ function PerfTelemetryBridge() {
       }
     };
   }, [gl]);
+
+  // Saat keluar dari mode jeda (Wizard ditutup), picu frame segar segera & reset timer FPS
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__SOLARSIM_CANVAS_PAUSED__ = isPaused;
+      if (isPaused && window.__SOLARSIM_PERF__) {
+        window.__SOLARSIM_PERF__ = {
+          ...window.__SOLARSIM_PERF__,
+          paused: true,
+        };
+      }
+    }
+    if (!isPaused) {
+      framesRef.current = 0;
+      lastSampleRef.current = performance.now();
+      invalidate();
+    }
+  }, [isPaused, invalidate]);
 
   return null;
 }
@@ -268,7 +297,7 @@ function CadStudioFloor({
   );
 }
 
-function SolarSceneContent() {
+function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
@@ -408,15 +437,33 @@ function SolarSceneContent() {
       <CameraRig />
 
       {/* 7. Telemetri Performa WebGL untuk QA */}
-      <PerfTelemetryBridge />
+      <PerfTelemetryBridge isPaused={isPaused} />
     </>
   );
 }
 
-export function SolarCanvas() {
+export function SolarCanvas({ isWizardOpen, paused }: SolarCanvasProps = {}) {
   const [dpr, setDpr] = useState<[number, number]>([1, 2]);
   const themeMode = useSolarStore((s) => s.themeMode);
+  const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
+
+  // Jeda WebGL sepenuhnya saat Wizard terbuka (via prop maupun store !hasCompletedWizard)
+  const isPaused = Boolean(paused ?? isWizardOpen ?? !hasCompletedWizard);
+  // Tunda mount scene WebGL berat sampai pengguna pertama kali menutup Wizard agar klik Skenario/Beban/Perangkat 0% lag
+  const [hasActivatedScene, setHasActivatedScene] = useState<boolean>(() => !isPaused);
+
+  useEffect(() => {
+    if (!isPaused && !hasActivatedScene) {
+      setHasActivatedScene(true);
+    }
+  }, [isPaused, hasActivatedScene]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__SOLARSIM_CANVAS_PAUSED__ = isPaused;
+    }
+  }, [isPaused]);
 
   useEffect(() => {
     return () => {
@@ -424,30 +471,56 @@ export function SolarCanvas() {
     };
   }, []);
 
+  // Ambil pose kamera awal sesuai skenario final pilihan user di Wizard saat pertama kali masuk Studio 3D
+  const initialCameraPos = useMemo<[number, number, number]>(() => {
+    if (!hasActivatedScene) return [16.0, 11.4, 17.5];
+    const currentScenario = useSolarStore.getState().scenarioId;
+    return getScenarioLayout(currentScenario).cameras.ISO.position;
+  }, [hasActivatedScene]);
+
   return (
     <div
       className={`relative h-full w-full select-none ${
         themeMode === 'light' ? 'bg-[#F4F4F2]' : 'bg-[#111113]'
       }`}
+      data-webgl-paused={isPaused ? 'true' : 'false'}
     >
-      <Canvas
-        shadows
-        dpr={dpr}
-        camera={{ position: [16.0, 11.4, 17.5], fov: 40, near: 0.15, far: 480 }}
-        gl={{
-          antialias: true,
-          powerPreference: 'high-performance',
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: themeMode === 'light' ? 1.02 : 1.08,
-        }}
-        onPointerMissed={() => setSelectedComponent3D(null)}
-      >
-        <PerformanceMonitor
-          onDecline={() => setDpr([1, 1.25])}
-          onIncline={() => setDpr([1, 2])}
+      {!hasActivatedScene ? (
+        /* Latar Studio CAD ringan bebas GPU selama Wizard awal aktif */
+        <div
+          aria-hidden="true"
+          className="h-full w-full"
+          style={{
+            backgroundImage:
+              themeMode === 'light'
+                ? 'linear-gradient(to right, rgba(161,161,170,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(161,161,170,0.16) 1px, transparent 1px)'
+                : 'linear-gradient(to right, rgba(63,63,70,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(63,63,70,0.28) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+          }}
         />
-        <SolarSceneContent />
-      </Canvas>
+      ) : (
+        <Canvas
+          frameloop={isPaused ? 'never' : 'always'}
+          shadows
+          dpr={dpr}
+          camera={{ position: initialCameraPos, fov: 40, near: 0.15, far: 480 }}
+          gl={{
+            antialias: true,
+            powerPreference: 'high-performance',
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: themeMode === 'light' ? 1.02 : 1.08,
+          }}
+          onPointerMissed={() => setSelectedComponent3D(null)}
+        >
+          {!isPaused && (
+            <PerformanceMonitor
+              onDecline={() => setDpr([1, 1.25])}
+              onIncline={() => setDpr([1, 2])}
+            />
+          )}
+          <SolarSceneContent isPaused={isPaused} />
+        </Canvas>
+      )}
     </div>
   );
 }

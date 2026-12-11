@@ -341,10 +341,10 @@ export function getComponentFocusPose(params: {
 
     switch (componentId) {
       case 'mc4_connector':
-        // Pasangan konektor MC4+ & MC4- terpasang persis di bagian atas/bawah DC Combiner Box
+        // Pasangan konektor MC4+ & MC4- terpasang persis di port gland bawah kiri DC Combiner Box
         baseLocal = layout.bosLocal.combiner;
-        subOffset = [0, 0.23, 0.05];
-        camOffset = [0.16, 0.1, 0.56];
+        subOffset = [-0.08, -0.24, 0.028];
+        camOffset = [0.14, -0.06, 0.56];
         beaconRadius = 0.09;
         beaconColor = '#D97706';
         break;

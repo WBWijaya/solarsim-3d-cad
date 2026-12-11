@@ -120,6 +120,7 @@ export default function App() {
 
   const themeMode = useSolarStore((s) => s.themeMode);
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
+  const isWizardOpen = !hasCompletedWizard;
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const prevSelectedRef = useRef<string | null>(selectedComponent3D);
 
@@ -199,16 +200,14 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative h-screen w-screen overflow-hidden bg-[#F8F8F7] text-[#111113] transition-colors duration-200 select-none dark:bg-[#111113] dark:text-[#FAFAFA]">
-        {/* Layer 0: Viewport 3D CAD Penuh (ter-blur lembut saat Wizard aktif) */}
+        {/* Layer 0: Viewport 3D CAD Penuh (dijeda otomatis saat Wizard terbuka agar GPU ringan) */}
         <main
-          className={`h-full w-full transition-all duration-300 ${
-            !hasCompletedWizard ? 'scale-[1.01] blur-[3px]' : ''
-          }`}
+          className="h-full w-full"
           aria-label="Viewport 3D SolarSim CAD"
         >
           <WebGLErrorBoundary>
             <Suspense fallback={<CanvasFallback />}>
-              <SolarCanvas />
+              <SolarCanvas isWizardOpen={isWizardOpen} />
             </Suspense>
           </WebGLErrorBoundary>
         </main>

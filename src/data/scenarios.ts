@@ -4,7 +4,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
   SCEN_HOUSE: {
     id: 'SCEN_HOUSE',
     name: 'Rumah Tinggal',
-    subtitle: 'Rumah Tropis 2 Lantai - Hybrid 1-Fasa 220V + Baterai LiFePO4',
+    subtitle: 'Rumah 2 Lantai - Hybrid 1-Fasa 220V + Baterai LiFePO4',
     capacityRangeLabel: '1.3 kWp - 10 kWp',
     defaultTopology: 'HYBRID',
     defaultRoofType: 'PITCHED_METAL',
@@ -103,8 +103,8 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
 
   SCEN_CLUSTER: {
     id: 'SCEN_CLUSTER',
-    name: 'Perumahan Komunal',
-    subtitle: 'Klaster 6 Rumah - Centralized Hybrid Microgrid 3-Fasa 380V',
+    name: 'Perumahan',
+    subtitle: 'Komplek 6 Rumah - Sistem Hybrid Terpusat 3-Fasa 380V',
     capacityRangeLabel: '15 kWp - 60 kWp',
     defaultTopology: 'HYBRID',
     defaultRoofType: 'PITCHED_TILE',
@@ -134,7 +134,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
       },
       {
         id: 'cluster_ac',
-        name: 'AC 1 PK (Klaster 6 Rumah)',
+        name: 'AC 1 PK (6 Rumah)',
         category: 'cooling',
         ratedWatt: 800,
         surgeMultiplier: 2.5,
@@ -204,7 +204,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
   SCEN_OFFICE: {
     id: 'SCEN_OFFICE',
     name: 'Gedung Kantor',
-    subtitle: 'Komersial 3 Lantai - Dak Beton Ballast On-Grid 3-Fasa 380V',
+    subtitle: 'Gedung 3 Lantai - Dak Beton On-Grid 3-Fasa 380V',
     capacityRangeLabel: '20 kWp - 150 kWp',
     defaultTopology: 'ON_GRID',
     defaultRoofType: 'FLAT_CONCRETE',
@@ -326,7 +326,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
   SCEN_INDUSTRY: {
     id: 'SCEN_INDUSTRY',
     name: 'Industri / Pabrik',
-    subtitle: 'Gudang Bentang Lebar - Standing Seam Clamp On-Grid 100 kW 3-Fasa',
+    subtitle: 'Atap Pabrik Bentang Lebar - On-Grid 100 kW 3-Fasa',
     capacityRangeLabel: '100 kWp - 1 MWp',
     defaultTopology: 'ON_GRID',
     defaultRoofType: 'STANDING_SEAM',
@@ -403,8 +403,8 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
 
   SCEN_UTILITY: {
     id: 'SCEN_UTILITY',
-    name: 'Pembangkit Utilitas',
-    subtitle: 'Solar Farm Ground-Mount - Central Inverter 500 kW Blok Modular',
+    name: 'Pembangkit PLTS',
+    subtitle: 'Lahan Terbuka - Inverter Sentral 500 kW Skala Besar',
     capacityRangeLabel: '500 kWp - 1 MWp+',
     defaultTopology: 'ON_GRID',
     defaultRoofType: 'GROUND_MOUNT',
@@ -423,7 +423,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
     defaultAppliances: [
       {
         id: 'util_feeder_chiller',
-        name: 'Beban Feeder Kawasan - Chiller & HVAC',
+        name: 'Beban Kawasan - Pendingin & Tata Udara',
         category: 'cooling',
         ratedWatt: 15000,
         surgeMultiplier: 2.5,
@@ -434,7 +434,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
       },
       {
         id: 'util_feeder_machinery',
-        name: 'Beban Feeder Kawasan - Mesin Produksi',
+        name: 'Beban Kawasan - Mesin Produksi',
         category: 'industrial_machinery',
         ratedWatt: 12000,
         surgeMultiplier: 2.0,
@@ -445,7 +445,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
       },
       {
         id: 'util_feeder_compressor',
-        name: 'Beban Feeder Kawasan - Kompresor & Pompa',
+        name: 'Beban Kawasan - Kompresor & Pompa',
         category: 'industrial_machinery',
         ratedWatt: 7500,
         surgeMultiplier: 4.5,
@@ -456,7 +456,7 @@ export const SCENARIO_PRESETS: Record<ScenarioId, ScenarioPreset> = {
       },
       {
         id: 'util_aux_lighting',
-        name: 'Penerangan Gardu & Kawasan Utilitas',
+        name: 'Penerangan Gardu & Area Pembangkit',
         category: 'lighting',
         ratedWatt: 150,
         surgeMultiplier: 1.0,

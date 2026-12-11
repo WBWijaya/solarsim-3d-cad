@@ -176,31 +176,31 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
         )}
       </group>
 
-      {/* 6. Cable_Glands_PG11 (1 draw call) */}
+      {/* 6. Cable_Glands_PG11 (4 port bawah: 2 input MC4 kiri + 2 output DC kanan, 1 draw call) */}
       <mesh
         name="Cable_Glands_PG11"
         geometry={glandsGeo}
-        position={[0, -boxH / 2 - 0.018, 0]}
+        position={[0, -boxH / 2 - 0.018, 0.025]}
       >
         <meshStandardMaterial color="#334155" roughness={0.5} />
       </mesh>
 
-      {/* 6b. MC4_Input_Connectors (Pasangan Konektor MC4 IP67 Detail: hanya 2 draw calls) */}
+      {/* 6b. MC4_Input_Connectors (Pasangan Konektor MC4 IP67 di port gland bawah kiri: 2 draw calls) */}
       <group
         name="MC4_Input_Connectors"
-        position={[0, boxH / 2 + 0.04, 0.04]}
+        position={[-0.08, -boxH / 2 - 0.046, 0.025]}
         onClick={(e) => {
           e.stopPropagation();
           setSelectedComponent3D('mc4_connector');
         }}
       >
-        {/* Bodi PPO isolasi utama + mur kelenjar kompresi IP67 + leher kabel (1 draw call) */}
+        {/* Bodi PPO isolasi utama + mur kelenjar kompresi IP67 + leher kabel bawah (1 draw call) */}
         <mesh geometry={mc4BodyGeo}>
           <meshStandardMaterial color="#18181b" roughness={0.42} metalness={0.14} />
         </mesh>
-        {/* Cincin polaritas merah (+) pada snap-latch konektor positif */}
-        <mesh position={[-0.045, 0.004, 0]}>
-          <cylinderGeometry args={[0.0138, 0.0138, 0.016, 12]} />
+        {/* Cincin polaritas merah (+) pada snap-latch konektor positif (-0.04 lokal = -0.12 box) */}
+        <mesh position={[-0.04, -0.004, 0]}>
+          <cylinderGeometry args={[0.0138, 0.0138, 0.015, 12]} />
           <meshStandardMaterial color="#dc2626" roughness={0.35} />
         </mesh>
       </group>

@@ -249,27 +249,23 @@ function BosMountingWall({
 
   const conduits = useMemo<BoxTransform[]>(
     () => [
-      // Cable tray galvanis horizontal atas (dari PV array & antar panel)
-      { pos: [0, 2.28, 0.035], scale: [width - 0.36, 0.075, 0.065] },
-      // Cable tray bawah penghubung Combiner -> Inverter -> AC Panel
-      { pos: [-0.2, 1.06, 0.03], scale: [width - 0.9, 0.05, 0.05] },
-      // Junction box DC atas kiri & AC atas kanan
-      { pos: [-1.62, 2.28, 0.055], scale: [0.18, 0.16, 0.1] },
-      { pos: [1.56, 2.28, 0.055], scale: [0.18, 0.16, 0.1] },
-      // Kotak Emergency PV Disconnect Switch di bawah Combiner
-      { pos: [-1.55, 1.06, 0.06], scale: [0.16, 0.18, 0.1] },
-      // Conduit vertikal menuju Combiner, SCC, Inverter, AC Panel
-      { pos: [-1.55, 2.04, 0.03], scale: [0.04, 0.5, 0.04] },
-      { pos: [-0.82, 2.04, 0.03], scale: [0.034, 0.5, 0.034] },
-      { pos: [0.05, 2.06, 0.03], scale: [0.044, 0.46, 0.044] },
-      { pos: [1.18, 2.04, 0.03], scale: [0.04, 0.5, 0.04] },
-      // Klem pipa conduit (saddle clips)
-      { pos: [-1.55, 2.15, 0.045], scale: [0.075, 0.025, 0.035] },
-      { pos: [0.05, 2.15, 0.045], scale: [0.08, 0.025, 0.035] },
-      { pos: [1.18, 2.15, 0.045], scale: [0.075, 0.025, 0.035] },
-      // Conduit drop ke tanah + terminal grounding bar menuju ground rod
-      { pos: [1.56, 1.15, 0.03], scale: [0.042, 2.2, 0.042] },
-      { pos: [1.56, 0.36, 0.05], scale: [0.22, 0.06, 0.04] },
+      // Cable tray galvanis horizontal atas (jalur feeder & distribusi AC atas)
+      { pos: [0, 2.28, 0.03], scale: [width - 0.34, 0.07, 0.06] },
+      // Cable tray utama bawah (jalur kabel DC Combiner -> SCC -> Inverter & AC -> MCCB -> kWh Exim)
+      { pos: [-0.05, 1.04, 0.032], scale: [width - 0.42, 0.065, 0.06] },
+      // Junction box DC masuk atas kiri & AC distribusi kanan bawah
+      { pos: [-1.84, 2.28, 0.052], scale: [0.16, 0.16, 0.09] },
+      { pos: [1.66, 1.04, 0.052], scale: [0.16, 0.16, 0.09] },
+      // Kotak Emergency PV Disconnect Switch di kiri DC Combiner (jalur down-conduit PV)
+      { pos: [-1.84, 1.66, 0.055], scale: [0.15, 0.19, 0.095] },
+      // Braket penyangga tray bawah (4 buah rapi menempel dinding)
+      { pos: [-1.55, 0.99, 0.035], scale: [0.04, 0.07, 0.06] },
+      { pos: [-0.55, 0.99, 0.035], scale: [0.04, 0.07, 0.06] },
+      { pos: [0.55, 0.99, 0.035], scale: [0.04, 0.07, 0.06] },
+      { pos: [1.45, 0.99, 0.035], scale: [0.04, 0.07, 0.06] },
+      // Batang busbar grounding tembaga & pipa drop ke ground rod di kanan bawah
+      { pos: [1.66, 0.56, 0.03], scale: [0.032, 0.88, 0.032] },
+      { pos: [1.66, 0.24, 0.048], scale: [0.22, 0.055, 0.038] },
     ],
     [width],
   );

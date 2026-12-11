@@ -21,7 +21,11 @@ export interface PVModuleSpec {
   id: string;
   brand: string;
   model: string;
-  cellType: 'Monocrystalline PERC' | 'N-Type TOPCon Bifacial';
+  cellType:
+    | 'Monocrystalline PERC'
+    | 'Monocrystalline PERC Bifacial'
+    | 'N-Type TOPCon'
+    | 'N-Type TOPCon Bifacial';
   pmaxW: number;
   vmpV: number;
   impA: number;

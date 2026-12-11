@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { startTransition, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -22,6 +22,7 @@ import {
   useSolarStore,
 } from '@/store/useSolarStore';
 import type { LoadApplianceItem } from '@/types/solar';
+import { PvModuleSelector, InverterSelector } from './EquipmentSelectors';
 import {
   APPLIANCE_CATEGORY_LABELS,
   SCENARIO_OPTIONS,
@@ -110,23 +111,33 @@ export function DesignWizard() {
   const roofLimit = SCENARIO_ROOF_LIMITS[scenarioId];
   const { loadSummary, sizingRecommendation, auditStatus } = electricalSummary;
 
+  const handleStepChange = (nextStep: WizardStep) => {
+    startTransition(() => {
+      setStep(nextStep);
+    });
+  };
+
   const handleSelectScenario = (id: typeof scenarioId) => {
-    setScenario(id);
-    if (id === 'SCEN_OFFICE') setPresetFilter('OFFICE');
-    else if (id === 'SCEN_INDUSTRY' || id === 'SCEN_UTILITY')
-      setPresetFilter('INDUSTRY');
-    else setPresetFilter('HOUSE');
+    startTransition(() => {
+      setScenario(id);
+      if (id === 'SCEN_OFFICE') setPresetFilter('OFFICE');
+      else if (id === 'SCEN_INDUSTRY' || id === 'SCEN_UTILITY')
+        setPresetFilter('INDUSTRY');
+      else setPresetFilter('HOUSE');
+    });
   };
 
   const handleAddPreset = (preset: LoadApplianceItem) => {
-    const existing = appliances.find((item) => item.name === preset.name);
-    if (existing) {
-      updateAppliance(existing.id, { quantity: existing.quantity + 1 });
-      return;
-    }
-    addAppliance({
-      ...preset,
-      id: `${preset.id}_${Date.now().toString(36)}`,
+    startTransition(() => {
+      const existing = appliances.find((item) => item.name === preset.name);
+      if (existing) {
+        updateAppliance(existing.id, { quantity: existing.quantity + 1 });
+        return;
+      }
+      addAppliance({
+        ...preset,
+        id: `${preset.id}_${Date.now().toString(36)}`,
+      });
     });
   };
 
@@ -165,7 +176,9 @@ export function DesignWizard() {
   };
 
   const handleApplyAutoSizing = () => {
-    applyAutoSizing();
+    startTransition(() => {
+      applyAutoSizing();
+    });
     setAutoSizedDone(true);
     window.setTimeout(() => setAutoSizedDone(false), 2000);
   };
@@ -175,7 +188,7 @@ export function DesignWizard() {
       role="dialog"
       aria-modal="true"
       aria-label="Pengaturan Awal SolarSim 3D"
-      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#F8F8F7]/75 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] transition-colors sm:p-5 dark:bg-[#111113]/80"
+      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#F8F8F7]/92 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors sm:p-5 dark:bg-[#111113]/92"
     >
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.99 }}
@@ -239,7 +252,7 @@ export function DesignWizard() {
                 <button
                   key={item.step}
                   type="button"
-                  onClick={() => setStep(item.step)}
+                  onClick={() => handleStepChange(item.step)}
                   className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:text-xs dark:focus-visible:ring-zinc-100 ${
                     active
                       ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
@@ -260,14 +273,12 @@ export function DesignWizard() {
 
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 sm:px-6 sm:py-5">
-          <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div
                 key="wizard-step-1"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16 }}
+                transition={{ duration: 0.12 }}
                 className="space-y-4 sm:space-y-5"
               >
                 <div>
@@ -332,7 +343,9 @@ export function DesignWizard() {
                         <button
                           key={opt.id}
                           type="button"
-                          onClick={() => setTopology(opt.id)}
+                          onClick={() =>
+                            startTransition(() => setTopology(opt.id))
+                          }
                           aria-pressed={active}
                           className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                             active
@@ -360,10 +373,9 @@ export function DesignWizard() {
             {step === 2 && (
               <motion.div
                 key="wizard-step-2"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16 }}
+                transition={{ duration: 0.12 }}
                 className="grid grid-cols-1 gap-4 lg:grid-cols-12"
               >
                 {/* Kiri: Input Beban */}
@@ -376,7 +388,9 @@ export function DesignWizard() {
                     <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                       <button
                         type="button"
-                        onClick={() => setLoadInputMode('QUICK')}
+                        onClick={() =>
+                          startTransition(() => setLoadInputMode('QUICK'))
+                        }
                         className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                           loadInputMode === 'QUICK'
                             ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white'
@@ -387,7 +401,11 @@ export function DesignWizard() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setLoadInputMode('CUSTOM_APPLIANCES')}
+                        onClick={() =>
+                          startTransition(() =>
+                            setLoadInputMode('CUSTOM_APPLIANCES'),
+                          )
+                        }
                         className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                           loadInputMode === 'CUSTOM_APPLIANCES'
                             ? 'bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white'
@@ -428,7 +446,9 @@ export function DesignWizard() {
                               key={val}
                               type="button"
                               onClick={() =>
-                                setQuickLoad(val, Math.round(val * 160))
+                                startTransition(() =>
+                                  setQuickLoad(val, Math.round(val * 160)),
+                                )
                               }
                               className="rounded-md border border-zinc-200 bg-white px-2 py-1 font-mono text-[11px] text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                             >
@@ -677,7 +697,9 @@ export function DesignWizard() {
                             <button
                               key={g.id}
                               type="button"
-                              onClick={() => setPresetFilter(g.id)}
+                              onClick={() =>
+                                startTransition(() => setPresetFilter(g.id))
+                              }
                               className={`rounded py-1 text-[11px] font-medium transition-colors ${
                                 presetFilter === g.id
                                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
@@ -795,10 +817,9 @@ export function DesignWizard() {
             {step === 3 && (
               <motion.div
                 key="wizard-step-3"
-                initial={{ opacity: 0, y: 6 }}
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16 }}
+                transition={{ duration: 0.12 }}
                 className="grid grid-cols-1 gap-4 lg:grid-cols-12"
               >
                 {/* Kiri: Pemilihan Perangkat */}
@@ -807,35 +828,20 @@ export function DesignWizard() {
                     Perangkat Utama
                   </h2>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     <div>
-                      <label
-                        htmlFor="wiz-pv"
-                        className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                      >
-                        Modul Panel Surya (PV)
-                      </label>
-                      <select
-                        id="wiz-pv"
-                        value={selectedPvId}
-                        onChange={(e) => setSelectedPvId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
-                      >
-                        {SOLAR_CATALOG.pvModules.map((pv) => (
-                          <option key={pv.id} value={pv.id}>
-                            {pv.brand} {pv.model} ({pv.pmaxW} Wp, eff.{' '}
-                            {pv.efficiencyPct}%)
-                          </option>
-                        ))}
-                      </select>
+                      <p className="mb-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                        Modul Panel Surya (PV) - Perbandingan HOMER
+                      </p>
+                      <PvModuleSelector
+                        selectedPvId={selectedPvId}
+                        onSelectPv={setSelectedPvId}
+                      />
                     </div>
 
                     <div>
-                      <div className="mb-1 flex items-center justify-between">
-                        <label
-                          htmlFor="wiz-inv"
-                          className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
-                        >
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                           Inverter (
                           {topology === 'ON_GRID'
                             ? 'On-Grid'
@@ -843,14 +849,18 @@ export function DesignWizard() {
                               ? 'Off-Grid'
                               : 'Hybrid'}
                           )
-                        </label>
+                        </p>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-zinc-500">
                             Unit:
                           </span>
                           <button
                             type="button"
-                            onClick={() => setInverterCount(inverterCount - 1)}
+                            onClick={() =>
+                              startTransition(() =>
+                                setInverterCount(inverterCount - 1),
+                              )
+                            }
                             disabled={inverterCount <= 1}
                             aria-label="Kurangi unit inverter"
                             className="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
@@ -862,7 +872,11 @@ export function DesignWizard() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setInverterCount(inverterCount + 1)}
+                            onClick={() =>
+                              startTransition(() =>
+                                setInverterCount(inverterCount + 1),
+                              )
+                            }
                             aria-label="Tambah unit inverter"
                             className="flex h-6 w-6 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                           >
@@ -870,25 +884,11 @@ export function DesignWizard() {
                           </button>
                         </div>
                       </div>
-                      <select
-                        id="wiz-inv"
-                        value={selectedInverterId}
-                        onChange={(e) => setSelectedInverterId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
-                      >
-                        {SOLAR_CATALOG.inverters.map((inv) => (
-                          <option key={inv.id} value={inv.id}>
-                            {inv.brand} {inv.model} (
-                            {Number((inv.ratedAcPowerW / 1000).toFixed(1))} kW,{' '}
-                            {inv.type === 'ON_GRID'
-                              ? 'On-Grid'
-                              : inv.type === 'OFF_GRID'
-                                ? 'Off-Grid'
-                                : 'Hybrid'}
-                            )
-                          </option>
-                        ))}
-                      </select>
+                      <InverterSelector
+                        selectedInverterId={selectedInverterId}
+                        topology={topology}
+                        onSelectInverter={setSelectedInverterId}
+                      />
                     </div>
 
                     {topology === 'OFF_GRID' && (
@@ -903,7 +903,9 @@ export function DesignWizard() {
                           id="wiz-scc"
                           value={selectedSccId ?? ''}
                           onChange={(e) =>
-                            setSelectedSccId(e.target.value || null)
+                            startTransition(() =>
+                              setSelectedSccId(e.target.value || null),
+                            )
                           }
                           className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                         >
@@ -935,7 +937,9 @@ export function DesignWizard() {
                           id="wiz-batt"
                           value={selectedBatteryId ?? ''}
                           onChange={(e) =>
-                            setSelectedBatteryId(e.target.value || null)
+                            startTransition(() =>
+                              setSelectedBatteryId(e.target.value || null),
+                            )
                           }
                           className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         >
@@ -955,7 +959,9 @@ export function DesignWizard() {
                             <button
                               type="button"
                               onClick={() =>
-                                setBatteryUnitCount(batteryUnitCount - 1)
+                                startTransition(() =>
+                                  setBatteryUnitCount(batteryUnitCount - 1),
+                                )
                               }
                               disabled={batteryUnitCount <= 0}
                               aria-label="Kurangi baterai"
@@ -969,7 +975,9 @@ export function DesignWizard() {
                             <button
                               type="button"
                               onClick={() =>
-                                setBatteryUnitCount(batteryUnitCount + 1)
+                                startTransition(() =>
+                                  setBatteryUnitCount(batteryUnitCount + 1),
+                                )
                               }
                               aria-label="Tambah baterai"
                               className="flex h-7 w-7 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
@@ -1092,7 +1100,6 @@ export function DesignWizard() {
                 </div>
               </motion.div>
             )}
-          </AnimatePresence>
         </div>
 
         {/* Footer Navigation */}
@@ -1101,7 +1108,7 @@ export function DesignWizard() {
             {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev - 1) as WizardStep)}
+                onClick={() => handleStepChange((step - 1) as WizardStep)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1114,7 +1121,7 @@ export function DesignWizard() {
             {step < 3 ? (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev + 1) as WizardStep)}
+                onClick={() => handleStepChange((step + 1) as WizardStep)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 <span>Lanjut</span>
