@@ -1,0 +1,9 @@
+# Auto-detect text files and perform LF normalization
+* text=auto
+
+# Classify docs, simulations guide, and config files cleanly for GitHub Linguist
+docs/** linguist-documentation
+simulations/** linguist-documentation
+*.config.js linguist-vendored
+*.config.cjs linguist-vendored
+*.config.mjs linguist-vendored

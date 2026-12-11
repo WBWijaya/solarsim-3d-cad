@@ -1,8 +1,8 @@
-# SolarSim 3D CAD - Modular Solar PV Design & Simulation System
+# Allvash Design Simulator - SolarSim 3D CAD
 
 [![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
 [![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
-![Version](https://img.shields.io/badge/Release-V4_Overhaul-141414?style=flat-square)
+![Pre-Release](https://img.shields.io/badge/Pre--Release-v0.4.0--beta-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -30,26 +30,20 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 ---
 
-## Visual Preview
+## Visual Preview (`docs/screenshots/`)
 
-### Guided Design Wizard & Catalog (Light CAD Mode)
-![SolarSim Guided Wizard](docs/qa/V3/01_v3_wizard_catalog_light.png)
+> **Pre-Release Visual Refresh Pending (`v0.5.0-beta`):** Legacy QA snapshots have been archived to [`docs/archive/qa/`](docs/archive/qa/). Fresh screenshots matching the latest Allvash Design Simulator UI and upcoming `v0.5.0-beta` build will be published into `docs/screenshots/` once QA completes.
 
-### Residential Microgrid Cluster (`SCEN_CLUSTER`)
-![SolarSim Cluster Day](docs/qa/V3/02_v3_cluster_fixed_day.png)
-
-### Commercial Office Rooftop & Solar Trajectory (`SCEN_OFFICE`)
-![SolarSim Office Detail](docs/qa/V3/03_v3_office_detail_sun.png)
-
-### 24-Hour Day/Night Simulation (Warm Night Lighting)
-![SolarSim Night Simulation](docs/qa/V3/04_v3_night_simulation.png)
-
-### Component Education SVG Diagrams & Macro 3D Camera Focus
-![SolarSim Education Macro Zoom](docs/qa/V3/05_v3_edu_svg_zoom_lfeet.png)
+| Planned Capture | Target File | Scope |
+| :--- | :--- | :--- |
+| **Guided Design Wizard & Studio HUD** | `docs/screenshots/wizard-studio.png` | 3-step Guided Wizard + 6-step Onboarding Tour |
+| **Residential & Microgrid 3D Scenes** | `docs/screenshots/cluster-day.png` | `SCEN_HOUSE` & `SCEN_CLUSTER` daylight CAD view |
+| **24-Hour Night & Solar Trajectory** | `docs/screenshots/night-simulation.png` | Warm night lighting + solar arc telemetry |
+| **BOS Room & Component Macro Focus** | `docs/screenshots/bos-macro-zoom.png` | Exploded BOS wall, SVG diagram & 19-component inspection |
 
 ---
 
-## What's New in V4 Overhaul
+## Current Release Highlights (`v0.4.0-beta` Pre-Release)
 
 - **Allvash Studio Identity & Interactive 6-Step Onboarding Tour (`OnboardingTour.tsx`, `TopBar.tsx`):**
   - Integrated Allvash Studio branding (`allvash-logo-transparent.png`) and favicon across the studio header.
@@ -72,7 +66,7 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
   - **Perumahan Komunal (`SCEN_CLUSTER`):** 15 - 60 kWp 7-house microgrid cluster with road corridor, sidewalk PJU street lamps, and central Power House.
   - **Gedung Kantor (`SCEN_OFFICE`):** 20 - 150 kWp 3-story concrete flat-roof building with parapet walls, HVAC chillers, and ballasted tilt racks.
   - **Industri / Pabrik (`SCEN_INDUSTRY`):** 150 kWp - 1 MWp wide-span standing-seam roof with skylights, walkways, and MDP room.
-  - **Pembangkit Utilitas (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`72` draw calls measured in QA V3), and single-axis solar tracker toggle.
+  - **Pembangkit Utilitas (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`72` draw calls measured), and single-axis solar tracker toggle.
 - **Real Indonesian Component Catalog (`src/data/catalog.ts`)**
   - **7 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial).
   - **25 Inverters** (3 kW - 500 kW across On-Grid, Hybrid, and Off-Grid topologies, 1-phase & 3-phase).
@@ -104,10 +98,9 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 ```text
 solarsim-3d-cad/
 ├── docs/
-│   ├── qa/
-│   │   ├── V1/                             # Initial QA report & 5 screenshots
-│   │   ├── V2/                             # V2 QA report & 6 screenshots
-│   │   └── V3/                             # V3 QA report, 7 screenshots & sample RAB .xlsx
+│   ├── archive/
+│   │   └── qa/                             # Archived historical QA reports & legacy snapshots
+│   ├── screenshots/                        # Latest verified visual previews (staged for v0.5.0-beta)
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
@@ -177,4 +170,10 @@ solarsim-3d-cad/
 - **Master Architecture Playbook:** [`docs/MASTER_SOLAR_3D_PLAYBOOK.md`](docs/MASTER_SOLAR_3D_PLAYBOOK.md)
 - **Component Datasheets & IDR Pricing:** [`docs/DATASHEET_REFERENCE.md`](docs/DATASHEET_REFERENCE.md)
 - **Standalone 3D CAD Docs:** [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md)
-- **Latest QA Verification Report (V3):** [`docs/qa/V3/QA_VERIFICATION_REPORT_V3.md`](docs/qa/V3/QA_VERIFICATION_REPORT_V3.md)
+- **Archived Historical QA Reports:** [`docs/archive/qa/`](docs/archive/qa/)
+
+---
+
+<p align="right">
+  <sub>Pre-Release <code>v0.4.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+</p>

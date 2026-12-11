@@ -37,7 +37,7 @@ npm run dev:simulation
 All 19 educational components are rendered procedurally in 3D with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
 
 - `PVArrayInstanced.tsx` - Instanced PV module array, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
-- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners and clamps to keep `SCEN_UTILITY` draw calls under `80` (`72` measured draw calls in QA V3).
+- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners and clamps to keep `SCEN_UTILITY` draw calls under `80` (`72` measured draw calls).
 - `DCCombinerBox3D.tsx` - IP65 enclosure with hinged lid (exploded view), DC fuse holders, DC SPD Type 2, and DC MCB.
 - `SCCMppt3D.tsx` - MPPT / PWM Solar Charge Controller with heatsink fins and terminal busbars.
 - `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with removable front cover, internal PCB/toroid/capacitor detail, and status indicators.
