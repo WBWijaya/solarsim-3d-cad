@@ -1,0 +1,156 @@
+# SolarSim 3D CAD - Modular Solar PV Design & Simulation System
+
+![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
+![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
+![Three.js](https://img.shields.io/badge/Three.js-0.170.0-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)
+![React Three Fiber](https://img.shields.io/badge/React_Three_Fiber-8.17.10-141414?style=flat-square)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4.17-141414?style=flat-square&logo=tailwindcss&logoColor=F4F4F2)
+![Zustand](https://img.shields.io/badge/Zustand-5.0.2-141414?style=flat-square)
+![Vitest](https://img.shields.io/badge/Vitest-2.1.8-141414?style=flat-square&logo=vitest&logoColor=F4F4F2)
+
+Interactive 3D Modular Solar PV (PLTS) CAD design studio, IEC/SNI electrical validation engine, 24-hour solar irradiance simulator, and automated 5-sheet Excel RAB/BOM exporter. Built with a monochrome Light/Dark engineering CAD interface, procedural Three.js hardware models, and real Indonesian market component datasheets.
+
+---
+
+## Dual Access Architecture (Guided Studio + Standalone 3D Simulation)
+
+This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full guided workflow stays at `/` while the 3D simulator also has a direct standalone entry and dedicated technical documentation:
+
+| Access Path | Entry File | What It Serves | Documentation |
+| :--- | :--- | :--- | :--- |
+| **Full Guided Studio** (`/`) | `index.html` -> `src/main.tsx` | 3-step Guided Design Wizard + full 3D CAD workspace, catalog, load builder, IEC/SNI audit, and Excel RAB export | This README |
+| **Standalone 3D Simulation** (`/simulation.html`) | `simulation.html` -> `src/simulation-main.tsx` | Direct standalone launch into the 3D CAD viewport bypassing the initial wizard modal | [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md) |
+
+---
+
+## Visual Preview
+
+### Guided Design Wizard & Catalog (Light CAD Mode)
+![SolarSim Guided Wizard](docs/qa/V3/01_v3_wizard_catalog_light.png)
+
+### Residential Microgrid Cluster (`SCEN_CLUSTER`)
+![SolarSim Cluster Day](docs/qa/V3/02_v3_cluster_fixed_day.png)
+
+### Commercial Office Rooftop & Solar Trajectory (`SCEN_OFFICE`)
+![SolarSim Office Detail](docs/qa/V3/03_v3_office_detail_sun.png)
+
+### 24-Hour Day/Night Simulation (Warm Night Lighting)
+![SolarSim Night Simulation](docs/qa/V3/04_v3_night_simulation.png)
+
+### Component Education SVG Diagrams & Macro 3D Camera Focus
+![SolarSim Education Macro Zoom](docs/qa/V3/05_v3_edu_svg_zoom_lfeet.png)
+
+---
+
+## Key Features
+
+- **5 Real-World 3D Scenarios (`src/data/scenarios.ts` & `Environments3D.tsx`)**
+  - **Rumah Tinggal (`SCEN_HOUSE`):** 1.3 - 10 kWp pitched metal or ceramic tile roof with a movable shade tree.
+  - **Perumahan Komunal (`SCEN_CLUSTER`):** 15 - 60 kWp 7-house microgrid cluster with road corridor, sidewalk PJU street lamps, and central Power House.
+  - **Gedung Kantor (`SCEN_OFFICE`):** 20 - 150 kWp 3-story concrete flat-roof building with parapet walls, HVAC chillers, and ballasted tilt racks.
+  - **Industri / Pabrik (`SCEN_INDUSTRY`):** 150 kWp - 1 MWp wide-span standing-seam roof with skylights, walkways, and MDP room.
+  - **Pembangkit Utilitas (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`72` draw calls measured in QA V3), and single-axis solar tracker toggle.
+- **Real Indonesian Component Catalog (`src/data/catalog.ts`)**
+  - **7 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial).
+  - **25 Inverters** (3 kW - 500 kW across On-Grid, Hybrid, and Off-Grid topologies, 1-phase & 3-phase).
+  - **6 Solar Charge Controllers** (MPPT & PWM).
+  - **8 Battery Models** (2.4 kWh VRLA Gel up to 102.4 kWh LiFePO4 racks).
+  - **44 Categorized Appliance Presets** (`src/data/appliances.ts`) across Residential, Office/Commercial, and Industrial categories, plus custom appliance entry.
+- **Pure TypeScript IEC/SNI Engine (`src/engine/`)**
+  - Cold `Voc` overvoltage checks (`15 C`), hot `Vmp` MPPT window checks, `1.25x Isc` overcurrent checks, Inverter Loading Ratio (`ILR`), DC/AC voltage drop calculation (`4/6/10/16 mm2`), structural mounting geometry (`4.2 m` rails, `Smax = 1.20 m` anchor spacing), and 24-hour solar irradiance simulation (`-6.2 deg` latitude).
+- **Interactive 19-Component Education & Macro 3D Focus**
+  - Custom monochrome+accent SVG technical diagrams (`src/components/ui/ComponentDiagrams.tsx`) for all 19 solar and BOS components, paired with macro 3D camera zoom (`CameraRig.tsx`) and `ComponentFocusBeacon.tsx`.
+- **Monochrome 5-Sheet Excel RAB Export (`src/utils/excelExporter.ts`)**
+  - Generates styled `.xlsx` workbooks (`xlsx-js-style`) with `Calibri 12` typography, active Excel formulas, inline editable unit prices (`customUnitPrices`), and `.solarproj.json` project save/load (`projectSerializer.ts`).
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **UI & Styling** | React `18.3.1`, TypeScript `5.7.2`, Tailwind CSS `3.4.17`, Framer Motion `11.15.0`, Lucide Icons |
+| **3D WebGL Engine** | Three.js `0.170.0`, React Three Fiber `8.17.10`, `@react-three/drei`, `camera-controls` |
+| **State & Charts** | Zustand `5.0.2`, Recharts `2.15.0` |
+| **Reporting & Testing** | SheetJS (`xlsx` / `xlsx-js-style`), Vitest `2.1.8` (`36/36` unit tests) |
+
+---
+
+## Project Structure
+
+```text
+solarsim-3d-cad/
+├── docs/
+│   ├── qa/
+│   │   ├── V1/                             # Initial QA report & 5 screenshots
+│   │   ├── V2/                             # V2 QA report & 6 screenshots
+│   │   └── V3/                             # V3 QA report, 7 screenshots & sample RAB .xlsx
+│   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
+│   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
+│   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
+├── simulations/
+│   └── solarsim-3d-cad/
+│       └── README.md                       # Standalone 3D CAD viewport technical docs
+├── src/
+│   ├── components/
+│   │   ├── canvas/                         # R3F viewport, camera, sun/moon lighting, cables & 5 scenes
+│   │   │   └── components3d/               # 19 procedural 3D CAD & InstancedMesh components
+│   │   └── ui/                             # Guided wizard, CAD drawers, SVG diagrams & telemetry HUD
+│   ├── data/                               # Catalog, 44 appliance presets & 5 scenario presets
+│   ├── engine/                             # Pure TS IEC/SNI sizing, irradiance, mounting & BOM engine
+│   ├── store/                              # Zustand global state & real-time simulation sync
+│   ├── types/                              # Single source of truth TypeScript contracts (solar.ts)
+│   └── utils/                              # Styled Excel RAB exporter, JSON serializer & unit tests
+├── index.html                              # Full guided studio entry (/)
+├── simulation.html                         # Standalone 3D viewport entry (/simulation.html)
+├── vercel.json                             # Vercel rewrite config preserving /simulation.html
+└── vite.config.ts                          # Multi-page Rollup build & manual chunk splitting
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** `>= 18.x`
+- **npm** `>= 9.x`
+
+### Local Commands
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Run full guided studio (`http://localhost:5173/`):**
+   ```bash
+   npm run dev
+   ```
+
+3. **Run standalone 3D viewport (`http://localhost:5173/simulation.html`):**
+   ```bash
+   npm run dev:simulation
+   ```
+
+4. **Run TypeScript check & unit tests (`36/36` tests):**
+   ```bash
+   npm run typecheck
+   npm run test
+   ```
+
+5. **Build for production & preview locally:**
+   ```bash
+   npm run build
+   npm run preview
+   ```
+
+---
+
+## Documentation & QA Reports
+
+- **Master Architecture Playbook:** [`docs/MASTER_SOLAR_3D_PLAYBOOK.md`](docs/MASTER_SOLAR_3D_PLAYBOOK.md)
+- **Component Datasheets & IDR Pricing:** [`docs/DATASHEET_REFERENCE.md`](docs/DATASHEET_REFERENCE.md)
+- **Standalone 3D CAD Docs:** [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md)
+- **Latest QA Verification Report (V3):** [`docs/qa/V3/QA_VERIFICATION_REPORT_V3.md`](docs/qa/V3/QA_VERIFICATION_REPORT_V3.md)

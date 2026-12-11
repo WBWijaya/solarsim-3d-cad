@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!simulation\\.html|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
