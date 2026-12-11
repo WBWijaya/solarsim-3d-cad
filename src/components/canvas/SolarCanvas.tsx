@@ -14,6 +14,7 @@ import {
   disposeAllProceduralTextures,
   getCompassMarkerTexture,
   getSunHaloTexture,
+  setMaxTextureAnisotropy,
 } from './textures';
 import { getScenarioLayout } from './sceneLayout';
 import { computeSolarLightingState, type SolarLightingState } from './solarLighting';
@@ -67,12 +68,14 @@ function PerfTelemetryBridge() {
   });
 
   useEffect(() => {
+    // Sinkronkan anisotropy maksimum GPU untuk seluruh tekstur (anti-moiré zoom-out)
+    setMaxTextureAnisotropy(gl.capabilities.getMaxAnisotropy());
     return () => {
       if (typeof window !== 'undefined') {
         delete window.__SOLARSIM_PERF__;
       }
     };
-  }, []);
+  }, [gl]);
 
   return null;
 }
@@ -430,7 +433,7 @@ export function SolarCanvas() {
       <Canvas
         shadows
         dpr={dpr}
-        camera={{ position: [16.0, 11.4, 17.5], fov: 40, near: 0.05, far: 520 }}
+        camera={{ position: [16.0, 11.4, 17.5], fov: 40, near: 0.15, far: 480 }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',

@@ -101,8 +101,9 @@ export function getScenarioLayout(
         cameras: {
           ISO: { position: [28, 21, 34], target: [0, 3.0, 5.5] },
           ROOF: { position: [10.0, 11.8, 12.2], target: [0, 5.9, -0.4] },
-          BOS_ROOM: { position: [0.2, 2.0, 9.2], target: [0, 1.35, 5.15] },
-          EXPLODED: { position: [1.2, 1.85, 8.0], target: [0.1, 1.35, 5.15] },
+          // View: Ruang Inverter & Panel (BOS_ROOM)
+          BOS_ROOM: { position: [0.0, 1.72, 9.05], target: [0.0, 1.4, 5.15] },
+          EXPLODED: { position: [1.15, 1.78, 7.95], target: [0.08, 1.38, 5.15] },
           TOP: { position: [0, 48, 5.0], target: [0, 2, 5.0] },
         },
         shadowExtent: 40,
@@ -127,8 +128,9 @@ export function getScenarioLayout(
         cameras: {
           ISO: { position: [29, 22, 32], target: [0, 6.8, 1.0] },
           ROOF: { position: [11, 17.5, 13.5], target: [0, 11.0, 1.0] },
-          BOS_ROOM: { position: [0.2, 12.4, -5.2], target: [0, 11.8, -9.45] },
-          EXPLODED: { position: [1.2, 12.2, -6.35], target: [0.1, 11.8, -9.45] },
+          // View: Ruang Inverter & Panel (BOS_ROOM)
+          BOS_ROOM: { position: [0.0, 12.22, -5.45], target: [0.0, 11.9, -9.45] },
+          EXPLODED: { position: [1.15, 12.25, -6.45], target: [0.08, 11.88, -9.45] },
           TOP: { position: [0, 42, 0.1], target: [0, 10.5, 0] },
         },
         shadowExtent: 32,
@@ -154,8 +156,9 @@ export function getScenarioLayout(
         cameras: {
           ISO: { position: [40, 27, 44], target: [0, 6.2, 1.0] },
           ROOF: { position: [18, 21, 24], target: [0, 10.2, 4.2] },
-          BOS_ROOM: { position: [12.3, 2.0, 21.8], target: [12.2, 1.35, 17.65] },
-          EXPLODED: { position: [13.2, 1.85, 20.6], target: [12.3, 1.35, 17.65] },
+          // View: Ruang Inverter & Panel (BOS_ROOM)
+          BOS_ROOM: { position: [12.2, 1.72, 21.65], target: [12.2, 1.4, 17.65] },
+          EXPLODED: { position: [13.2, 1.8, 20.55], target: [12.28, 1.38, 17.65] },
           TOP: { position: [0, 58, 0.1], target: [0, 6, 0] },
         },
         shadowExtent: 46,
@@ -180,8 +183,9 @@ export function getScenarioLayout(
         cameras: {
           ISO: { position: [56, 26, 78], target: [6.0, 2.0, 16.0] },
           ROOF: { position: [16, 12, 24], target: [-4.0, 1.5, -3.5] },
-          BOS_ROOM: { position: [27.7, 2.1, 43.6], target: [27.5, 1.35, 39.2] },
-          EXPLODED: { position: [28.7, 1.9, 42.3], target: [27.6, 1.35, 39.2] },
+          // View: Ruang Inverter & Panel (BOS_ROOM)
+          BOS_ROOM: { position: [27.5, 1.78, 43.35], target: [27.5, 1.42, 39.2] },
+          EXPLODED: { position: [28.6, 1.85, 42.2], target: [27.58, 1.4, 39.2] },
           TOP: { position: [0, 96, 0.1], target: [0, 1, 0] },
         },
         shadowExtent: 64,
@@ -208,8 +212,9 @@ export function getScenarioLayout(
         cameras: {
           ISO: { position: [16.0, 11.4, 17.5], target: [1.4, 3.8, 0.6] },
           ROOF: { position: [6.2, 10.6, 8.6], target: [0, 7.5, 0.8] },
-          BOS_ROOM: { position: [7.2, 2.0, 4.45], target: [7.15, 1.35, 0.35] },
-          EXPLODED: { position: [8.1, 1.85, 3.25], target: [7.2, 1.35, 0.35] },
+          // View: Ruang Inverter & Panel (BOS_ROOM) - 100% bebas halangan carport
+          BOS_ROOM: { position: [7.15, 1.72, 3.72], target: [7.15, 1.42, 0.35] },
+          EXPLODED: { position: [8.05, 1.78, 3.15], target: [7.2, 1.38, 0.35] },
           TOP: { position: [1.0, 26.0, 0.1], target: [1.0, 4.0, 0.5] },
         },
         shadowExtent: 24,

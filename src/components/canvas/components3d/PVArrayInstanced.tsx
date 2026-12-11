@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { resolvePvModule, useSolarStore } from '@/store/useSolarStore';
 import type { RoofType } from '@/types/solar';
-import { getSolarCellTexture } from '../textures';
+import { getSolarCellTexture, setMaxTextureAnisotropy } from '../textures';
 import { getComponentFocusPose, getScenarioLayout } from '../sceneLayout';
 import {
   createAluminumRailGeometry,
@@ -12,6 +12,7 @@ import {
   createGroundPileGeometry,
   createLFeetGeometry,
   createMidClampGeometry,
+  createPvHollowFrameGeometry,
   createSeamClampGeometry,
   createTileHookGeometry,
 } from './mountingGeometries';
@@ -186,17 +187,19 @@ export function PVArrayInstanced() {
   const panelT = pvSpec.dimensionsM.thickness;
   const railLengthM = mounting.railLengthM;
 
+  const { gl } = useThree();
   const isBifacial = pvSpec.cellType.includes('Bifacial');
-  const cellTexture = useMemo(() => getSolarCellTexture(isBifacial), [isBifacial]);
+  const cellTexture = useMemo(() => {
+    setMaxTextureAnisotropy(gl.capabilities.getMaxAnisotropy());
+    return getSolarCellTexture(isBifacial);
+  }, [isBifacial, gl]);
 
   // Geometri CAD prosedural detail per tipe komponen (masing-masing 1 BufferGeometry -> 1 draw call InstancedMesh)
   const geometries = useMemo(() => {
-    const pvCellGeo = new THREE.BoxGeometry(
-      panelW - 0.04,
-      panelL - 0.04,
-      Math.max(0.014, panelT * 0.65),
-    );
-    const pvFrameGeo = new THREE.BoxGeometry(panelW, panelL, panelT);
+    // Bidang kaca sel PV tunggal (2 segitiga/panel, terpisah bersih di depan bingkai berlubang -> 0% z-fighting & lebih cepat)
+    const pvCellGeo = new THREE.PlaneGeometry(panelW - 0.036, panelL - 0.036);
+    // Bingkai aluminium berlubang nyata + backsheet belakang + Junction Box IP68 (0% bidang tumpang tindih di balik sel)
+    const pvFrameGeo = createPvHollowFrameGeometry(panelW, panelL, panelT);
     const railGeo = createAluminumRailGeometry(railLengthM);
 
     let anchorGeo: THREE.BufferGeometry;
@@ -245,16 +248,20 @@ export function PVArrayInstanced() {
   const materials = useMemo(() => {
     const pvCellMat = new THREE.MeshPhysicalMaterial({
       map: cellTexture,
-      roughness: 0.16,
-      metalness: 0.16,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.12,
-      reflectivity: 0.82,
+      roughness: 0.28,
+      metalness: 0.08,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.26,
+      reflectivity: 0.45,
+      envMapIntensity: 0.65,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     const pvFrameMat = new THREE.MeshStandardMaterial({
-      color: '#d4d4d8',
-      metalness: 0.86,
-      roughness: 0.26,
+      color: '#cbd5e1',
+      metalness: 0.72,
+      roughness: 0.34,
     });
     const railMat = new THREE.MeshStandardMaterial({
       color: '#e4e4e7',
@@ -561,10 +568,13 @@ export function PVArrayInstanced() {
             dummy.updateMatrix();
             pvFramesRef.current.setMatrixAt(idx, dummy.matrix);
 
+            // Bidang kaca sel PV duduk persis di bibir atas bingkai berlubang (+panelT/2 - 0.002),
+            // berjarak > 22mm dari backsheet belakang sehingga 100% bebas z-fighting di segala jarak zoom!
+            const cellSurfaceOffset = panelT / 2 - 0.002;
             dummy.position.set(
               x,
-              pose.centerY - 0.008 * sinP,
-              pose.centerZ + 0.008 * cosP,
+              pose.centerY - cellSurfaceOffset * sinP,
+              pose.centerZ + cellSurfaceOffset * cosP,
             );
             dummy.updateMatrix();
             pvCellsRef.current.setMatrixAt(idx, dummy.matrix);
@@ -662,8 +672,21 @@ export function PVArrayInstanced() {
     updateAllMatrices(currentTrackerAngleRef.current);
   }, [updateAllMatrices]);
 
+  const arrayCenterVec = useMemo(
+    () => new THREE.Vector3(...layout.arrayOrigin),
+    [layout.arrayOrigin],
+  );
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
+
+    // Distance-adaptive specular damping: redam kilau/clearcoat saat kamera zoom-out jauh agar 0% sparkle/glare
+    const camDist = state.camera.position.distanceTo(arrayCenterVec);
+    const farFactor = THREE.MathUtils.clamp((camDist - 8) / 36, 0, 1);
+    materials.pvCellMat.roughness = THREE.MathUtils.lerp(0.26, 0.56, farFactor);
+    materials.pvCellMat.clearcoat = THREE.MathUtils.lerp(0.4, 0.06, farFactor);
+    materials.pvCellMat.clearcoatRoughness = THREE.MathUtils.lerp(0.24, 0.58, farFactor);
+    materials.pvCellMat.envMapIntensity = THREE.MathUtils.lerp(0.68, 0.3, farFactor);
 
     if (isTrackerActive) {
       const hourNorm = Math.max(-1, Math.min(1, (12 - timeOfDayHours) / 6));

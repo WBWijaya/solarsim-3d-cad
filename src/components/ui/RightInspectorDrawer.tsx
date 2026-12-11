@@ -280,10 +280,10 @@ export function RightInspectorDrawer({
       };
 
   const containerClass = isMobile
-    ? `cad-panel fixed inset-x-2 bottom-2 z-30 flex flex-col overflow-hidden rounded-2xl transition-[height] duration-200 ${
-        sheetExpanded ? 'h-[78vh]' : 'h-[48vh]'
+    ? `cad-panel fixed inset-x-2 bottom-2 z-30 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl transition-[height] duration-200 pb-[env(safe-area-inset-bottom)] ${
+        sheetExpanded ? 'h-[76dvh]' : 'h-[46dvh]'
       }`
-    : 'cad-panel fixed bottom-[72px] right-3 top-[106px] z-30 flex w-[368px] flex-col overflow-hidden rounded-xl lg:top-[66px]';
+    : 'cad-panel fixed bottom-[72px] right-3 top-[104px] z-30 flex max-h-[calc(100dvh-11.2rem)] w-[368px] flex-col overflow-hidden rounded-xl lg:top-[64px] lg:max-h-[calc(100dvh-8.8rem)]';
 
   return (
     <AnimatePresence>
@@ -322,7 +322,7 @@ export function RightInspectorDrawer({
           )}
 
           {/* Header & Tab Switcher */}
-          <div className="border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
+          <div className="shrink-0 border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-bold tracking-tight text-[#111113] dark:text-[#FAFAFA]">
                 Inspektor & Telemetri
@@ -376,7 +376,7 @@ export function RightInspectorDrawer({
           </div>
 
           {/* Konten Tab */}
-          <div className="flex-1 overflow-y-auto px-3.5 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
             <AnimatePresence mode="wait">
               {/* TAB 1: EDITORIAL SPEC SHEET EDUKASI */}
               {activeTab === 'education' && activeEdu && (

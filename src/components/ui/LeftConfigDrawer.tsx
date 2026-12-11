@@ -313,10 +313,10 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
           exit={{ x: -360, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 320, damping: 30 }}
           aria-label="Panel Alur Perancangan PLTS"
-          className="cad-panel fixed bottom-20 left-2 top-[112px] z-30 flex w-[calc(100vw-1rem)] max-w-[356px] flex-col overflow-hidden rounded-xl sm:left-3 sm:top-[106px] sm:bottom-[72px] lg:top-[66px]"
+          className="cad-panel fixed bottom-[68px] left-2 top-[102px] z-30 flex max-h-[calc(100dvh-11rem)] w-[calc(100vw-1rem)] max-w-[356px] flex-col overflow-hidden rounded-xl sm:bottom-[72px] sm:left-3 sm:top-[104px] sm:max-h-[calc(100dvh-11.2rem)] lg:top-[64px] lg:max-h-[calc(100dvh-8.8rem)]"
         >
           {/* Header & Stepper 4 Langkah */}
-          <div className="border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
+          <div className="shrink-0 border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-bold tracking-tight text-[#111113] dark:text-[#FAFAFA]">
                 Alur Perancangan PLTS
@@ -359,7 +359,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
           </div>
 
           {/* Konten Langkah */}
-          <div className="flex-1 overflow-y-auto px-3 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
             <AnimatePresence mode="wait">
               {/* LANGKAH 1: LOKASI & ATAP */}
               {activeStep === 'location' && (
@@ -409,7 +409,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                             Kemiringan Atap Bangunan
                           </p>
                           <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                            Sudut struktur atap tetap (tidak diputar)
+                            Sudut atap statis
                           </p>
                         </div>
                       </div>
@@ -441,10 +441,6 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                         onChange={(e) => setPvTiltDeg(Number(e.target.value))}
                         className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
                       />
-                      <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                        Mengatur kemiringan rangka penyangga panel PV di atas
-                        atap.
-                      </p>
                     </div>
                   </div>
 
@@ -746,8 +742,8 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>
                           {showCustomForm
-                            ? 'Tutup Form Alat Sendiri'
-                            : 'Tambah Alat Sendiri'}
+                            ? 'Tutup Form Custom'
+                            : 'Buat Beban Custom'}
                         </span>
                       </button>
 
@@ -924,8 +920,8 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                         </p>
                         {appliances.length === 0 ? (
                           <div className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
-                            Belum ada peralatan beban. Tambahkan dari pustaka di
-                            bawah atau buat alat sendiri.
+                            Daftar beban kosong. Tambah beban di bawah atau
+                            buat beban custom.
                           </div>
                         ) : (
                           <div className="space-y-1.5">
@@ -1062,10 +1058,10 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                         )}
                       </div>
 
-                      {/* Pustaka Preset */}
+                      {/* Tambah Beban */}
                       <div className="space-y-2 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Pustaka Preset ({APPLIANCE_LIBRARY.length} Alat)
+                          Tambah Beban
                         </p>
                         <div className="grid grid-cols-4 gap-1">
                           {(
@@ -1163,7 +1159,6 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                             type="button"
                             onClick={() => setTopology(opt.id)}
                             aria-pressed={active}
-                            title={opt.desc}
                             className={`rounded-lg border py-1.5 text-xs font-semibold transition-colors ${
                               active
                                 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
@@ -1435,9 +1430,8 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                           aria-hidden="true"
                         />
                         <span>
-                          Jumlah panel otomatis dibatasi ke kapasitas maksimum
-                          bidang atap ({roofLimit.maxRows} x {roofLimit.maxCols}{' '}
-                          panel) agar tidak melampaui tepi atap.
+                          Panel dibatasi ke kapasitas atap ({roofLimit.maxRows}x
+                          {roofLimit.maxCols} panel).
                         </span>
                       </div>
                     )}
@@ -1542,8 +1536,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                   {/* Catatan Harga Referensi + Tombol Reset */}
                   <div className="flex items-start justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/60">
                     <p className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
-                      Estimasi referensi - klik harga satuan untuk menyesuaikan
-                      dengan harga marketplace/supplier Anda.
+                      Klik harga satuan untuk menyesuaikan dengan supplier Anda.
                     </p>
                     <button
                       type="button"
@@ -1622,7 +1615,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
           </div>
 
           {/* Footer Navigasi Langkah */}
-          <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50/90 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/90">
+          <div className="flex shrink-0 items-center justify-between border-t border-zinc-200 bg-zinc-50/90 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/90">
             {prevStep ? (
               <button
                 type="button"

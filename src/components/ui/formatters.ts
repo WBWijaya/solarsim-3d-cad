@@ -50,74 +50,46 @@ export const SCENARIO_OPTIONS: Array<{
   shortLabel: string;
   fullLabel: string;
   capacityRange: string;
-  useCaseIndonesia: string;
 }> = [
   {
     id: 'SCEN_HOUSE',
     shortLabel: 'Rumah',
     fullLabel: 'Rumah Tinggal',
     capacityRange: '1.3 - 10 kWp',
-    useCaseIndonesia:
-      'Rumah tropis 2 lantai daya PLN 2.200 - 5.500 VA. Cocok untuk menghemat tagihan AC, kulkas, dan cadangan listrik saat padam.',
   },
   {
     id: 'SCEN_CLUSTER',
     shortLabel: 'Perumahan',
     fullLabel: 'Perumahan Komunal',
     capacityRange: '15 - 60 kWp',
-    useCaseIndonesia:
-      'Klaster 6 rumah dengan gardu microgrid 3-fasa bersama. Ideal untuk perumahan modern, eco-resort, atau desa mandiri energi.',
   },
   {
     id: 'SCEN_OFFICE',
     shortLabel: 'Kantor',
     fullLabel: 'Gedung Kantor',
     capacityRange: '20 - 150 kWp',
-    useCaseIndonesia:
-      'Gedung komersial dak beton datar 3 lantai. Beban puncak terjadi di jam kerja (08:00 - 17:00), sangat efisien untuk PLTS On-Grid.',
   },
   {
     id: 'SCEN_INDUSTRY',
     shortLabel: 'Industri',
     fullLabel: 'Industri / Pabrik',
     capacityRange: '100 kWp - 1 MWp',
-    useCaseIndonesia:
-      'Pabrik dan gudang atap standing-seam bentang lebar. Menekan biaya operasional mesin CNC, chiller, dan kompresor 3-fasa.',
   },
   {
     id: 'SCEN_UTILITY',
     shortLabel: 'Pembangkit',
     fullLabel: 'Pembangkit Utilitas',
     capacityRange: '500 kWp - 1 MWp+',
-    useCaseIndonesia:
-      'Solar farm lahan terbuka dengan tiang pancang galvanis, inverter sentral, dan trafo 20 kV untuk pasokan kawasan atau IPP.',
   },
 ];
 
 export const TOPOLOGY_OPTIONS: Array<{
   id: SystemTopology;
   label: string;
-  goalTitle: string;
-  desc: string;
 }> = [
-  {
-    id: 'ON_GRID',
-    label: 'On-Grid',
-    goalTitle: 'Hemat Tagihan PLN / On-Grid',
-    desc: 'Terhubung jaringan PLN tanpa baterai. Investasi paling ekonomis dan balik modal paling cepat.',
-  },
-  {
-    id: 'HYBRID',
-    label: 'Hybrid',
-    goalTitle: 'Anti Padam + Hemat / Hybrid',
-    desc: 'Kombinasi PLN dan baterai LiFePO4. Menyimpan surplus siang hari untuk beban malam dan cadangan saat PLN padam.',
-  },
-  {
-    id: 'OFF_GRID',
-    label: 'Off-Grid',
-    goalTitle: 'Mandiri Tanpa PLN / Off-Grid',
-    desc: '100% mandiri dengan SCC MPPT dan bank baterai. Cocok untuk area terpencil, vila, atau proyek tanpa akses PLN.',
-  },
+  { id: 'ON_GRID', label: 'On-Grid' },
+  { id: 'HYBRID', label: 'Hybrid' },
+  { id: 'OFF_GRID', label: 'Off-Grid' },
 ];
 
 export const ROOF_TYPE_OPTIONS: Array<{
@@ -137,11 +109,11 @@ export const CAMERA_PRESET_OPTIONS: Array<{
   label: string;
   shortLabel: string;
 }> = [
-  { id: 'ISO', label: 'Isometrik', shortLabel: 'Iso' },
-  { id: 'ROOF', label: 'Atap & L-Feet', shortLabel: 'Atap' },
-  { id: 'BOS_ROOM', label: 'Ruang BOS', shortLabel: 'BOS' },
-  { id: 'EXPLODED', label: 'Exploded View', shortLabel: 'Explode' },
-  { id: 'TOP', label: 'Tampak Atas', shortLabel: 'Atas' },
+  { id: 'ISO', label: 'Isometrik', shortLabel: 'Isometrik' },
+  { id: 'TOP', label: 'Tampak Atas', shortLabel: 'Tampak Atas' },
+  { id: 'ROOF', label: 'Area Atap', shortLabel: 'Area Atap' },
+  { id: 'BOS_ROOM', label: 'Ruang Inverter & Panel', shortLabel: 'Inverter & Panel' },
+  { id: 'EXPLODED', label: 'Exploded View', shortLabel: 'Exploded' },
 ];
 
 export const CONSTRUCTION_LAYERS: Array<{
@@ -176,7 +148,7 @@ export const CONSTRUCTION_LAYERS: Array<{
   },
   {
     id: 'layer_bos_equipment',
-    label: 'Perangkat BOS & Panel',
+    label: 'Inverter, Baterai & Panel',
     detail: 'Inverter, SCC, Combiner, Baterai, MDP',
   },
 ];

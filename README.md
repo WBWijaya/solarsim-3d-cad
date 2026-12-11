@@ -1,5 +1,8 @@
 # SolarSim 3D CAD - Modular Solar PV Design & Simulation System
 
+[![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
+[![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
+![Version](https://img.shields.io/badge/Release-V4_Overhaul-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -11,16 +14,19 @@
 
 Interactive 3D Modular Solar PV (PLTS) CAD design studio, IEC/SNI electrical validation engine, 24-hour solar irradiance simulator, and automated 5-sheet Excel RAB/BOM exporter. Built with a monochrome Light/Dark engineering CAD interface, procedural Three.js hardware models, and real Indonesian market component datasheets.
 
+- **Live Guided Studio:** [https://solarlab3d.vercel.app/](https://solarlab3d.vercel.app/)
+- **Live Standalone 3D Simulation:** [https://solarlab3d.vercel.app/simulation.html](https://solarlab3d.vercel.app/simulation.html)
+
 ---
 
 ## Dual Access Architecture (Guided Studio + Standalone 3D Simulation)
 
 This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full guided workflow stays at `/` while the 3D simulator also has a direct standalone entry and dedicated technical documentation:
 
-| Access Path | Entry File | What It Serves | Documentation |
-| :--- | :--- | :--- | :--- |
-| **Full Guided Studio** (`/`) | `index.html` -> `src/main.tsx` | 3-step Guided Design Wizard + full 3D CAD workspace, catalog, load builder, IEC/SNI audit, and Excel RAB export | This README |
-| **Standalone 3D Simulation** (`/simulation.html`) | `simulation.html` -> `src/simulation-main.tsx` | Direct standalone launch into the 3D CAD viewport bypassing the initial wizard modal | [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md) |
+| Access Path | Live URL | Entry File | What It Serves | Documentation |
+| :--- | :--- | :--- | :--- | :--- |
+| **Full Guided Studio** (`/`) | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `index.html` -> `src/main.tsx` | 3-step Guided Design Wizard + interactive 6-step Onboarding Tour + full 3D CAD workspace, catalog, load builder, IEC/SNI audit, and Excel RAB export | This README |
+| **Standalone 3D Simulation** (`/simulation.html`) | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `simulation.html` -> `src/simulation-main.tsx` | Direct standalone launch into the 3D CAD viewport bypassing the initial wizard modal | [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md) |
 
 ---
 
@@ -40,6 +46,22 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 ### Component Education SVG Diagrams & Macro 3D Camera Focus
 ![SolarSim Education Macro Zoom](docs/qa/V3/05_v3_edu_svg_zoom_lfeet.png)
+
+---
+
+## What's New in V4 Overhaul
+
+- **Allvash Studio Identity & Interactive 6-Step Onboarding Tour (`OnboardingTour.tsx`, `TopBar.tsx`):**
+  - Integrated Allvash Studio branding (`allvash-logo-transparent.png`) and favicon across the studio header.
+  - Added an automatic 6-step bubble tour (`solarsim_tour_done_v4`) covering Scenario selection, Camera View dropdown, Device & Load config, 24h Day/Night simulation, Component Inspector, and Excel RAB export, with keyboard navigation (`ArrowLeft`, `ArrowRight`, `Escape`) and safe mobile clamping (`375px+`).
+- **Unified Camera View Popover & Auto-Rotate (`BottomToolbar.tsx`, `CameraRig.tsx`, `sceneLayout.ts`):**
+  - Consolidated camera presets (`Isometrik`, `Tampak Atas`, `Area Atap`, `Ruang Inverter & Panel`, `Exploded`) and a smooth `Auto-Rotasi` toggle into a single bottom-bar View dropdown, with refined `BOS_ROOM` and `EXPLODED` framing.
+- **Inline Custom Load Builder in Guided Wizard (`DesignWizard.tsx`):**
+  - Step 2 of the Design Wizard now includes an inline Custom Appliance form (name, category, Watt, quantity, day/night hours) with validation alongside the 44 categorized presets.
+- **Anti-Z-Fighting Hollow PV Frame & Procedural 3D Upgrades (`PVArrayInstanced.tsx`, `mountingGeometries.ts`, `HybridInverter3D.tsx`, `ACPanelAndKwh3D.tsx`, `Environments3D.tsx`, `textures.ts`):**
+  - Replaced solid frame boxes with `createPvHollowFrameGeometry` (hollow perimeter aluminum frame + separated rear backsheet + IP68 junction box) plus distance-adaptive specular damping and GPU max-anisotropy (`setMaxTextureAnisotropy`) to eliminate moiré and zoom-out glare.
+  - Added merged inverter chassis/port geometries (`createInverterChassisGeometry`, `createInverterBottomPortsGeometry`), a procedural digital LCD texture on the PLN EXIM kWh meter (`getKwhMeterLcdTexture`), and a copper grounding busbar on the AC distribution panel.
+  - Enriched 3D scenes with galvanized BOS cable trays, junction boxes, emergency PV disconnect switch, conduit saddle clips, house downspouts/AC outdoor unit/EV carport/garden bollards/asphalt road, and cluster boulevard shade trees + overhead distribution conductors.
 
 ---
 
@@ -89,14 +111,16 @@ solarsim-3d-cad/
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
+├── public/                                 # Static brand favicon & transparent logo assets
 ├── simulations/
 │   └── solarsim-3d-cad/
 │       └── README.md                       # Standalone 3D CAD viewport technical docs
 ├── src/
+│   ├── assets/                             # Bundled studio logo assets & TS declarations
 │   ├── components/
 │   │   ├── canvas/                         # R3F viewport, camera, sun/moon lighting, cables & 5 scenes
 │   │   │   └── components3d/               # 19 procedural 3D CAD & InstancedMesh components
-│   │   └── ui/                             # Guided wizard, CAD drawers, SVG diagrams & telemetry HUD
+│   │   └── ui/                             # Guided wizard, onboarding tour, CAD drawers, SVG diagrams & HUD
 │   ├── data/                               # Catalog, 44 appliance presets & 5 scenario presets
 │   ├── engine/                             # Pure TS IEC/SNI sizing, irradiance, mounting & BOM engine
 │   ├── store/                              # Zustand global state & real-time simulation sync

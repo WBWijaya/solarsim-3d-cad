@@ -9,13 +9,31 @@ function createCanvas(width: number, height: number): HTMLCanvasElement {
   return canvas;
 }
 
+let maxSupportedAnisotropy = 8;
+
+/**
+ * Konfigurasi tingkat anisotropy maksimum dari WebGLRenderer agar seluruh tekstur (terutama sel PV)
+ * menggunakan filtering tajam bebas aliasing/moiré saat zoom-out maupun sudut miring.
+ */
+export function setMaxTextureAnisotropy(maxAniso: number): void {
+  const clamped = Math.max(4, Math.min(16, Math.floor(maxAniso || 8)));
+  maxSupportedAnisotropy = clamped;
+  for (const tex of textureCache.values()) {
+    tex.anisotropy = clamped;
+    tex.needsUpdate = true;
+  }
+}
+
 function finalizeTexture(
   canvas: HTMLCanvasElement,
   key: string,
-  options?: { repeatX?: number; repeatY?: number; srgb?: boolean },
+  options?: { repeatX?: number; repeatY?: number; srgb?: boolean; trilinear?: boolean },
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 4;
+  tex.anisotropy = maxSupportedAnisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   if (options?.srgb !== false) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -30,29 +48,36 @@ function finalizeTexture(
 }
 
 /**
- * Tekstur sel surya Half-Cut monocrystalline dengan grid sel 6x12,
- * celah tengah half-cut, dan busbar perak halus + mikro-finger.
+ * Tekstur sel surya Half-Cut monocrystalline 1024x2048 dengan grid sel 6x12,
+ * celah tengah half-cut, dan busbar perak halus terkendali anti-moiré.
+ * Warna celah & busbar diseimbangkan agar saat di-minify (mipmap zoom-out) tetap solid & elegan tanpa berkedip.
  */
 export function getSolarCellTexture(isBifacial = false): THREE.CanvasTexture {
-  const key = isBifacial ? 'pv_cells_bifacial' : 'pv_cells_mono';
+  const key = isBifacial ? 'pv_cells_bifacial_v4' : 'pv_cells_mono_v4';
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  const w = 512;
-  const h = 1024;
+  const w = 1024;
+  const h = 2048;
   const canvas = createCanvas(w, h);
   const ctx = canvas.getContext('2d');
-  if (!ctx) return finalizeTexture(canvas, key);
+  if (!ctx) return finalizeTexture(canvas, key, { trilinear: true });
 
-  // Latar belakang backsheet putih/perak tipis di sela-sela sel
-  ctx.fillStyle = isBifacial ? '#cbd5e1' : '#e2e8f0';
+  // Latar belakang backsheet abu-perak terkendali (tidak terlalu putih menyilaukan agar 0% moiré saat zoom-out)
+  ctx.fillStyle = isBifacial ? '#475569' : '#64748b';
   ctx.fillRect(0, 0, w, h);
 
-  const margin = 12;
+  // Bingkai dalam gelap sekeliling modul agar transisi ke frame aluminium bersih
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(10, 10, w - 20, h - 20);
+  ctx.fillStyle = isBifacial ? '#4b5b73' : '#64748b';
+  ctx.fillRect(20, 20, w - 40, h - 40);
+
+  const margin = 24;
   const cols = 6;
   const halfRows = 12;
-  const centerGap = 14;
-  const cellGap = 3;
+  const centerGap = 24;
+  const cellGap = 5;
 
   const usableW = w - margin * 2 - (cols - 1) * cellGap;
   const cellW = usableW / cols;
@@ -70,23 +95,23 @@ export function getSolarCellTexture(isBifacial = false): THREE.CanvasTexture {
         const x = margin + c * (cellW + cellGap);
         const y = startY + r * (cellH + cellGap);
 
-        // Gradasi wafer silikon monokristalin biru-hitam mendalam
+        // Gradasi wafer silikon monokristalin biru-slate gelap mendalam
         const grad = ctx.createLinearGradient(x, y, x + cellW, y + cellH);
         if (isBifacial) {
           grad.addColorStop(0, '#0c1b33');
-          grad.addColorStop(0.5, '#13294b');
-          grad.addColorStop(1, '#091529');
+          grad.addColorStop(0.5, '#13284a');
+          grad.addColorStop(1, '#0b182e');
         } else {
-          grad.addColorStop(0, '#0f172a');
-          grad.addColorStop(0.5, '#172554');
-          grad.addColorStop(1, '#0b132b');
+          grad.addColorStop(0, '#0f1c34');
+          grad.addColorStop(0.5, '#172b4d');
+          grad.addColorStop(1, '#0d192e');
         }
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, cellW, cellH);
 
-        // Sudut chamfer pseudo-square monocrystalline
-        ctx.fillStyle = isBifacial ? '#cbd5e1' : '#e2e8f0';
-        const ch = 4.5;
+        // Sudut chamfer pseudo-square monocrystalline yang lembut
+        ctx.fillStyle = isBifacial ? '#5a6b82' : '#74859c';
+        const ch = 7;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + ch, y);
@@ -101,33 +126,33 @@ export function getSolarCellTexture(isBifacial = false): THREE.CanvasTexture {
         ctx.closePath();
         ctx.fill();
 
-        // Mikro-finger horizontal halus
-        ctx.strokeStyle = 'rgba(186, 210, 240, 0.14)';
-        ctx.lineWidth = 0.7;
+        // Mikro-finger horizontal super lembut (kontras rendah agar 0% aliasing jarak jauh)
+        ctx.strokeStyle = 'rgba(148, 178, 214, 0.08)';
+        ctx.lineWidth = 1.2;
         for (let f = 1; f < 6; f++) {
           const fy = y + (cellH / 6) * f;
           ctx.beginPath();
-          ctx.moveTo(x + 1, fy);
-          ctx.lineTo(x + cellW - 1, fy);
+          ctx.moveTo(x + 2, fy);
+          ctx.lineTo(x + cellW - 2, fy);
           ctx.stroke();
         }
 
-        // 5 Busbar perak vertikal (MBB)
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.78)';
+        // 5 Busbar perak vertikal halus (MBB)
+        ctx.fillStyle = 'rgba(176, 194, 216, 0.42)';
         const busbars = 5;
         for (let b = 1; b <= busbars; b++) {
           const bx = x + (cellW / (busbars + 1)) * b;
-          ctx.fillRect(bx - 0.65, y, 1.3, cellH);
+          ctx.fillRect(bx - 1.0, y, 2.0, cellH);
         }
       }
     }
   }
 
   // Jalur busbar kolektor tengah (Half-Cut interconnect)
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillRect(margin, h / 2 - 2.5, w - margin * 2, 5);
+  ctx.fillStyle = '#52627a';
+  ctx.fillRect(margin, h / 2 - 4, w - margin * 2, 8);
 
-  return finalizeTexture(canvas, key);
+  return finalizeTexture(canvas, key, { trilinear: true });
 }
 
 /**
@@ -567,6 +592,39 @@ export function getLightPoolTexture(): THREE.CanvasTexture {
     grad.addColorStop(1.0, 'rgba(245, 158, 11, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
+  }
+
+  return finalizeTexture(canvas, key);
+}
+
+/**
+ * Tekstur layar LCD kWh Meter Exim PLN (digital 2 arah: Export & Import).
+ */
+export function getKwhMeterLcdTexture(): THREE.CanvasTexture {
+  const key = 'kwh_meter_exim_lcd';
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  const canvas = createCanvas(256, 128);
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#0c1f1c';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#14b8a6';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 120);
+
+    ctx.fillStyle = '#5eead4';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('EXIM PLN 2-WAY', 16, 28);
+
+    ctx.fillStyle = '#ccfbf1';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('00148.6', 16, 74);
+
+    ctx.fillStyle = '#99f6e4';
+    ctx.font = 'bold 15px monospace';
+    ctx.fillText('kWh  |  220V 50Hz', 16, 108);
   }
 
   return finalizeTexture(canvas, key);

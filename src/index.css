@@ -7,9 +7,21 @@
   body,
   #root {
     width: 100%;
-    height: 100%;
+    max-width: 100%;
+    height: 100vh;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  @supports (height: 100dvh) {
+    html,
+    body,
+    #root,
+    .h-screen {
+      height: 100dvh;
+    }
   }
 
   button:not(:disabled),

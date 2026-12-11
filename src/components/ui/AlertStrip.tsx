@@ -29,7 +29,7 @@ export function AlertStrip({ onViewDetail }: AlertStripProps) {
         exit={{ opacity: 0, y: -10 }}
         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
         role="alert"
-        className="pointer-events-none fixed inset-x-0 top-[112px] z-20 flex justify-center px-2 sm:top-[106px] lg:top-[64px]"
+        className="pointer-events-none fixed inset-x-0 top-[102px] z-20 flex justify-center px-2 sm:top-[104px] lg:top-[64px]"
       >
         <div
           className={`pointer-events-auto cad-panel flex max-w-2xl flex-wrap items-center justify-between gap-2.5 rounded-xl border-l-4 px-3 py-2 sm:flex-nowrap sm:px-3.5 ${

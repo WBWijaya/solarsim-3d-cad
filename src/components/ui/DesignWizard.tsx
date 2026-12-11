@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  Compass,
   Minus,
   Moon,
   Plus,
@@ -15,6 +14,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import allvashLogo from '@/assets/allvash-logo-transparent.png';
 import { APPLIANCE_LIBRARY } from '@/data/appliances';
 import { SOLAR_CATALOG } from '@/data/catalog';
 import {
@@ -23,6 +23,7 @@ import {
 } from '@/store/useSolarStore';
 import type { LoadApplianceItem } from '@/types/solar';
 import {
+  APPLIANCE_CATEGORY_LABELS,
   SCENARIO_OPTIONS,
   TOPOLOGY_OPTIONS,
   formatEnergyKwh,
@@ -40,15 +41,25 @@ function getPresetFilter(item: LoadApplianceItem): PresetFilter {
 }
 
 const STEP_LABELS: Array<{ step: WizardStep; title: string }> = [
-  { step: 1, title: '1. Skala & Tujuan' },
-  { step: 2, title: '2. Kebutuhan Beban' },
-  { step: 3, title: '3. Perangkat & Konfirmasi' },
+  { step: 1, title: '1. Skenario' },
+  { step: 2, title: '2. Beban' },
+  { step: 3, title: '3. Perangkat' },
 ];
 
 export function DesignWizard() {
   const [step, setStep] = useState<WizardStep>(1);
   const [presetFilter, setPresetFilter] = useState<PresetFilter>('HOUSE');
   const [autoSizedDone, setAutoSizedDone] = useState(false);
+
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customCategory, setCustomCategory] =
+    useState<LoadApplianceItem['category']>('electronics');
+  const [customWatt, setCustomWatt] = useState('350');
+  const [customQty, setCustomQty] = useState('1');
+  const [customDayH, setCustomDayH] = useState('4');
+  const [customNightH, setCustomNightH] = useState('2');
+  const [customError, setCustomError] = useState<string | null>(null);
 
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
@@ -119,6 +130,40 @@ export function DesignWizard() {
     });
   };
 
+  const handleCreateCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customName.trim();
+    const watt = Number(customWatt);
+    const qty = Math.max(1, Math.floor(Number(customQty) || 1));
+    const dayH = Math.max(0, Math.min(12, Number(customDayH) || 0));
+    const nightH = Math.max(0, Math.min(12, Number(customNightH) || 0));
+
+    if (!trimmed) {
+      setCustomError('Nama beban wajib diisi.');
+      return;
+    }
+    if (!Number.isFinite(watt) || watt <= 0) {
+      setCustomError('Daya (Watt) harus lebih dari 0.');
+      return;
+    }
+
+    addAppliance({
+      id: `custom_${Date.now().toString(36)}`,
+      name: trimmed,
+      category: customCategory,
+      ratedWatt: watt,
+      surgeMultiplier: customCategory === 'motor_pump' ? 2.5 : 1.2,
+      quantity: qty,
+      dayHours: dayH,
+      nightHours: nightH,
+      powerFactor: 0.9,
+    });
+
+    setCustomName('');
+    setCustomError(null);
+    setShowCustomForm(false);
+  };
+
   const handleApplyAutoSizing = () => {
     applyAutoSizing();
     setAutoSizedDone(true);
@@ -129,33 +174,34 @@ export function DesignWizard() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Panduan Perancangan PLTS 3 Langkah"
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#F8F8F7]/70 p-2.5 backdrop-blur-[6px] transition-colors sm:p-5 dark:bg-[#111113]/75"
+      aria-label="Pengaturan Awal SolarSim 3D"
+      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#F8F8F7]/75 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-[6px] transition-colors sm:p-5 dark:bg-[#111113]/80"
     >
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.99 }}
         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-        className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#18181B]"
+        className="flex max-h-[90dvh] w-full max-w-4xl min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#18181B]"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3.5 sm:px-6 dark:border-zinc-800">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
-              <Compass className="h-4 w-4" aria-hidden="true" />
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-2.5 sm:px-6 sm:py-3.5 dark:border-zinc-800">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 p-1 dark:border-zinc-700 dark:bg-zinc-900">
+              <img
+                src={allvashLogo}
+                alt="Allvash"
+                width={24}
+                height={24}
+                className="h-5 w-5 object-contain dark:invert dark:brightness-110"
+              />
             </div>
-            <div>
-              <h1 className="text-sm font-bold tracking-tight text-[#111113] sm:text-base dark:text-[#FAFAFA]">
-                SolarSim 3D CAD
-              </h1>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Panduan Perancangan Sistem PLTS Terstruktur
-              </p>
-            </div>
+            <h1 className="truncate text-sm font-bold tracking-tight text-[#111113] sm:text-base dark:text-[#FAFAFA]">
+              SolarSim 3D
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={toggleThemeMode}
@@ -176,16 +222,16 @@ export function DesignWizard() {
             <button
               type="button"
               onClick={() => setHasCompletedWizard(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
+              className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium whitespace-nowrap text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:px-3 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
             >
-              <span>Langsung ke Studio 3D -&gt;</span>
+              Lewati
             </button>
           </div>
         </div>
 
         {/* Step Indicator */}
-        <div className="border-b border-zinc-200 bg-[#F8F8F7] px-4 py-2.5 sm:px-6 dark:border-zinc-800 dark:bg-[#111113]/70">
-          <div className="grid grid-cols-3 gap-2">
+        <div className="shrink-0 border-b border-zinc-200 bg-[#F8F8F7] px-3.5 py-2 sm:px-6 dark:border-zinc-800 dark:bg-[#111113]/70">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {STEP_LABELS.map((item) => {
               const active = step === item.step;
               const done = step > item.step;
@@ -194,7 +240,7 @@ export function DesignWizard() {
                   key={item.step}
                   type="button"
                   onClick={() => setStep(item.step)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:text-xs dark:focus-visible:ring-zinc-100 ${
                     active
                       ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                       : done
@@ -202,7 +248,9 @@ export function DesignWizard() {
                         : 'border-transparent bg-transparent text-zinc-500 hover:bg-zinc-200/60 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800/60'
                   }`}
                 >
-                  {done && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                  {done && (
+                    <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  )}
                   <span className="truncate">{item.title}</span>
                 </button>
               );
@@ -211,7 +259,7 @@ export function DesignWizard() {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3 sm:px-6 sm:py-5">
           <AnimatePresence mode="wait">
             {step === 1 && (
               <motion.div
@@ -220,18 +268,14 @@ export function DesignWizard() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="space-y-5"
+                className="space-y-4 sm:space-y-5"
               >
                 <div>
-                  <h2 className="text-sm font-bold text-[#111113] dark:text-[#FAFAFA]">
-                    Pilih Skala Bangunan & Proyek
+                  <h2 className="text-xs font-bold tracking-tight text-[#111113] uppercase sm:text-sm dark:text-[#FAFAFA]">
+                    Pilih Skenario
                   </h2>
-                  <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    Setiap skenario menyesuaikan struktur bangunan 3D, batas luas
-                    atap, dan standar peralatan yang relevan di Indonesia.
-                  </p>
 
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {SCENARIO_OPTIONS.map((scen) => {
                       const active = scenarioId === scen.id;
                       const lim = SCENARIO_ROOF_LIMITS[scen.id];
@@ -241,46 +285,35 @@ export function DesignWizard() {
                           type="button"
                           onClick={() => handleSelectScenario(scen.id)}
                           aria-pressed={active}
-                          className={`flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                          className={`flex min-w-0 flex-col justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                             active
                               ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                               : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-100 dark:hover:border-zinc-600'
                           }`}
                         >
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold">
-                                {scen.fullLabel}
-                              </span>
-                              <span
-                                className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                                  active
-                                    ? 'bg-white/15 text-zinc-100 dark:bg-zinc-900/15 dark:text-zinc-900'
-                                    : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-                                }`}
-                              >
-                                {scen.capacityRange}
-                              </span>
-                            </div>
-                            <p
-                              className={`mt-1.5 text-[11px] leading-relaxed ${
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-bold">
+                              {scen.fullLabel}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                                 active
-                                  ? 'text-zinc-300 dark:text-zinc-700'
-                                  : 'text-zinc-500 dark:text-zinc-400'
+                                  ? 'bg-white/15 text-zinc-100 dark:bg-zinc-900/15 dark:text-zinc-900'
+                                  : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                               }`}
                             >
-                              {scen.useCaseIndonesia}
-                            </p>
+                              {scen.capacityRange}
+                            </span>
                           </div>
                           <p
-                            className={`mt-2.5 border-t pt-2 font-mono text-[10px] tabular-nums ${
+                            className={`mt-2 font-mono text-[10px] tabular-nums ${
                               active
-                                ? 'border-white/15 text-zinc-300 dark:border-zinc-900/15 dark:text-zinc-700'
-                                : 'border-zinc-100 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400'
+                                ? 'text-zinc-300 dark:text-zinc-700'
+                                : 'text-zinc-500 dark:text-zinc-400'
                             }`}
                           >
-                            Area: {lim.usableWidthM}m x {lim.usableLengthM}m | Maks{' '}
-                            {lim.maxRows}x{lim.maxCols} panel
+                            Area {lim.usableWidthM}x{lim.usableLengthM}m | Maks{' '}
+                            {lim.maxRows * lim.maxCols} panel
                           </p>
                         </button>
                       );
@@ -289,10 +322,10 @@ export function DesignWizard() {
                 </div>
 
                 <div>
-                  <h2 className="text-sm font-bold text-[#111113] dark:text-[#FAFAFA]">
-                    Tujuan Sistem Kelistrikan
+                  <h2 className="text-xs font-bold tracking-tight text-[#111113] uppercase sm:text-sm dark:text-[#FAFAFA]">
+                    Topologi Sistem
                   </h2>
-                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
                     {TOPOLOGY_OPTIONS.map((opt) => {
                       const active = topology === opt.id;
                       return (
@@ -301,25 +334,21 @@ export function DesignWizard() {
                           type="button"
                           onClick={() => setTopology(opt.id)}
                           aria-pressed={active}
-                          className={`rounded-xl border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                          className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                             active
-                              ? 'border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900 dark:border-zinc-100 dark:bg-zinc-900 dark:ring-zinc-100'
-                              : 'border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/50 dark:hover:border-zinc-600'
+                              ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                              : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-100 dark:hover:border-zinc-600'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-[#111113] dark:text-[#FAFAFA]">
-                              {opt.goalTitle}
-                            </span>
-                            {active && (
-                              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950">
-                                <Check className="h-2.5 w-2.5" aria-hidden="true" />
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                            {opt.desc}
-                          </p>
+                          <span className="truncate text-xs font-bold">
+                            {opt.label}
+                          </span>
+                          {active && (
+                            <Check
+                              className="h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
                         </button>
                       );
                     })}
@@ -335,19 +364,14 @@ export function DesignWizard() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+                className="grid grid-cols-1 gap-4 lg:grid-cols-12"
               >
                 {/* Kiri: Input Beban */}
-                <div className="space-y-3.5 lg:col-span-7">
+                <div className="min-w-0 space-y-3 lg:col-span-7">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#111113] dark:text-[#FAFAFA]">
-                        Hitung Kebutuhan Beban Listrik
-                      </h2>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Pilih estimasi cepat atau susun daftar peralatan nyata.
-                      </p>
-                    </div>
+                    <h2 className="text-xs font-bold tracking-tight text-[#111113] uppercase sm:text-sm dark:text-[#FAFAFA]">
+                      Beban Listrik
+                    </h2>
 
                     <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                       <button
@@ -376,13 +400,13 @@ export function DesignWizard() {
                   </div>
 
                   {loadInputMode === 'QUICK' ? (
-                    <div className="space-y-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+                    <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/50">
                       <div>
                         <label
                           htmlFor="wiz-quick-kwh"
                           className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
                         >
-                          Pemakaian Energi Harian (kWh/hari)
+                          Pemakaian Harian (kWh/hari)
                         </label>
                         <input
                           id="wiz-quick-kwh"
@@ -408,7 +432,7 @@ export function DesignWizard() {
                               }
                               className="rounded-md border border-zinc-200 bg-white px-2 py-1 font-mono text-[11px] text-zinc-700 hover:border-zinc-400 hover:text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                             >
-                              {val} kWh/hr
+                              {val} kWh
                             </button>
                           ))}
                         </div>
@@ -419,7 +443,7 @@ export function DesignWizard() {
                           htmlFor="wiz-quick-peak"
                           className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
                         >
-                          Estimasi Daya Puncak Serentak (Watt)
+                          Daya Puncak (Watt)
                         </label>
                         <input
                           id="wiz-quick-peak"
@@ -438,19 +462,18 @@ export function DesignWizard() {
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {/* Daftar Aktif Ringkas */}
-                      <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50/60 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/40">
+                      <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50/60 p-2 dark:border-zinc-800 dark:bg-zinc-900/40">
                         {appliances.length === 0 ? (
-                          <p className="py-4 text-center text-xs text-zinc-500">
-                            Belum ada peralatan dipilih. Tambahkan dari pustaka
-                            di bawah.
+                          <p className="py-3 text-center text-xs text-zinc-500">
+                            Daftar beban kosong.
                           </p>
                         ) : (
                           appliances.map((item) => (
                             <div
                               key={item.id}
-                              className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950"
+                              className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950"
                             >
                               <div className="min-w-0">
                                 <p className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
@@ -463,7 +486,6 @@ export function DesignWizard() {
                                       item.quantity *
                                       (item.dayHours + item.nightHours),
                                   )}
-                                  /hr
                                 </p>
                               </div>
                               <div className="flex shrink-0 items-center gap-1">
@@ -477,7 +499,10 @@ export function DesignWizard() {
                                   aria-label={`Kurangi ${item.name}`}
                                   className="flex h-6 w-6 items-center justify-center rounded border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                 >
-                                  <Minus className="h-3 w-3" aria-hidden="true" />
+                                  <Minus
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                                 <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
                                   {item.quantity}
@@ -492,15 +517,21 @@ export function DesignWizard() {
                                   aria-label={`Tambah ${item.name}`}
                                   className="flex h-6 w-6 items-center justify-center rounded border border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                 >
-                                  <Plus className="h-3 w-3" aria-hidden="true" />
+                                  <Plus
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => removeAppliance(item.id)}
                                   aria-label={`Hapus ${item.name}`}
-                                  className="ml-1 flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                                  className="ml-0.5 flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
                                 >
-                                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                                  <Trash2
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                               </div>
                             </div>
@@ -508,44 +539,163 @@ export function DesignWizard() {
                         )}
                       </div>
 
-                      {/* Tambah dari Pustaka */}
+                      {/* Tambah Beban & Form Custom */}
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                            Tambah dari Pustaka
+                            Tambah Beban
                           </span>
-                          <div className="flex gap-1">
-                            {(
-                              [
-                                { id: 'HOUSE', label: 'Rumah' },
-                                { id: 'OFFICE', label: 'Kantor' },
-                                { id: 'INDUSTRY', label: 'Industri' },
-                                { id: 'ALL', label: 'Semua' },
-                              ] as const
-                            ).map((g) => (
-                              <button
-                                key={g.id}
-                                type="button"
-                                onClick={() => setPresetFilter(g.id)}
-                                className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                                  presetFilter === g.id
-                                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-                                }`}
-                              >
-                                {g.label}
-                              </button>
-                            ))}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowCustomForm((prev) => !prev)}
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {showCustomForm ? 'Tutup Form' : 'Beban Custom'}
+                            </span>
+                          </button>
                         </div>
 
-                        <div className="grid max-h-36 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+                        {showCustomForm && (
+                          <form
+                            onSubmit={handleCreateCustom}
+                            className="space-y-2 rounded-xl border border-zinc-300 bg-zinc-50 p-2.5 dark:border-zinc-700 dark:bg-zinc-900"
+                          >
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                type="text"
+                                placeholder="Nama alat (mis. Pompa 500W)"
+                                aria-label="Nama beban custom"
+                                value={customName}
+                                onChange={(e) => setCustomName(e.target.value)}
+                                className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                              />
+                              <select
+                                aria-label="Kategori beban custom"
+                                value={customCategory}
+                                onChange={(e) =>
+                                  setCustomCategory(
+                                    e.target
+                                      .value as LoadApplianceItem['category'],
+                                  )
+                                }
+                                className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                              >
+                                {Object.entries(APPLIANCE_CATEGORY_LABELS).map(
+                                  ([key, label]) => (
+                                    <option key={key} value={key}>
+                                      {label}
+                                    </option>
+                                  ),
+                                )}
+                              </select>
+                            </div>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              <label className="block">
+                                <span className="text-[10px] text-zinc-500">
+                                  Watt
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={customWatt}
+                                  onChange={(e) =>
+                                    setCustomWatt(e.target.value)
+                                  }
+                                  className="w-full rounded-md border border-zinc-300 bg-white px-1.5 py-1 font-mono text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                                />
+                              </label>
+                              <label className="block">
+                                <span className="text-[10px] text-zinc-500">
+                                  Qty
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={customQty}
+                                  onChange={(e) => setCustomQty(e.target.value)}
+                                  className="w-full rounded-md border border-zinc-300 bg-white px-1.5 py-1 font-mono text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                                />
+                              </label>
+                              <label className="block">
+                                <span className="text-[10px] text-zinc-500">
+                                  Siang (j)
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={12}
+                                  step={0.5}
+                                  value={customDayH}
+                                  onChange={(e) =>
+                                    setCustomDayH(e.target.value)
+                                  }
+                                  className="w-full rounded-md border border-zinc-300 bg-white px-1.5 py-1 font-mono text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                                />
+                              </label>
+                              <label className="block">
+                                <span className="text-[10px] text-zinc-500">
+                                  Malam (j)
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={12}
+                                  step={0.5}
+                                  value={customNightH}
+                                  onChange={(e) =>
+                                    setCustomNightH(e.target.value)
+                                  }
+                                  className="w-full rounded-md border border-zinc-300 bg-white px-1.5 py-1 font-mono text-xs tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+                                />
+                              </label>
+                            </div>
+                            {customError && (
+                              <p className="text-[11px] text-[#DC2626] dark:text-red-400">
+                                {customError}
+                              </p>
+                            )}
+                            <button
+                              type="submit"
+                              className="w-full rounded-md bg-zinc-900 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+                            >
+                              Tambahkan Beban
+                            </button>
+                          </form>
+                        )}
+
+                        <div className="grid grid-cols-4 gap-1">
+                          {(
+                            [
+                              { id: 'HOUSE', label: 'Rumah' },
+                              { id: 'OFFICE', label: 'Kantor' },
+                              { id: 'INDUSTRY', label: 'Industri' },
+                              { id: 'ALL', label: 'Semua' },
+                            ] as const
+                          ).map((g) => (
+                            <button
+                              key={g.id}
+                              type="button"
+                              onClick={() => setPresetFilter(g.id)}
+                              className={`rounded py-1 text-[11px] font-medium transition-colors ${
+                                presetFilter === g.id
+                                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                              }`}
+                            >
+                              {g.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid max-h-32 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
                           {filteredLibrary.map((preset) => (
                             <button
                               key={preset.id}
                               type="button"
                               onClick={() => handleAddPreset(preset)}
-                              className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-left text-xs transition-colors hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-600"
+                              className="flex min-w-0 items-center justify-between rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-left text-xs transition-colors hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900/60 dark:hover:border-zinc-600"
                             >
                               <span className="truncate pr-2 text-zinc-800 dark:text-zinc-200">
                                 {preset.name}
@@ -561,75 +711,76 @@ export function DesignWizard() {
                   )}
                 </div>
 
-                {/* Kanan: Kotak Rekomendasi Bersih */}
-                <div className="lg:col-span-5">
-                  <div className="rounded-xl border border-zinc-200 bg-[#F8F8F7] p-4 dark:border-zinc-800 dark:bg-[#111113]">
+                {/* Kanan: Ringkasan Rekomendasi */}
+                <div className="min-w-0 lg:col-span-5">
+                  <div className="rounded-xl border border-zinc-200 bg-[#F8F8F7] p-3.5 dark:border-zinc-800 dark:bg-[#111113]">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Rekomendasi Kapasitas Otomatis
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                      Dihitung real-time berdasarkan profil beban dan PSH
-                      Indonesia.
+                      Rekomendasi Sistem
                     </p>
 
-                    <div className="mt-4 space-y-2.5">
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                    <div className="mt-3 space-y-2">
+                      <div className="rounded-lg border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                            Kebutuhan Array PV
+                            Array PV
                           </span>
                           <span className="h-2 w-2 rounded-full bg-[#D97706]" />
                         </div>
-                        <p className="mt-1 font-mono text-lg font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                        <p className="mt-0.5 font-mono text-base font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                           {(sizingRecommendation.requiredPvWp / 1000).toFixed(2)}{' '}
                           kWp
                         </p>
                         <p className="font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-                          Estimasi {sizingRecommendation.recommendedPanelCount}{' '}
-                          modul surya
+                          {sizingRecommendation.recommendedPanelCount} panel
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                      <div className="rounded-lg border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                            Inverter Minimal
+                            Inverter Min.
                           </span>
                           <span className="h-2 w-2 rounded-full bg-[#0284C7]" />
                         </div>
-                        <p className="mt-1 font-mono text-lg font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                        <p className="mt-0.5 font-mono text-base font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                           {(sizingRecommendation.minInverterW / 1000).toFixed(2)}{' '}
                           kW
                         </p>
                         <p className="font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-                          Beban puncak {formatPowerW(loadSummary.peakLoadW)} |
-                          Surge {formatPowerW(loadSummary.maxSurgeLoadW)}
+                          Puncak {formatPowerW(loadSummary.peakLoadW)} | Surge{' '}
+                          {formatPowerW(loadSummary.maxSurgeLoadW)}
                         </p>
                       </div>
 
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                      <div className="rounded-lg border border-zinc-200 bg-white p-2.5 dark:border-zinc-800 dark:bg-zinc-900">
                         <div className="flex items-center justify-between">
                           <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                          Bank Baterai ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                            Baterai (
+                            {topology === 'ON_GRID'
+                              ? 'On-Grid'
+                              : topology === 'OFF_GRID'
+                                ? 'Off-Grid'
+                                : 'Hybrid'}
+                            )
                           </span>
                           <span className="h-2 w-2 rounded-full bg-[#059669]" />
                         </div>
-                        <p className="mt-1 font-mono text-lg font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                        <p className="mt-0.5 font-mono text-base font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                           {topology === 'ON_GRID'
                             ? '0.00 kWh'
                             : `${(sizingRecommendation.requiredBatteryWh / 1000).toFixed(2)} kWh`}
                         </p>
                         <p className="font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
                           {topology === 'ON_GRID'
-                            ? 'Tidak memerlukan baterai pada sistem On-Grid'
-                            : `Rekomendasi ${sizingRecommendation.recommendedBatteryUnits} unit baterai`}
+                            ? 'Tanpa baterai'
+                            : `${sizingRecommendation.recommendedBatteryUnits} unit baterai`}
                         </p>
                       </div>
                     </div>
 
                     <div className="mt-3 flex items-center justify-between border-t border-zinc-200 pt-2.5 text-xs dark:border-zinc-800">
                       <span className="text-zinc-500 dark:text-zinc-400">
-                        Total Energi Harian
+                        Energi Harian
                       </span>
                       <span className="font-mono font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {(loadSummary.totalDailyEnergyWh / 1000).toFixed(2)}{' '}
@@ -648,21 +799,15 @@ export function DesignWizard() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+                className="grid grid-cols-1 gap-4 lg:grid-cols-12"
               >
                 {/* Kiri: Pemilihan Perangkat */}
-                <div className="space-y-3.5 lg:col-span-7">
-                  <div>
-                    <h2 className="text-sm font-bold text-[#111113] dark:text-[#FAFAFA]">
-                      Pilih Perangkat Utama & Validasi IEC
-                    </h2>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Sesuaikan komponen katalog atau gunakan Auto-Sizing untuk
-                      menyamakan kapasitas terhadap beban dan dimensi atap.
-                    </p>
-                  </div>
+                <div className="min-w-0 space-y-3 lg:col-span-7">
+                  <h2 className="text-xs font-bold tracking-tight text-[#111113] uppercase sm:text-sm dark:text-[#FAFAFA]">
+                    Perangkat Utama
+                  </h2>
 
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div>
                       <label
                         htmlFor="wiz-pv"
@@ -674,7 +819,7 @@ export function DesignWizard() {
                         id="wiz-pv"
                         value={selectedPvId}
                         onChange={(e) => setSelectedPvId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
                       >
                         {SOLAR_CATALOG.pvModules.map((pv) => (
                           <option key={pv.id} value={pv.id}>
@@ -691,10 +836,18 @@ export function DesignWizard() {
                           htmlFor="wiz-inv"
                           className="text-xs font-medium text-zinc-700 dark:text-zinc-300"
                         >
-                          Inverter ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                          Inverter (
+                          {topology === 'ON_GRID'
+                            ? 'On-Grid'
+                            : topology === 'OFF_GRID'
+                              ? 'Off-Grid'
+                              : 'Hybrid'}
+                          )
                         </label>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-zinc-500">Unit:</span>
+                          <span className="text-[11px] text-zinc-500">
+                            Unit:
+                          </span>
                           <button
                             type="button"
                             onClick={() => setInverterCount(inverterCount - 1)}
@@ -721,13 +874,18 @@ export function DesignWizard() {
                         id="wiz-inv"
                         value={selectedInverterId}
                         onChange={(e) => setSelectedInverterId(e.target.value)}
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
                       >
                         {SOLAR_CATALOG.inverters.map((inv) => (
                           <option key={inv.id} value={inv.id}>
                             {inv.brand} {inv.model} (
                             {Number((inv.ratedAcPowerW / 1000).toFixed(1))} kW,{' '}
-                            {inv.type === 'ON_GRID' ? 'On-Grid' : inv.type === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                            {inv.type === 'ON_GRID'
+                              ? 'On-Grid'
+                              : inv.type === 'OFF_GRID'
+                                ? 'Off-Grid'
+                                : 'Hybrid'}
+                            )
                           </option>
                         ))}
                       </select>
@@ -747,7 +905,7 @@ export function DesignWizard() {
                           onChange={(e) =>
                             setSelectedSccId(e.target.value || null)
                           }
-                          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                          className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                         >
                           <option value="">Tanpa SCC Eksternal</option>
                           {SOLAR_CATALOG.sccs.map((scc) => (
@@ -779,7 +937,7 @@ export function DesignWizard() {
                           onChange={(e) =>
                             setSelectedBatteryId(e.target.value || null)
                           }
-                          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         >
                           {SOLAR_CATALOG.batteries.map((b) => (
                             <option key={b.id} value={b.id}>
@@ -826,24 +984,24 @@ export function DesignWizard() {
                     <button
                       type="button"
                       onClick={handleApplyAutoSizing}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white py-2.5 text-xs font-semibold text-zinc-900 transition-colors hover:border-zinc-900 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-400 dark:hover:bg-zinc-800"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white py-2 text-xs font-semibold text-zinc-900 transition-colors hover:border-zinc-900 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-zinc-400 dark:hover:bg-zinc-800"
                     >
                       <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {autoSizedDone
-                          ? 'Auto-Sizing IEC Diterapkan'
-                          : 'Terapkan Auto-Sizing IEC'}
+                          ? 'Auto-Sizing Diterapkan'
+                          : 'Auto-Sizing IEC'}
                       </span>
                     </button>
                   </div>
                 </div>
 
                 {/* Kanan: Ringkasan & Status Audit */}
-                <div className="space-y-3 lg:col-span-5">
-                  <div className="rounded-xl border border-zinc-200 bg-[#F8F8F7] p-4 dark:border-zinc-800 dark:bg-[#111113]">
+                <div className="min-w-0 space-y-3 lg:col-span-5">
+                  <div className="rounded-xl border border-zinc-200 bg-[#F8F8F7] p-3.5 dark:border-zinc-800 dark:bg-[#111113]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Pratinjau Audit IEC / SNI
+                        Audit IEC / SNI
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
@@ -855,18 +1013,27 @@ export function DesignWizard() {
                         }`}
                       >
                         {auditStatus === 'LOLOS' ? (
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                          <CheckCircle2
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
                         ) : auditStatus === 'PERINGATAN' ? (
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                          <AlertTriangle
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                          <ShieldAlert
+                            className="h-3 w-3"
+                            aria-hidden="true"
+                          />
                         )}
                         {auditStatus}
                       </span>
                     </div>
 
                     {validationIssues.length > 0 && (
-                      <div className="mt-2.5 space-y-1">
+                      <div className="mt-2 space-y-1">
                         {validationIssues.slice(0, 2).map((iss) => (
                           <p
                             key={iss.id}
@@ -879,16 +1046,16 @@ export function DesignWizard() {
                     )}
 
                     {roofLimitClamped && (
-                      <p className="mt-2.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                        Jumlah panel disesuaikan otomatis agar muat di batas atap
-                        ({roofLimit.maxRows}x{roofLimit.maxCols} panel).
+                      <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                        Panel dibatasi ke kapasitas atap ({roofLimit.maxRows}x
+                        {roofLimit.maxCols}).
                       </p>
                     )}
 
-                    <dl className="mt-3.5 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
+                    <dl className="mt-3 divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
                       <div className="flex items-center justify-between py-2">
                         <dt className="text-zinc-500 dark:text-zinc-400">
-                          Kapasitas PV Terpasang
+                          PV Terpasang
                         </dt>
                         <dd className="font-mono font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                           {electricalSummary.installedPvKwp.toFixed(2)} kWp
@@ -899,13 +1066,13 @@ export function DesignWizard() {
                           Susunan Array
                         </dt>
                         <dd className="font-mono font-semibold text-zinc-800 tabular-nums dark:text-zinc-200">
-                          {arrayRows} x {arrayCols} ({electricalSummary.totalPanels}{' '}
+                          {arrayRows}x{arrayCols} ({electricalSummary.totalPanels}{' '}
                           panel)
                         </dd>
                       </div>
                       <div className="flex items-center justify-between py-2">
                         <dt className="text-zinc-500 dark:text-zinc-400">
-                          Estimasi Produksi Harian
+                          Produksi Harian
                         </dt>
                         <dd className="font-mono font-semibold text-zinc-800 tabular-nums dark:text-zinc-200">
                           {electricalSummary.estimatedDailyYieldKwh.toFixed(1)}{' '}
@@ -914,7 +1081,7 @@ export function DesignWizard() {
                       </div>
                       <div className="flex items-center justify-between py-2">
                         <dt className="text-zinc-500 dark:text-zinc-400">
-                          Estimasi RAB Referensi
+                          Estimasi RAB
                         </dt>
                         <dd className="font-mono font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                           {formatIdr(electricalSummary.totalCapexIdr)}
@@ -929,13 +1096,13 @@ export function DesignWizard() {
         </div>
 
         {/* Footer Navigation */}
-        <div className="flex items-center justify-between gap-3 border-t border-zinc-200 bg-[#F8F8F7] px-4 py-3 sm:px-6 dark:border-zinc-800 dark:bg-[#111113]/70">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-200 bg-[#F8F8F7] px-3.5 py-2.5 sm:px-6 sm:py-3 dark:border-zinc-800 dark:bg-[#111113]/70">
           <div>
             {step > 1 && (
               <button
                 type="button"
                 onClick={() => setStep((prev) => (prev - 1) as WizardStep)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-800 transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sebelumnya</span>
@@ -948,7 +1115,7 @@ export function DesignWizard() {
               <button
                 type="button"
                 onClick={() => setStep((prev) => (prev + 1) as WizardStep)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 <span>Lanjut</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -957,9 +1124,9 @@ export function DesignWizard() {
               <button
                 type="button"
                 onClick={() => setHasCompletedWizard(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-zinc-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
-                <span>Buka di Studio 3D CAD</span>
+                <span>Buka Studio 3D</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}

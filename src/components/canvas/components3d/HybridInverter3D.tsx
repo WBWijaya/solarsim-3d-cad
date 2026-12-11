@@ -4,6 +4,10 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { resolveInverter, useSolarStore } from '@/store/useSolarStore';
 import { createLcdScreenTexture } from '../textures';
+import {
+  createInverterBottomPortsGeometry,
+  createInverterChassisGeometry,
+} from './mountingGeometries';
 
 interface HybridInverter3DProps {
   position: [number, number, number];
@@ -170,6 +174,22 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
   const chassisH = 0.66;
   const chassisD = 0.2;
 
+  const chassisGeo = useMemo(
+    () => createInverterChassisGeometry(chassisW, chassisH, chassisD),
+    [chassisW, chassisH, chassisD],
+  );
+  const bottomPortsGeo = useMemo(
+    () => createInverterBottomPortsGeometry(chassisH),
+    [chassisH],
+  );
+
+  useEffect(() => {
+    return () => {
+      chassisGeo.dispose();
+      bottomPortsGeo.dispose();
+    };
+  }, [chassisGeo, bottomPortsGeo]);
+
   return (
     <group
       name="Root_Inverter"
@@ -183,36 +203,30 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
         toggleExplode('inverter_1');
       }}
     >
-      {/* 1. DieCast_Chassis (Casing utama belakang + samping) */}
-      <group name="DieCast_Chassis">
-        {/* Pelat belakang */}
-        <mesh position={[0, 0, -chassisD / 2 + 0.015]} castShadow receiveShadow>
-          <boxGeometry args={[chassisW, chassisH, 0.03]} />
-          <meshStandardMaterial
-            ref={chassisMatRef}
-            color="#334155"
-            metalness={0.75}
-            roughness={0.32}
-          />
-        </mesh>
-        {/* Dinding kiri, kanan, atas, bawah */}
-        <mesh position={[-chassisW / 2 + 0.012, 0, 0]} castShadow>
-          <boxGeometry args={[0.024, chassisH, chassisD]} />
-          <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.35} />
-        </mesh>
-        <mesh position={[chassisW / 2 - 0.012, 0, 0]} castShadow>
-          <boxGeometry args={[0.024, chassisH, chassisD]} />
-          <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.35} />
-        </mesh>
-        <mesh position={[0, chassisH / 2 - 0.012, 0]} castShadow>
-          <boxGeometry args={[chassisW, 0.024, chassisD]} />
-          <meshStandardMaterial color="#334155" metalness={0.72} roughness={0.32} />
-        </mesh>
-        <mesh position={[0, -chassisH / 2 + 0.012, 0]} castShadow>
-          <boxGeometry args={[chassisW, 0.024, chassisD]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.3} />
-        </mesh>
-      </group>
+      {/* 1. DieCast_Chassis (5 sisi bodi digabung jadi 1 draw call!) */}
+      <mesh name="DieCast_Chassis" geometry={chassisGeo} castShadow receiveShadow>
+        <meshStandardMaterial
+          ref={chassisMatRef}
+          color="#334155"
+          metalness={0.75}
+          roughness={0.32}
+        />
+      </mesh>
+
+      {/* 1b. Terminal Port Bawah (PV1/PV2 MC4, Battery, AC Grid/Load & Wi-Fi Dongle - 1 draw call) */}
+      <mesh name="Inverter_Bottom_Ports_And_Dongle" geometry={bottomPortsGeo}>
+        <meshStandardMaterial color="#18181b" metalness={0.35} roughness={0.45} />
+      </mesh>
+
+      {/* 1c. Saklar Rotary DC Isolator di sisi kiri bodi inverter */}
+      <mesh
+        name="Inverter_DC_Rotary_Isolator"
+        position={[-chassisW / 2 - 0.014, -0.14, 0.02]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <cylinderGeometry args={[0.024, 0.024, 0.028, 12]} />
+        <meshStandardMaterial color="#dc2626" roughness={0.35} metalness={0.2} />
+      </mesh>
 
       {/* 2. Rear_Heatsink_Fins (InstancedMesh untuk efisiensi draw call) */}
       <group name="Rear_Heatsink_Fins" position={[0, 0, -chassisD / 2 - 0.018]}>

@@ -249,11 +249,27 @@ function BosMountingWall({
 
   const conduits = useMemo<BoxTransform[]>(
     () => [
-      { pos: [0, 2.28, 0.03], scale: [width - 0.5, 0.055, 0.055] },
-      { pos: [-1.55, 2.08, 0.03], scale: [0.04, 0.44, 0.04] },
-      { pos: [0.05, 2.08, 0.03], scale: [0.04, 0.44, 0.04] },
-      { pos: [1.18, 2.08, 0.03], scale: [0.04, 0.44, 0.04] },
-      { pos: [1.55, 0.85, 0.03], scale: [0.04, 1.7, 0.04] },
+      // Cable tray galvanis horizontal atas (dari PV array & antar panel)
+      { pos: [0, 2.28, 0.035], scale: [width - 0.36, 0.075, 0.065] },
+      // Cable tray bawah penghubung Combiner -> Inverter -> AC Panel
+      { pos: [-0.2, 1.06, 0.03], scale: [width - 0.9, 0.05, 0.05] },
+      // Junction box DC atas kiri & AC atas kanan
+      { pos: [-1.62, 2.28, 0.055], scale: [0.18, 0.16, 0.1] },
+      { pos: [1.56, 2.28, 0.055], scale: [0.18, 0.16, 0.1] },
+      // Kotak Emergency PV Disconnect Switch di bawah Combiner
+      { pos: [-1.55, 1.06, 0.06], scale: [0.16, 0.18, 0.1] },
+      // Conduit vertikal menuju Combiner, SCC, Inverter, AC Panel
+      { pos: [-1.55, 2.04, 0.03], scale: [0.04, 0.5, 0.04] },
+      { pos: [-0.82, 2.04, 0.03], scale: [0.034, 0.5, 0.034] },
+      { pos: [0.05, 2.06, 0.03], scale: [0.044, 0.46, 0.044] },
+      { pos: [1.18, 2.04, 0.03], scale: [0.04, 0.5, 0.04] },
+      // Klem pipa conduit (saddle clips)
+      { pos: [-1.55, 2.15, 0.045], scale: [0.075, 0.025, 0.035] },
+      { pos: [0.05, 2.15, 0.045], scale: [0.08, 0.025, 0.035] },
+      { pos: [1.18, 2.15, 0.045], scale: [0.075, 0.025, 0.035] },
+      // Conduit drop ke tanah + terminal grounding bar menuju ground rod
+      { pos: [1.56, 1.15, 0.03], scale: [0.042, 2.2, 0.042] },
+      { pos: [1.56, 0.36, 0.05], scale: [0.22, 0.06, 0.04] },
     ],
     [width],
   );
@@ -416,6 +432,24 @@ function HouseEnvironment({ nightGlow }: { nightGlow: number }) {
       // Pagar rendah halaman depan & kiri
       { pos: [-4.5, 0.85, 8.4], scale: [7.6, 0.08, 0.08] },
       { pos: [-4.5, 0.55, 8.4], scale: [7.6, 0.08, 0.08] },
+      // Pipa talang vertikal (downspout) kiri & kanan depan rumah
+      { pos: [-4.94, 2.95, 4.35], scale: [0.09, 5.5, 0.09] },
+      { pos: [4.94, 2.95, 4.35], scale: [0.09, 5.5, 0.09] },
+      // Unit Outdoor AC Split + pipa refrigeran di dinding kiri rumah
+      { pos: [-5.14, 1.45, -1.2], scale: [0.38, 0.68, 0.86] },
+      { pos: [-5.0, 2.35, -1.2], scale: [0.07, 1.25, 0.07] },
+      // Rangka gerbang carport & 2 bollard lampu taman depan
+      { pos: [1.2, 0.72, 8.4], scale: [0.22, 1.44, 0.22] },
+      { pos: [9.4, 0.72, 8.4], scale: [0.22, 1.44, 0.22] },
+      { pos: [-3.8, 0.36, 7.6], scale: [0.14, 0.68, 0.14] },
+      { pos: [-0.2, 0.36, 7.6], scale: [0.14, 0.68, 0.14] },
+      // 4 Ban & trim bawah mobil listrik minimalis parkir di carport depan (z = 3.95..7.15, 100% bebas jalur pandang Ruang Inverter & Panel!)
+      { pos: [6.42, 0.28, 4.6], scale: [0.22, 0.52, 0.52] },
+      { pos: [7.88, 0.28, 4.6], scale: [0.22, 0.52, 0.52] },
+      { pos: [6.42, 0.28, 6.45], scale: [0.22, 0.52, 0.52] },
+      { pos: [7.88, 0.28, 6.45], scale: [0.22, 0.52, 0.52] },
+      // Kaca kabin mobil listrik di carport
+      { pos: [7.15, 1.12, 5.55], scale: [1.32, 0.42, 1.55] },
     ],
     [pitchRad],
   );
@@ -429,10 +463,38 @@ function HouseEnvironment({ nightGlow }: { nightGlow: number }) {
         <boxGeometry args={[20.5, 0.04, 17.5]} />
         <meshStandardMaterial color="#d6d3cb" roughness={0.92} />
       </mesh>
+      {/* Trotoar & jalan aspal lingkungan depan rumah (z = 9.6..14.0, bebas pagar z = 8.4) */}
+      <mesh position={[0.8, 0.055, 9.2]} receiveShadow>
+        <boxGeometry args={[24.0, 0.07, 1.1]} />
+        <meshStandardMaterial color="#a1a1aa" roughness={0.86} />
+      </mesh>
+      <mesh position={[0.8, 0.03, 11.95]} receiveShadow>
+        <boxGeometry args={[24.0, 0.05, 4.4]} />
+        <meshStandardMaterial color="#3f3f46" roughness={0.9} />
+      </mesh>
       <mesh position={[-4.8, 0.045, 5.6]} receiveShadow>
         <boxGeometry args={[8.4, 0.03, 5.4]} />
         <meshStandardMaterial color="#7d9468" roughness={0.95} />
       </mesh>
+      {/* Bodi mobil listrik (EV) minimalis parkir di carport depan (bebas dari Ruang Inverter & Panel) */}
+      <mesh position={[7.15, 0.66, 5.55]} castShadow receiveShadow>
+        <boxGeometry args={[1.64, 0.56, 3.2]} />
+        <meshStandardMaterial color="#e4e4e7" metalness={0.45} roughness={0.32} />
+      </mesh>
+      {/* Lampu taman bollard depan menyala hangat saat malam */}
+      {nightGlow > 0.05 && (
+        <InstancedBoxes
+          name="House_Garden_Bollard_Lamps"
+          items={[
+            { pos: [-3.8, 0.68, 7.6], scale: [0.16, 0.12, 0.16] },
+            { pos: [-0.2, 0.68, 7.6], scale: [0.16, 0.12, 0.16] },
+          ]}
+          color="#fef9c3"
+          emissive="#fde047"
+          emissiveIntensity={nightGlow * 2.4}
+          castShadow={false}
+        />
+      )}
 
       {/* Pondasi berundak rumah + anak tangga teras */}
       <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
@@ -671,11 +733,20 @@ function ClusterEnvironment({ nightGlow }: { nightGlow: number }) {
         scale: [8.3, 0.16, 4.22],
         rot: [-gableAlpha, 0, 0],
       });
-      // Bubungan & kanopi teras kecil
+      // Bubungan & kanopi teras + carport rumah klaster (aman dari koridor jalan & trotoar)
       darkAccents.push({ pos: [hx, 5.51, hz], scale: [8.36, 0.14, 0.26] });
       darkAccents.push({
-        pos: [hx - 1.45 * facing, 2.52, hz + facing * 3.62],
-        scale: [2.2, 0.1, 0.9],
+        pos: [hx - 1.45 * facing, 2.52, hz + facing * 3.8],
+        scale: [2.5, 0.1, 1.35],
+      });
+      // Tiang tipis kanopi teras depan rumah klaster
+      darkAccents.push({
+        pos: [hx - 2.6 * facing, 1.28, hz + facing * 4.38],
+        scale: [0.1, 2.5, 0.1],
+      });
+      darkAccents.push({
+        pos: [hx - 0.3 * facing, 1.28, hz + facing * 4.38],
+        scale: [0.1, 2.5, 0.1],
       });
       // Pintu utama
       darkAccents.push({
@@ -698,6 +769,25 @@ function ClusterEnvironment({ nightGlow }: { nightGlow: number }) {
       });
     });
 
+    // 8 Pohon peneduh boulevard di pinggir taman (bebas rumah, trotoar, dan PJU!)
+    const treeTrunks: BoxTransform[] = [];
+    const treeCrowns: BoxTransform[] = [];
+    const treeCoords: [number, number][] = [
+      [-25.5, 7.6],
+      [-12.5, 7.6],
+      [12.5, 7.6],
+      [25.5, 7.6],
+      [-21.5, 18.2],
+      [-6.2, 18.2],
+      [6.2, 18.2],
+      [21.5, 18.2],
+    ];
+    treeCoords.forEach(([tx, tz]) => {
+      treeTrunks.push({ pos: [tx, 1.35, tz], scale: [0.24, 2.6, 0.24] });
+      treeCrowns.push({ pos: [tx, 3.1, tz], scale: [1.85, 1.6, 1.85] });
+      treeCrowns.push({ pos: [tx, 4.05, tz], scale: [1.2, 1.0, 1.2] });
+    });
+
     // Lampu jalan (PJU) di trotoar Utara (z = 9.45, lengan mengarah ke jalan +Z)
     [-22, -10.5, 10.5, 22].forEach((lx) => {
       darkAccents.push({ pos: [lx, 0.22, 9.45], scale: [0.34, 0.24, 0.34] }); // pedestal base
@@ -716,11 +806,19 @@ function ClusterEnvironment({ nightGlow }: { nightGlow: number }) {
       lightPoolCoords.push([lx, 0.105, 14.9]);
     });
 
-    // 3 Tiang distribusi listrik mikrogrid di jalur utilitas utara belakang (z = -7.2, bebas bangunan!)
+    // 3 Tiang distribusi listrik mikrogrid + 3 kabel konduktor saluran udara (z = -7.2, bebas bangunan!)
     [-11, 0, 11].forEach((px) => {
       darkAccents.push({ pos: [px, 3.85, -7.2], scale: [0.18, 7.6, 0.18] });
       darkAccents.push({ pos: [px, 7.2, -7.2], scale: [1.85, 0.12, 0.12] });
     });
+    [-0.7, 0, 0.7].forEach((cz) => {
+      darkAccents.push({ pos: [0, 7.32, -7.2 + cz * 0.25], scale: [22.2, 0.035, 0.035] });
+    });
+
+    // Pagar pengaman area halaman Community Power House & kotak panel distribusi komplek
+    darkAccents.push({ pos: [-8.2, 0.55, 6.7], scale: [0.1, 1.0, 3.4] });
+    darkAccents.push({ pos: [8.2, 0.55, 6.7], scale: [0.1, 1.0, 3.4] });
+    darkAccents.push({ pos: [7.2, 0.85, 5.6], scale: [0.9, 1.6, 0.55] });
 
     // Marka garis putus-putus putih di tengah badan jalan aspal (z = 13.0)
     for (let mx = -24; mx <= 24; mx += 4.2) {
@@ -735,7 +833,17 @@ function ClusterEnvironment({ nightGlow }: { nightGlow: number }) {
     darkAccents.push({ pos: [0, 8.15, -5.56], scale: [18.0, 0.18, 0.28] });
     darkAccents.push({ pos: [0, 3.18, 4.82], scale: [17.9, 0.14, 0.16] });
 
-    return { roofs, darkAccents, litWindows, lawnPads, roadMarkings, pjuLamps, lightPoolCoords };
+    return {
+      roofs,
+      darkAccents,
+      litWindows,
+      lawnPads,
+      roadMarkings,
+      pjuLamps,
+      lightPoolCoords,
+      treeTrunks,
+      treeCrowns,
+    };
   }, [houses]);
 
   const houseBodyInstances = useMemo(
@@ -781,6 +889,20 @@ function ClusterEnvironment({ nightGlow }: { nightGlow: number }) {
         color="#7d9468"
         roughness={0.95}
         castShadow={false}
+      />
+
+      {/* 8 Pohon Peneduh Boulevard (2 draw calls total, bebas bangunan & jalan) */}
+      <InstancedBoxes
+        name="Cluster_Boulevard_Tree_Trunks"
+        items={clusterDetails.treeTrunks}
+        color="#5c4033"
+        roughness={0.92}
+      />
+      <InstancedBoxes
+        name="Cluster_Boulevard_Tree_Crowns"
+        items={clusterDetails.treeCrowns}
+        color="#3f6212"
+        roughness={0.88}
       />
 
       {/* 7 Rumah Klaster dengan dinding gable menyatu (1 draw call, 0% clipping atap) */}
@@ -948,6 +1070,20 @@ function OfficeEnvironment({ nightGlow }: { nightGlow: number }) {
     for (let ry = 10.85; ry <= 13.7; ry += 0.35) {
       mullions.push({ pos: [9.44, ry, -9.15], scale: [0.04, 0.04, 0.5] });
     }
+    // Sirip sun-shading vertikal (brise-soleil) di sisi kiri/kanan fasad depan kantor
+    [-10.1, -8.9, -7.7, 7.7, 8.9, 10.1].forEach((bx) => {
+      mullions.push({ pos: [bx, 6.8, 12.26], scale: [0.09, 6.6, 0.36] });
+    });
+    // 6 Bollard pengaman area drop-off lobi + 2 tiang bendera plaza depan
+    [-5.0, -3.0, -1.0, 1.0, 3.0, 5.0].forEach((bx) => {
+      mullions.push({ pos: [bx, 0.45, 16.5], scale: [0.14, 0.85, 0.14] });
+    });
+    [-9.2, 9.2].forEach((fx) => {
+      mullions.push({ pos: [fx, 3.2, 15.8], scale: [0.09, 6.4, 0.09] });
+    });
+    // Cable tray galvanis rooftop dari area array menuju Rooftop PV Room
+    mullions.push({ pos: [-1.55, 10.6, -8.25], scale: [0.22, 0.08, 2.3] });
+    mullions.push({ pos: [-1.55, 10.55, -7.4], scale: [0.28, 0.1, 0.12] });
 
     // 2 Unit HVAC Chiller + Skid Dudukan + Louver + Shroud Kipas + Ducting Berflens Detail
     const hvacParts: BoxTransform[] = [
@@ -992,10 +1128,14 @@ function OfficeEnvironment({ nightGlow }: { nightGlow: number }) {
 
   return (
     <group name="Environment_SCEN_OFFICE">
-      {/* Plaza beton bawah gedung */}
+      {/* Plaza beton bawah gedung + jalur drop-off beraspal depan */}
       <mesh position={[0, 0.03, 1.5]} receiveShadow>
         <boxGeometry args={[34, 0.06, 36]} />
         <meshStandardMaterial color="#d4d4d8" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.055, 18.6]} receiveShadow>
+        <boxGeometry args={[34, 0.05, 3.8]} />
+        <meshStandardMaterial color="#3f3f46" roughness={0.9} />
       </mesh>
 
       {/* Anak tangga lobi 3 undak proporsional + ramp aksesibilitas kiri */}
@@ -1246,14 +1386,29 @@ function IndustryEnvironment({ nightGlow }: { nightGlow: number }) {
       steelBeams.push({ pos: [dx, 4.95, 18.7], scale: [5.4, 0.16, 2.4] });
       steelBeams.push({ pos: [dx, 2.35, 17.56], scale: [4.6, 4.7, 0.14] });
     });
-    // Bubungan atap pabrik
+    // Bubungan atap pabrik + 4 turbin ventilator atap belakang + cable tray vertikal ke Ruang MDP
     steelBeams.push({ pos: [0, 11.98, -9.47], scale: [37.4, 0.22, 0.38] });
+    [-13, -4.5, 4.5, 13].forEach((vx) => {
+      steelBeams.push({ pos: [vx, 11.78, -11.6], scale: [0.85, 0.72, 0.85] });
+      steelBeams.push({ pos: [vx, 12.22, -11.6], scale: [1.02, 0.16, 1.02] });
+    });
+    // Cable tray tangga vertikal dari atap ke Ruang MDP Pabrik
+    steelBeams.push({ pos: [10.65, 5.4, 17.64], scale: [0.32, 5.4, 0.12] });
+    // Pipa utilitas & penyangga 2 tangki silo industri di sisi kanan belakang (x = 21.8, bebas bangunan!)
+    steelBeams.push({ pos: [20.0, 4.6, -10.5], scale: [3.8, 0.28, 0.28] });
+    steelBeams.push({ pos: [21.8, 0.35, -8.2], scale: [3.0, 0.7, 3.0] });
+    steelBeams.push({ pos: [21.8, 0.35, -13.2], scale: [3.0, 0.7, 3.0] });
 
     const safetyYellow: BoxTransform[] = [
       { pos: [-12.6, 0.55, 18.4], scale: [0.22, 1.1, 0.22] },
       { pos: [-7.4, 0.55, 18.4], scale: [0.22, 1.1, 0.22] },
       { pos: [-3.6, 0.55, 18.4], scale: [0.22, 1.1, 0.22] },
       { pos: [1.6, 0.55, 18.4], scale: [0.22, 1.1, 0.22] },
+      // Garis marka jalur parkir truk loading dock di apron depan
+      { pos: [-12.4, 0.075, 22.0], scale: [0.16, 0.02, 6.2] },
+      { pos: [-7.6, 0.075, 22.0], scale: [0.16, 0.02, 6.2] },
+      { pos: [-3.4, 0.075, 22.0], scale: [0.16, 0.02, 6.2] },
+      { pos: [1.4, 0.075, 22.0], scale: [0.16, 0.02, 6.2] },
       { pos: [16.4, 10.12, 4.2], scale: [0.75, 0.05, 26.0], rot: [pitchRad, 0, 0] },
       { pos: [0, 11.82, -8.5], scale: [34.0, 0.05, 0.75], rot: [pitchRad, 0, 0] },
     ];
@@ -1333,6 +1488,16 @@ function IndustryEnvironment({ nightGlow }: { nightGlow: number }) {
         castShadow={false}
       />
 
+      {/* 2 Tangki Silo Utilitas Pabrik di sisi belakang kanan (bebas dari dinding & atap) */}
+      <mesh position={[21.8, 3.85, -8.2]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.3, 1.3, 6.4, 18]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.55} roughness={0.38} />
+      </mesh>
+      <mesh position={[21.8, 3.85, -13.2]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.3, 1.3, 6.4, 18]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.55} roughness={0.38} />
+      </mesh>
+
       {/* Genangan cahaya loading dock malam */}
       <NightLightPools
         positions={[
@@ -1409,14 +1574,39 @@ function UtilityEnvironment({ nightGlow }: { nightGlow: number }) {
       steelParts.push({ pos: [rx, 1.2, 39.65], scale: [0.08, 1.55, 0.36] });
       steelParts.push({ pos: [rx, 1.2, 37.55], scale: [0.08, 1.55, 0.36] });
     }
-    // Weather station tiang & cross-arm
+    // Weather station tiang, cross-arm & box datalogger
     steelParts.push({ pos: [-34, 2.2, 38], scale: [0.14, 4.4, 0.14] });
-    steelParts.push({ pos: [-34, 4.0, 38], scale: [1.5, 0.08, 0.08] });
+    steelParts.push({ pos: [-34, 4.0, 38], scale: [1.6, 0.08, 0.08] });
+    steelParts.push({ pos: [-34.65, 4.22, 38], scale: [0.08, 0.36, 0.08] });
+    steelParts.push({ pos: [-34, 1.45, 38.22], scale: [0.42, 0.56, 0.28] });
+
+    // 4 Field String Combiner Boxes + Cable Tray Trench menuju Inverter Station (0 tambahan draw call!)
+    [-26, -12, 2, 14].forEach((cx) => {
+      steelParts.push({ pos: [cx, 0.72, 39.2], scale: [0.12, 1.44, 0.12] });
+      steelParts.push({ pos: [cx, 1.42, 39.2], scale: [0.72, 0.84, 0.34] });
+    });
+    // Cable tray utama tepi selatan array -> Kontainer Inverter -> Trafo Step-Up 20 kV
+    steelParts.push({ pos: [-1, 0.24, 38.55], scale: [51.0, 0.16, 0.42] });
+    steelParts.push({ pos: [32.3, 0.24, 38.6], scale: [3.2, 0.16, 0.42] });
+
+    // Gantry SUTM 20 kV + Tiang Penangkal Petir (Lightning Mast) di kanan Trafo Step-Up
+    steelParts.push({ pos: [40.2, 3.6, 37.2], scale: [0.22, 7.2, 0.22] });
+    steelParts.push({ pos: [40.2, 3.6, 40.0], scale: [0.22, 7.2, 0.22] });
+    steelParts.push({ pos: [40.2, 6.8, 38.6], scale: [0.24, 0.24, 3.6] });
+    steelParts.push({ pos: [42.2, 5.2, 35.0], scale: [0.14, 10.4, 0.14] }); // Lightning mast
+
+    // Pos jaga keamanan & palang gerbang di pintu masuk selatan
+    steelParts.push({ pos: [-11.5, 1.35, 45.6], scale: [2.8, 2.7, 2.4] });
+    steelParts.push({ pos: [-11.5, 2.78, 45.6], scale: [3.3, 0.16, 2.9] });
 
     const porcelainBushings: BoxTransform[] = [
       { pos: [34.45, 2.75, 38.6], scale: [0.18, 0.85, 0.18] },
       { pos: [35.2, 2.75, 38.6], scale: [0.18, 0.85, 0.18] },
       { pos: [35.95, 2.75, 38.6], scale: [0.18, 0.85, 0.18] },
+      // 3 Isolator Gantry keluar SUTM 20 kV
+      { pos: [40.2, 6.3, 37.6], scale: [0.16, 0.72, 0.16] },
+      { pos: [40.2, 6.3, 38.6], scale: [0.16, 0.72, 0.16] },
+      { pos: [40.2, 6.3, 39.6], scale: [0.16, 0.72, 0.16] },
     ];
 
     const yardLamps: BoxTransform[] = [

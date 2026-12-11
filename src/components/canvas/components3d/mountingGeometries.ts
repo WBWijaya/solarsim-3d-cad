@@ -376,3 +376,115 @@ export function createCombinerGlandsGeometry(): THREE.BufferGeometry {
   }
   return mergePartGeometries(parts);
 }
+
+/**
+ * 12. PV MODULE HOLLOW ALUMINUM FRAME + BACKSHEET + IP68 JUNCTION BOX (1 BufferGeometry = 1 draw call!)
+ * Menggunakan 4 batang bingkai perimeter berlubang di tengah + pelat backsheet jauh di sisi belakang (-Z),
+ * sehingga TIDAK ADA bidang frame di belakang kaca sel PV (100% meniadakan Z-fighting saat zoom-out ekstrem!).
+ */
+export function createPvHollowFrameGeometry(
+  panelW: number,
+  panelL: number,
+  panelT: number,
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const rim = 0.022;
+
+  // Batang bingkai kiri & kanan
+  const leftBar = new THREE.BoxGeometry(rim, panelL, panelT);
+  leftBar.translate(-panelW / 2 + rim / 2, 0, 0);
+  parts.push(leftBar);
+
+  const rightBar = new THREE.BoxGeometry(rim, panelL, panelT);
+  rightBar.translate(panelW / 2 - rim / 2, 0, 0);
+  parts.push(rightBar);
+
+  // Batang bingkai atas & bawah
+  const innerW = Math.max(0.1, panelW - rim * 2);
+  const topBar = new THREE.BoxGeometry(innerW, rim, panelT);
+  topBar.translate(0, panelL / 2 - rim / 2, 0);
+  parts.push(topBar);
+
+  const botBar = new THREE.BoxGeometry(innerW, rim, panelT);
+  botBar.translate(0, -panelL / 2 + rim / 2, 0);
+  parts.push(botBar);
+
+  // Pelat backsheet belakang (di sisi -Z, berjarak penuh ~panelT*0.75 di bawah muka kaca -> 0% z-fighting)
+  const backsheet = new THREE.BoxGeometry(innerW, Math.max(0.1, panelL - rim * 2), 0.004);
+  backsheet.translate(0, 0, -panelT / 2 + 0.005);
+  parts.push(backsheet);
+
+  // Junction Box IP68 belakang modul PV (terlihat nyata dari bawah/belakang saat inspeksi atau ground mount!)
+  const jbox = new THREE.BoxGeometry(0.11, 0.13, 0.024);
+  jbox.translate(0, panelL * 0.28, -panelT / 2 - 0.01);
+  parts.push(jbox);
+
+  return mergePartGeometries(parts);
+}
+
+/**
+ * 13. DieCast Chassis Inverter (5 sisi bodi digabung jadi 1 BufferGeometry -> hemat 4 draw calls)
+ */
+export function createInverterChassisGeometry(
+  w: number,
+  h: number,
+  d: number,
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+
+  const back = new THREE.BoxGeometry(w, h, 0.03);
+  back.translate(0, 0, -d / 2 + 0.015);
+  parts.push(back);
+
+  const left = new THREE.BoxGeometry(0.024, h, d);
+  left.translate(-w / 2 + 0.012, 0, 0);
+  parts.push(left);
+
+  const right = new THREE.BoxGeometry(0.024, h, d);
+  right.translate(w / 2 - 0.012, 0, 0);
+  parts.push(right);
+
+  const top = new THREE.BoxGeometry(w, 0.024, d);
+  top.translate(0, h / 2 - 0.012, 0);
+  parts.push(top);
+
+  const bottom = new THREE.BoxGeometry(w, 0.024, d);
+  bottom.translate(0, -h / 2 + 0.012, 0);
+  parts.push(bottom);
+
+  return mergePartGeometries(parts);
+}
+
+/**
+ * 14. Port Terminal Bawah Inverter (PV1/PV2 MC4 gland, Battery lug, AC Grid/Backup gland, Wi-Fi Dongle)
+ * dalam 1 BufferGeometry -> tambah detail realistis hanya dengan 1 draw call!
+ */
+export function createInverterBottomPortsGeometry(h: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const baseY = -h / 2 - 0.018;
+
+  // 4 Port input MC4 PV (PV1+/PV1-/PV2+/PV2-)
+  for (const px of [-0.19, -0.155, -0.115, -0.08]) {
+    const pvPort = new THREE.CylinderGeometry(0.009, 0.011, 0.036, 8);
+    pvPort.translate(px, baseY, 0.02);
+    parts.push(pvPort);
+  }
+  // 2 Port Baterai besar (+ / -)
+  for (const bx of [-0.02, 0.025]) {
+    const battPort = new THREE.CylinderGeometry(0.014, 0.016, 0.04, 10);
+    battPort.translate(bx, baseY - 0.002, 0.03);
+    parts.push(battPort);
+  }
+  // 2 Gland kabel AC (Grid & Load/Backup)
+  for (const ax of [0.1, 0.16]) {
+    const acPort = new THREE.CylinderGeometry(0.015, 0.017, 0.042, 10);
+    acPort.translate(ax, baseY - 0.003, 0.02);
+    parts.push(acPort);
+  }
+  // Wi-Fi / Logger Dongle di pojok kanan bawah
+  const dongle = new THREE.BoxGeometry(0.032, 0.068, 0.02);
+  dongle.translate(0.215, baseY - 0.02, 0.02);
+  parts.push(dongle);
+
+  return mergePartGeometries(parts);
+}

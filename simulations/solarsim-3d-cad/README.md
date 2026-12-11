@@ -4,10 +4,10 @@ Technical guide for the interactive **React Three Fiber + Three.js** 3D Solar PV
 
 ## Direct Standalone Entry
 
-| Entry | URL Path | Behavior |
-| :--- | :--- | :--- |
-| **Full Guided Studio** | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`) over the live 3D scene before entering the full CAD HUD |
-| **Standalone 3D Viewport** | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace |
+| Entry | Live URL | URL Path | Behavior |
+| :--- | :--- | :--- | :--- |
+| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`) and onboarding tour over the live 3D scene before entering the full CAD HUD |
+| **Standalone 3D Viewport** | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace |
 
 Run standalone mode locally:
 
