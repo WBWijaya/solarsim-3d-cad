@@ -397,7 +397,7 @@ export function DesignWizard() {
                             : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
                         }`}
                       >
-                        Estimasi Cepat
+                        Input Cepat
                       </button>
                       <button
                         type="button"
@@ -640,7 +640,7 @@ export function DesignWizard() {
                               </label>
                               <label className="block">
                                 <span className="text-[10px] text-zinc-500">
-                                  Siang (j)
+                                  Siang (jam)
                                 </span>
                                 <input
                                   type="number"
@@ -656,7 +656,7 @@ export function DesignWizard() {
                               </label>
                               <label className="block">
                                 <span className="text-[10px] text-zinc-500">
-                                  Malam (j)
+                                  Malam (jam)
                                 </span>
                                 <input
                                   type="number"

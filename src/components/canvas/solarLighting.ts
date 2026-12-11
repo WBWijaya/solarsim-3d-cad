@@ -8,6 +8,7 @@ export interface SolarLightingState {
   sunElevationDeg: number;
   sunAzimuthDeg: number;
   isSunAboveHorizon: boolean;
+  sunVisibleFactor: number;
   dayFactor: number;
   goldenFactor: number;
   nightGlowFactor: number;
@@ -113,6 +114,23 @@ function sampleSunAngles(
 }
 
 /**
+ * Bangun lintasan busur matahari 06:00-18:00 sekali saja agar dapat dipakai ulang di useFrame tanpa alokasi berulang.
+ */
+export function computeSunArcPoints(
+  hourlyProfile24h: HourlySimPoint[],
+  arcRadius: number,
+): [number, number, number][] {
+  const sunArcPoints: [number, number, number][] = [];
+  for (let i = 0; i <= 24; i++) {
+    const sampleH = 6 + i * 0.5;
+    const { elevDeg: eDeg, azimDeg: aDeg } = sampleSunAngles(sampleH, hourlyProfile24h);
+    const pt = sunAnglesToCartesian(Math.max(0.5, eDeg), aDeg, arcRadius);
+    sunArcPoints.push(pt);
+  }
+  return sunArcPoints;
+}
+
+/**
  * Hitung seluruh parameter siklus Siang-Malam realistis (06:00 -> 12:00 -> 18:00 -> Malam)
  * yang selaras dengan themeMode Light/Dark tanpa tampilan norak.
  */
@@ -121,6 +139,7 @@ export function computeSolarLightingState(
   hourlyProfile24h: HourlySimPoint[],
   themeMode: 'light' | 'dark',
   arcRadius: number,
+  precomputedArcPoints?: [number, number, number][],
 ): SolarLightingState {
   const isLight = themeMode === 'light';
   const { elevDeg, azimDeg } = sampleSunAngles(timeOfDayHours, hourlyProfile24h);
@@ -214,14 +233,8 @@ export function computeSolarLightingState(
     dayFactor,
   );
 
-  // Bangun lintasan busur matahari dari 06:00 hingga 18:00 (25 titik)
-  const sunArcPoints: [number, number, number][] = [];
-  for (let i = 0; i <= 24; i++) {
-    const sampleH = 6 + i * 0.5;
-    const { elevDeg: eDeg, azimDeg: aDeg } = sampleSunAngles(sampleH, hourlyProfile24h);
-    const pt = sunAnglesToCartesian(Math.max(0.5, eDeg), aDeg, arcRadius);
-    sunArcPoints.push(pt);
-  }
+  const sunArcPoints =
+    precomputedArcPoints ?? computeSunArcPoints(hourlyProfile24h, arcRadius);
 
   return {
     sunPosition,
@@ -230,6 +243,7 @@ export function computeSolarLightingState(
     sunElevationDeg: elevDeg,
     sunAzimuthDeg: azimDeg,
     isSunAboveHorizon: elevDeg > -2.5,
+    sunVisibleFactor,
     dayFactor,
     goldenFactor,
     nightGlowFactor,

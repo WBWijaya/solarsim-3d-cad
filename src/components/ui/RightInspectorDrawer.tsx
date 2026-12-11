@@ -290,6 +290,7 @@ export function RightInspectorDrawer({
       {open && (
         <motion.aside
           key="right-inspector-drawer"
+          data-tour="right-drawer"
           {...motionProps}
           transition={{ type: 'spring', stiffness: 320, damping: 30 }}
           aria-label="Inspektor Edukasi, Proteksi dan Telemetri"
@@ -681,7 +682,7 @@ export function RightInspectorDrawer({
                   <div className="grid grid-cols-2 gap-1.5">
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
                       <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                        Voc Cold (15C)
+                        Voc Dingin (15°C)
                       </p>
                       <p className="font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {electricalSummary.vocColdV.toFixed(1)} V
@@ -689,7 +690,7 @@ export function RightInspectorDrawer({
                     </div>
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
                       <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                        Vmp Hot (NOCT)
+                        Vmp Panas (NOCT)
                       </p>
                       <p className="font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {electricalSummary.vmpHotV.toFixed(1)} V
@@ -758,7 +759,7 @@ export function RightInspectorDrawer({
                       </div>
                       <span className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-800 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
                         {electricalSummary.estimatedDailyYieldKwh.toFixed(1)}{' '}
-                        kWh/hr
+                        kWh/hari
                       </span>
                     </div>
 
@@ -808,7 +809,7 @@ export function RightInspectorDrawer({
                             yAxisId="power"
                             type="monotone"
                             dataKey="pvGenerationW"
-                            name="PV Generation"
+                            name="Produksi PV"
                             stroke={chartColors.pv}
                             fill={chartColors.pv}
                             fillOpacity={0.14}
@@ -818,7 +819,7 @@ export function RightInspectorDrawer({
                             yAxisId="power"
                             type="monotone"
                             dataKey="loadDemandW"
-                            name="Load AC"
+                            name="Beban AC"
                             stroke={chartColors.load}
                             strokeWidth={2}
                             dot={false}
@@ -837,7 +838,7 @@ export function RightInspectorDrawer({
                             yAxisId="soc"
                             type="monotone"
                             dataKey="batterySocPct"
-                            name="Battery SoC%"
+                            name="Baterai SoC%"
                             stroke={chartColors.soc}
                             strokeWidth={2}
                             strokeDasharray="4 2"
@@ -850,15 +851,15 @@ export function RightInspectorDrawer({
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-zinc-200 pt-2 text-[10px] dark:border-zinc-800">
                       <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400">
                         <span className="h-2 w-2 rounded-full bg-[#D97706]" />
-                        PV
+                        Produksi PV
                       </span>
                       <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400">
                         <span className="h-2 w-2 rounded-full bg-[#0284C7]" />
-                        Load AC
+                        Beban AC
                       </span>
                       <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400">
                         <span className="h-2 w-2 rounded-full bg-[#059669]" />
-                        Battery SoC%
+                        Baterai SoC%
                       </span>
                       <span className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400">
                         <span className="h-2 w-2 rounded-full bg-zinc-500" />

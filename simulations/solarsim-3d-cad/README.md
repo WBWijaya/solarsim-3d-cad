@@ -6,7 +6,7 @@ Technical guide for the interactive **React Three Fiber + Three.js** 3D Solar PV
 
 | Entry | Live URL | URL Path | Behavior |
 | :--- | :--- | :--- | :--- |
-| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`, with automatic WebGL pause) and 5-step onboarding tour over the live 3D scene before entering the full CAD HUD |
+| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`, with automatic WebGL pause & blur-dissolve transition) and 6-step onboarding tour over the live 3D scene before entering the full CAD HUD |
 | **Standalone 3D Viewport** | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace |
 
 Run standalone mode locally:
@@ -21,10 +21,10 @@ npm run dev:simulation
 
 | Module | Responsibility |
 | :--- | :--- |
-| `SolarCanvas.tsx` | Root R3F `<Canvas>`, adaptive DPR tiering, performance telemetry (`window.__SOLARSIM_PERF__`), lighting rig, and scene orchestration |
+| `SolarCanvas.tsx` | Root R3F `<Canvas>`, adaptive DPR tiering, damped 24-hour trajectory (`THREE.MathUtils.damp`), blur-dissolve readiness signal, performance telemetry (`window.__SOLARSIM_PERF__`), and scene orchestration |
 | `Environments3D.tsx` | 5 architectural environments (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) with day/night window emission and PJU street lights |
 | `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), 3D Sun sphere + halo + solar arc, and directional shadow casting |
-| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`) plus macro zoom (`getComponentFocusPose`) down to `0.32 m` |
+| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), anti-building-penetration collision (`resolveCameraBuildingCollision`), plus macro zoom (`getComponentFocusPose`) down to `0.32 m` |
 | `ComponentFocusBeacon.tsx` | Animated 3D target reticle and highlight ring when inspecting any of the 19 educational components |
 | `PowerCableFlow.tsx` | Physical 3D cable routing & semantic energy flow tubes (PV string conduits, drip loops, MC4 drops, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
 | `sceneLayout.ts` | Parametric placement coordinates, roof slope decoupling (`roofTiltDeg` vs `pvTiltDeg`), and BOS equipment room layout |
@@ -37,7 +37,7 @@ npm run dev:simulation
 All 19 educational components are rendered procedurally in 3D with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
 
 - `PVArrayInstanced.tsx` - Instanced PV module array, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
-- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners and clamps to keep `SCEN_UTILITY` draw calls under `80` (`72` measured draw calls).
+- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners and clamps to keep `SCEN_UTILITY` draw calls under `80` (`71` measured draw calls).
 - `DCCombinerBox3D.tsx` - IP65 enclosure with hinged lid (exploded view), DC fuse holders, DC SPD Type 2, and DC MCB.
 - `SCCMppt3D.tsx` - MPPT / PWM Solar Charge Controller with heatsink fins and terminal busbars.
 - `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with removable front cover, internal PCB/toroid/capacitor detail, and status indicators.
@@ -59,5 +59,5 @@ All 19 educational components are rendered procedurally in 3D with named hierarc
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v0.5.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v0.6.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

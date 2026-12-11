@@ -2,18 +2,26 @@ import {
   Component,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
 } from 'react';
-import { AnimatePresence, MotionConfig } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { AlertStrip } from '@/components/ui/AlertStrip';
 import { BottomToolbar } from '@/components/ui/BottomToolbar';
 import { DesignWizard } from '@/components/ui/DesignWizard';
-import { LeftConfigDrawer } from '@/components/ui/LeftConfigDrawer';
+import {
+  LeftConfigDrawer,
+  type LeftStepId,
+} from '@/components/ui/LeftConfigDrawer';
+import {
+  OnboardingTour,
+  TOUR_STORAGE_KEY,
+} from '@/components/ui/OnboardingTour';
 import {
   RightInspectorDrawer,
   type RightTabId,
@@ -115,14 +123,135 @@ export default function App() {
   const [isMobile, setIsMobile] = useState(initialViewport.isMobile);
   const [isDesktop, setIsDesktop] = useState(initialViewport.isDesktop);
   const [leftOpen, setLeftOpen] = useState(initialViewport.isDesktop);
+  const [leftStep, setLeftStep] = useState<LeftStepId>('location');
   const [rightOpen, setRightOpen] = useState(false);
   const [rightTab, setRightTab] = useState<RightTabId>('education');
 
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIdx, setTourStepIdx] = useState(0);
+
+  const [isSceneDissolving, setIsSceneDissolving] = useState(false);
+  const [sceneDissolveKey, setSceneDissolveKey] = useState(0);
+
   const themeMode = useSolarStore((s) => s.themeMode);
+  const scenarioId = useSolarStore((s) => s.scenarioId);
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const isWizardOpen = !hasCompletedWizard;
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const prevSelectedRef = useRef<string | null>(selectedComponent3D);
+  const prevWizardDoneRef = useRef<boolean>(hasCompletedWizard);
+  const prevScenarioRef = useRef<string>(scenarioId);
+  const dissolveTimerRef = useRef<number | null>(null);
+
+  const triggerSceneDissolve = useCallback(() => {
+    if (dissolveTimerRef.current !== null) {
+      window.clearTimeout(dissolveTimerRef.current);
+    }
+    setSceneDissolveKey((k) => k + 1);
+    setIsSceneDissolving(true);
+    dissolveTimerRef.current = window.setTimeout(() => {
+      setIsSceneDissolving(false);
+      dissolveTimerRef.current = null;
+    }, 520);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (dissolveTimerRef.current !== null) {
+        window.clearTimeout(dissolveTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Tirai transisi blur-dissolve halus saat masuk ke Studio 3D dari Wizard atau ganti skenario
+  useEffect(() => {
+    if (!hasCompletedWizard) {
+      setIsSceneDissolving(false);
+      setTourOpen(false);
+      prevWizardDoneRef.current = false;
+      prevScenarioRef.current = scenarioId;
+      return;
+    }
+
+    const enteredStudio = !prevWizardDoneRef.current && hasCompletedWizard;
+    const switchedScenario = prevScenarioRef.current !== scenarioId;
+
+    prevWizardDoneRef.current = hasCompletedWizard;
+    prevScenarioRef.current = scenarioId;
+
+    if (enteredStudio || switchedScenario) {
+      triggerSceneDissolve();
+    }
+  }, [hasCompletedWizard, scenarioId, triggerSceneDissolve]);
+
+  const applyTourPanelState = useCallback(
+    (step: number) => {
+      if (step === 0) {
+        setRightOpen(false);
+        setLeftOpen(false);
+      } else if (step === 1) {
+        setRightOpen(false);
+        setLeftOpen(true);
+        setLeftStep('loads');
+      } else if (step === 2) {
+        setRightOpen(false);
+        setLeftOpen(true);
+        setLeftStep('equipment');
+      } else if (step === 3) {
+        setLeftOpen(false);
+        setRightOpen(false);
+      } else if (step === 4) {
+        setLeftOpen(false);
+        setRightOpen(false);
+      } else if (step === 5) {
+        setLeftOpen(false);
+        setRightOpen(true);
+        setRightTab('education');
+      }
+    },
+    [],
+  );
+
+  const handleOpenTour = useCallback(() => {
+    setTourStepIdx(0);
+    applyTourPanelState(0);
+    setTourOpen(true);
+  }, [applyTourPanelState]);
+
+  const handleTourStepChange = useCallback(
+    (nextStep: number) => {
+      setTourStepIdx(nextStep);
+      applyTourPanelState(nextStep);
+    },
+    [applyTourPanelState],
+  );
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+    setRightOpen(false);
+    setLeftStep('location');
+    setLeftOpen(isDesktop);
+    try {
+      window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+  }, [isDesktop]);
+
+  // Tampilkan panduan interaktif otomatis saat pertama kali masuk Studio 3D (setelah transisi blur-dissolve)
+  useEffect(() => {
+    if (!hasCompletedWizard) return;
+    try {
+      if (window.localStorage.getItem(TOUR_STORAGE_KEY) !== '1') {
+        const timer = window.setTimeout(() => {
+          handleOpenTour();
+        }, 560);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+  }, [hasCompletedWizard, handleOpenTour]);
 
   // Sinkronisasi kelas dark mode pada elemen root <html>
   useEffect(() => {
@@ -212,6 +341,18 @@ export default function App() {
           </WebGLErrorBoundary>
         </main>
 
+        {/* Tirai transisi blur-dissolve ringan saat masuk Studio 3D atau ganti skenario */}
+        {isSceneDissolving && hasCompletedWizard && (
+          <motion.div
+            key={`scene-dissolve-${sceneDissolveKey}`}
+            aria-hidden="true"
+            initial={{ opacity: 0.94, backdropFilter: 'blur(10px)' }}
+            animate={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed inset-0 z-[15] bg-[#F8F8F7]/85 dark:bg-[#111113]/85"
+          />
+        )}
+
         {/* Layer 1: Studio CAD HUD (aktif setelah Guided Design Wizard selesai) */}
         {hasCompletedWizard && (
           <>
@@ -221,13 +362,19 @@ export default function App() {
               onToggleLeft={handleToggleLeft}
               onToggleRight={handleToggleRight}
               onOpenAuditPanel={handleOpenAuditPanel}
+              onOpenTour={handleOpenTour}
             />
 
-            <AlertStrip onViewDetail={handleOpenAuditPanel} />
+            <AlertStrip
+              onViewDetail={handleOpenAuditPanel}
+              tourAuditPreview={tourOpen && tourStepIdx === 3}
+            />
 
             <LeftConfigDrawer
               open={leftOpen}
               onClose={() => setLeftOpen(false)}
+              activeStep={leftStep}
+              onStepChange={setLeftStep}
             />
 
             <RightInspectorDrawer
@@ -239,6 +386,13 @@ export default function App() {
             />
 
             {!(isMobile && rightOpen) && <BottomToolbar />}
+
+            <OnboardingTour
+              open={tourOpen}
+              stepIdx={tourStepIdx}
+              onStepChange={handleTourStepChange}
+              onClose={handleCloseTour}
+            />
           </>
         )}
 

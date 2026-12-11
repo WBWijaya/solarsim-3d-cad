@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   ContactShadows,
@@ -10,6 +16,7 @@ import {
 } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSolarStore } from '@/store/useSolarStore';
+import type { ScenarioId } from '@/types/solar';
 import {
   disposeAllProceduralTextures,
   getCompassMarkerTexture,
@@ -17,7 +24,11 @@ import {
   setMaxTextureAnisotropy,
 } from './textures';
 import { getScenarioLayout } from './sceneLayout';
-import { computeSolarLightingState, type SolarLightingState } from './solarLighting';
+import {
+  computeSolarLightingState,
+  computeSunArcPoints,
+  type SolarLightingState,
+} from './solarLighting';
 import { Environments3D } from './Environments3D';
 import { CameraRig } from './CameraRig';
 import { PowerCableFlow } from './PowerCableFlow';
@@ -41,12 +52,17 @@ export interface SolarCanvasProps {
   isWizardOpen?: boolean;
   /** Alias eksplisit untuk menjeda loop WebGL */
   paused?: boolean;
+  /** Dipanggil setelah WebGL Canvas terbentuk dan frame pertama selesai dirender */
+  onSceneReady?: () => void;
+  /** Dipanggil setelah pergantian skenario selesai dirender di GPU */
+  onScenarioSettled?: (scenarioId: ScenarioId) => void;
 }
 
 declare global {
   interface Window {
     __SOLARSIM_PERF__?: SolarSimPerfTelemetry;
     __SOLARSIM_CANVAS_PAUSED__?: boolean;
+    __SOLARSIM_SMOOTH_HOUR__?: number;
   }
 }
 
@@ -110,84 +126,73 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
 }
 
 /**
- * Objek Matahari 3D visual (bola matahari bercahaya + halo radial lembut) + Bulan malam + Lintasan Busur Matahari (Sun Path Arc).
- * Hemat draw call (hanya 3 draw call total) sehingga SCEN_UTILITY tetap nyaman < 80 draw calls.
+ * Memberi sinyal kesiapan frame pertama WebGL (`onSceneReady`) dan selesainya pergantian skenario (`onScenarioSettled`)
+ * setelah 2 frame GPU selesai dirender agar tabir blur-dissolve di App.tsx memudar tepat waktu tanpa lompatan.
  */
-function SunVisualAndArc({
-  lighting,
-  arcRadius,
-  themeMode,
+function SceneLifecycleNotifier({
+  isPaused,
+  scenarioId,
+  onSceneReady,
+  onScenarioSettled,
 }: {
-  lighting: SolarLightingState;
-  arcRadius: number;
-  themeMode: 'light' | 'dark';
+  isPaused: boolean;
+  scenarioId: ScenarioId;
+  onSceneReady?: () => void;
+  onScenarioSettled?: (scenarioId: ScenarioId) => void;
 }) {
-  const haloTex = useMemo(() => getSunHaloTexture(), []);
-  const sunRadius = Math.max(1.35, arcRadius * 0.036);
-  const haloScale = sunRadius * 5.2;
+  const onSceneReadyRef = useRef(onSceneReady);
+  const onScenarioSettledRef = useRef(onScenarioSettled);
+  onSceneReadyRef.current = onSceneReady;
+  onScenarioSettledRef.current = onScenarioSettled;
 
-  const arcColor =
-    lighting.nightGlowFactor > 0.5
-      ? '#475569'
-      : themeMode === 'light'
-        ? '#d97706'
-        : '#f59e0b';
+  const hasFiredReadyRef = useRef(false);
+  const readyFramesRef = useRef(0);
+  const pendingScenarioRef = useRef<ScenarioId | null>(null);
+  const scenarioFramesRef = useRef(0);
+  const prevScenarioRef = useRef<ScenarioId>(scenarioId);
 
-  return (
-    <group name="Solar_Celestial_Arc_And_Sun">
-      {/* Lintasan Busur Matahari halus (06:00 Timur -> 12:00 Zenith -> 18:00 Barat) */}
-      <Line
-        points={lighting.sunArcPoints}
-        color={arcColor}
-        lineWidth={1.35}
-        transparent
-        opacity={lighting.nightGlowFactor > 0.5 ? 0.25 : 0.48}
-        dashed
-        dashSize={1.4}
-        gapSize={0.9}
-      />
+  useEffect(() => {
+    if (prevScenarioRef.current !== scenarioId) {
+      prevScenarioRef.current = scenarioId;
+      pendingScenarioRef.current = scenarioId;
+      scenarioFramesRef.current = 0;
+    }
+  }, [scenarioId]);
 
-      {/* Matahari 3D Bercahaya + Halo Lembut (saat di atas cakrawala) */}
-      {lighting.isSunAboveHorizon ? (
-        <group name="Sun_3D_Orb" position={lighting.sunPosition}>
-          <mesh>
-            <sphereGeometry args={[sunRadius, 24, 24]} />
-            <meshBasicMaterial color={lighting.sunCoreColor} toneMapped={false} />
-          </mesh>
-          <sprite scale={[haloScale, haloScale, 1]}>
-            <spriteMaterial
-              map={haloTex}
-              color={lighting.sunHaloColor}
-              transparent
-              opacity={0.85}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              toneMapped={false}
-            />
-          </sprite>
-        </group>
-      ) : (
-        /* Bulan lembut saat malam hari agar arah cahaya malam (moonlight) terasa alami */
-        <group name="Moon_3D_Orb" position={lighting.moonPosition}>
-          <mesh>
-            <sphereGeometry args={[sunRadius * 0.72, 20, 20]} />
-            <meshBasicMaterial color="#e2e8f0" toneMapped={false} />
-          </mesh>
-          <sprite scale={[haloScale * 0.55, haloScale * 0.55, 1]}>
-            <spriteMaterial
-              map={haloTex}
-              color="#93c5fd"
-              transparent
-              opacity={0.35}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              toneMapped={false}
-            />
-          </sprite>
-        </group>
-      )}
-    </group>
-  );
+  useFrame(() => {
+    if (isPaused) return;
+
+    if (!hasFiredReadyRef.current) {
+      readyFramesRef.current += 1;
+      if (readyFramesRef.current >= 2) {
+        hasFiredReadyRef.current = true;
+        onSceneReadyRef.current?.();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('solarsim:scene-ready', { detail: { scenarioId } }),
+          );
+        }
+      }
+    }
+
+    if (pendingScenarioRef.current !== null) {
+      scenarioFramesRef.current += 1;
+      if (scenarioFramesRef.current >= 2) {
+        const settledId = pendingScenarioRef.current;
+        pendingScenarioRef.current = null;
+        onScenarioSettledRef.current?.(settledId);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('solarsim:scenario-settled', {
+              detail: { scenarioId: settledId },
+            }),
+          );
+        }
+      }
+    }
+  });
+
+  return null;
 }
 
 /**
@@ -198,11 +203,13 @@ function CadStudioFloor({
   compassRadius,
   themeMode,
   nightGlowFactor,
+  floorMatRef,
 }: {
   gridExtent: number;
   compassRadius: number;
   themeMode: 'light' | 'dark';
   nightGlowFactor: number;
+  floorMatRef: MutableRefObject<THREE.MeshStandardMaterial | null>;
 }) {
   const effectiveCompassTheme: 'light' | 'dark' =
     nightGlowFactor > 0.55 ? 'dark' : themeMode;
@@ -224,13 +231,7 @@ function CadStudioFloor({
   );
 
   const isDarkSurface = themeMode === 'dark' || nightGlowFactor > 0.55;
-  const floorHex = useMemo(() => {
-    const dayHex = themeMode === 'light' ? '#f4f4f2' : '#18181b';
-    const nightHex = themeMode === 'light' ? '#141a26' : '#0a0d14';
-    const c = new THREE.Color(dayHex).lerp(new THREE.Color(nightHex), nightGlowFactor);
-    return `#${c.getHexString()}`;
-  }, [themeMode, nightGlowFactor]);
-
+  const initialFloorHex = themeMode === 'light' ? '#f4f4f2' : '#18181b';
   const markerSize = Math.max(2.2, Math.min(4.8, compassRadius * 0.11));
 
   return (
@@ -242,7 +243,12 @@ function CadStudioFloor({
         receiveShadow
       >
         <planeGeometry args={[gridExtent * 2.5, gridExtent * 2.5]} />
-        <meshStandardMaterial color={floorHex} roughness={0.96} metalness={0.0} />
+        <meshStandardMaterial
+          ref={floorMatRef}
+          color={initialFloorHex}
+          roughness={0.96}
+          metalness={0.0}
+        />
       </mesh>
 
       {/* Grid Teknikal CAD: minor 1m, mayor 5m */}
@@ -297,7 +303,16 @@ function CadStudioFloor({
   );
 }
 
-function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
+function SolarSceneContent({
+  isPaused,
+  onSceneReady,
+  onScenarioSettled,
+}: {
+  isPaused: boolean;
+  onSceneReady?: () => void;
+  onScenarioSettled?: (scenarioId: ScenarioId) => void;
+}) {
+  const { scene } = useThree();
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
@@ -306,34 +321,267 @@ function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
 
   const layout = useMemo(() => getScenarioLayout(scenarioId), [scenarioId]);
   const isLight = themeMode === 'light';
+  const haloTex = useMemo(() => getSunHaloTexture(), []);
 
-  const lighting = useMemo(
+  // Hitung lintasan busur matahari sekali per profil & radius (tidak dihitung ulang di useFrame)
+  const sunArcPoints = useMemo(
+    () => computeSunArcPoints(hourlyProfile24h, layout.sunArcRadius),
+    [hourlyProfile24h, layout.sunArcRadius],
+  );
+
+  // Keadaan cahaya awal saat mount (setelah itu diperbarui mulus via exponential damping di useFrame)
+  const initialLighting = useMemo<SolarLightingState>(
     () =>
       computeSolarLightingState(
-        timeOfDayHours,
+        useSolarStore.getState().timeOfDayHours,
         hourlyProfile24h,
         themeMode,
         layout.sunArcRadius,
+        sunArcPoints,
       ),
-    [timeOfDayHours, hourlyProfile24h, themeMode, layout.sunArcRadius],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
 
+  // Ref imperatif untuk pembaruan 60 FPS bebas React re-render
+  const smoothedHourRef = useRef<number>(timeOfDayHours);
+  const smoothedEnvRef = useRef<number>(initialLighting.envIntensity);
+  const lastUiNightGlowRef = useRef<number>(initialLighting.nightGlowFactor);
+  const [uiNightGlow, setUiNightGlow] = useState<number>(initialLighting.nightGlowFactor);
+
+  const bgColorRef = useRef<THREE.Color | null>(null);
+  const fogRef = useRef<THREE.Fog | null>(null);
+  const ambientLightRef = useRef<THREE.AmbientLight | null>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null);
+  const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const sunOrbGroupRef = useRef<THREE.Group | null>(null);
+  const sunCoreMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const sunHaloMatRef = useRef<THREE.SpriteMaterial | null>(null);
+  const moonOrbGroupRef = useRef<THREE.Group | null>(null);
+  const moonCoreMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const moonHaloMatRef = useRef<THREE.SpriteMaterial | null>(null);
+  const floorMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+
+  // Temp colors untuk menghindari alokasi objek di dalam useFrame
+  const tmpColorA = useMemo(() => new THREE.Color(), []);
+  const tmpColorB = useMemo(() => new THREE.Color(), []);
+  const tmpSkyColor = useMemo(() => new THREE.Color(), []);
+  const tmpDirColor = useMemo(() => new THREE.Color(), []);
+  const tmpHemiSky = useMemo(() => new THREE.Color(), []);
+  const tmpHemiGround = useMemo(() => new THREE.Color(), []);
+  const tmpSunCore = useMemo(() => new THREE.Color(), []);
+  const tmpSunHalo = useMemo(() => new THREE.Color(), []);
+
+  // Fungsi pembantu untuk menerapkan state cahaya pada objek Three.js secara halus
+  const applyLightingToThree = (
+    st: SolarLightingState,
+    dt: number,
+    immediate: boolean,
+  ) => {
+    const colorLambda = immediate ? 100 : 7.5;
+    const lerpAlpha = immediate ? 1 : 1 - Math.exp(-colorLambda * dt);
+
+    tmpSkyColor.set(st.skyBgHex);
+    if (bgColorRef.current) {
+      bgColorRef.current.lerp(tmpSkyColor, lerpAlpha);
+    }
+    if (fogRef.current) {
+      fogRef.current.color.lerp(tmpSkyColor, lerpAlpha);
+      fogRef.current.near = layout.gridExtent * 1.05;
+      fogRef.current.far = layout.gridExtent * 2.5;
+    }
+
+    if (ambientLightRef.current) {
+      ambientLightRef.current.intensity = immediate
+        ? st.ambientIntensity
+        : THREE.MathUtils.damp(
+            ambientLightRef.current.intensity,
+            st.ambientIntensity,
+            7.0,
+            dt,
+          );
+    }
+
+    if (hemiLightRef.current) {
+      tmpHemiSky.set(st.hemiSkyColor);
+      tmpHemiGround.set(st.hemiGroundColor);
+      hemiLightRef.current.color.lerp(tmpHemiSky, lerpAlpha);
+      hemiLightRef.current.groundColor.lerp(tmpHemiGround, lerpAlpha);
+      hemiLightRef.current.intensity = immediate
+        ? st.hemiIntensity
+        : THREE.MathUtils.damp(
+            hemiLightRef.current.intensity,
+            st.hemiIntensity,
+            7.0,
+            dt,
+          );
+    }
+
+    if (dirLightRef.current) {
+      if (immediate) {
+        dirLightRef.current.position.set(
+          st.lightPosition[0],
+          st.lightPosition[1],
+          st.lightPosition[2],
+        );
+        dirLightRef.current.intensity = st.directionalIntensity;
+      } else {
+        dirLightRef.current.position.x = THREE.MathUtils.damp(
+          dirLightRef.current.position.x,
+          st.lightPosition[0],
+          8.5,
+          dt,
+        );
+        dirLightRef.current.position.y = THREE.MathUtils.damp(
+          dirLightRef.current.position.y,
+          st.lightPosition[1],
+          8.5,
+          dt,
+        );
+        dirLightRef.current.position.z = THREE.MathUtils.damp(
+          dirLightRef.current.position.z,
+          st.lightPosition[2],
+          8.5,
+          dt,
+        );
+        dirLightRef.current.intensity = THREE.MathUtils.damp(
+          dirLightRef.current.intensity,
+          st.directionalIntensity,
+          7.0,
+          dt,
+        );
+      }
+      tmpDirColor.set(st.directionalColor);
+      dirLightRef.current.color.lerp(tmpDirColor, lerpAlpha);
+    }
+
+    // Perbarui intensitas environment PBR halus tanpa re-bake cubemap
+    smoothedEnvRef.current = immediate
+      ? st.envIntensity
+      : THREE.MathUtils.damp(smoothedEnvRef.current, st.envIntensity, 6.5, dt);
+    if ('environmentIntensity' in scene) {
+      (scene as THREE.Scene & { environmentIntensity: number }).environmentIntensity =
+        smoothedEnvRef.current;
+    }
+
+    // Bola Matahari & Bulan dengan fade opacity mulus melewati cakrawala
+    if (sunOrbGroupRef.current) {
+      sunOrbGroupRef.current.position.set(
+        st.sunPosition[0],
+        st.sunPosition[1],
+        st.sunPosition[2],
+      );
+      sunOrbGroupRef.current.visible = st.sunVisibleFactor > 0.015;
+    }
+    if (sunCoreMatRef.current) {
+      tmpSunCore.set(st.sunCoreColor);
+      sunCoreMatRef.current.color.lerp(tmpSunCore, lerpAlpha);
+      sunCoreMatRef.current.opacity = Math.min(1, st.sunVisibleFactor * 1.4);
+    }
+    if (sunHaloMatRef.current) {
+      tmpSunHalo.set(st.sunHaloColor);
+      sunHaloMatRef.current.color.lerp(tmpSunHalo, lerpAlpha);
+      sunHaloMatRef.current.opacity = 0.85 * st.sunVisibleFactor;
+    }
+
+    const moonVis = 1 - st.sunVisibleFactor;
+    if (moonOrbGroupRef.current) {
+      moonOrbGroupRef.current.position.set(
+        st.moonPosition[0],
+        st.moonPosition[1],
+        st.moonPosition[2],
+      );
+      moonOrbGroupRef.current.visible = moonVis > 0.015;
+    }
+    if (moonCoreMatRef.current) {
+      moonCoreMatRef.current.opacity = Math.min(1, moonVis * 1.35);
+    }
+    if (moonHaloMatRef.current) {
+      moonHaloMatRef.current.opacity = 0.35 * moonVis;
+    }
+
+    // Warna lantai CAD ikut bertransisi halus siang <-> malam
+    if (floorMatRef.current) {
+      tmpColorA.set(themeMode === 'light' ? '#f4f4f2' : '#18181b');
+      tmpColorB.set(themeMode === 'light' ? '#141a26' : '#0a0d14');
+      tmpColorA.lerp(tmpColorB, st.nightGlowFactor);
+      floorMatRef.current.color.lerp(tmpColorA, lerpAlpha);
+    }
+  };
+
+  // Sinkronkan seketika saat mount awal atau pergantian skenario/tema agar tidak tertinggal
+  useEffect(() => {
+    const st = computeSolarLightingState(
+      smoothedHourRef.current,
+      hourlyProfile24h,
+      themeMode,
+      layout.sunArcRadius,
+      sunArcPoints,
+    );
+    applyLightingToThree(st, 0.016, true);
+    lastUiNightGlowRef.current = st.nightGlowFactor;
+    setUiNightGlow(st.nightGlowFactor);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeMode, layout.sunArcRadius, layout.gridExtent]);
+
+  // Loop 60 FPS Smooth Exponential Time Damping (Pagi -> Siang -> Sore -> Malam tanpa lompatan!)
+  useFrame((_, delta) => {
+    if (isPaused) return;
+    const dt = Math.min(delta, 0.05);
+
+    const diff = timeOfDayHours - smoothedHourRef.current;
+    if (Math.abs(diff) > 0.0015) {
+      smoothedHourRef.current = THREE.MathUtils.damp(
+        smoothedHourRef.current,
+        timeOfDayHours,
+        4.6,
+        dt,
+      );
+    } else if (smoothedHourRef.current !== timeOfDayHours) {
+      smoothedHourRef.current = timeOfDayHours;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.__SOLARSIM_SMOOTH_HOUR__ = smoothedHourRef.current;
+    }
+
+    const st = computeSolarLightingState(
+      smoothedHourRef.current,
+      hourlyProfile24h,
+      themeMode,
+      layout.sunArcRadius,
+      sunArcPoints,
+    );
+
+    applyLightingToThree(st, dt, false);
+
+    // Perbarui nightGlow untuk lampu jendela/PJU/teras secara halus bertahap (0 re-render saat siang/malam statis)
+    const glowDelta = Math.abs(st.nightGlowFactor - lastUiNightGlowRef.current);
+    const settledEdge =
+      Math.abs(timeOfDayHours - smoothedHourRef.current) < 0.005 && glowDelta > 0.001;
+    if (glowDelta >= 0.025 || settledEdge) {
+      lastUiNightGlowRef.current = st.nightGlowFactor;
+      setUiNightGlow(st.nightGlowFactor);
+    }
+  });
+
   const shadowExtent = layout.shadowExtent;
+  const sunRadius = Math.max(1.35, layout.sunArcRadius * 0.036);
+  const haloScale = sunRadius * 5.2;
+  const arcColor =
+    uiNightGlow > 0.5 ? '#475569' : themeMode === 'light' ? '#d97706' : '#f59e0b';
 
   return (
     <>
-      <color attach="background" args={[lighting.skyBgHex]} />
+      <color ref={bgColorRef} attach="background" args={[initialLighting.skyBgHex]} />
       <fog
+        ref={fogRef}
         attach="fog"
-        args={[lighting.skyBgHex, layout.gridExtent * 1.05, layout.gridExtent * 2.5]}
+        args={[initialLighting.skyBgHex, layout.gridExtent * 1.05, layout.gridExtent * 2.5]}
       />
 
-      {/* Studio CAD Architectural PBR Environment (offline-safe, ikut meredup halus saat malam) */}
-      <Environment
-        resolution={256}
-        frames={1}
-        environmentIntensity={lighting.envIntensity}
-      >
+      {/* Studio CAD Architectural PBR Environment (offline-safe, intensitas di-damp mulus di useFrame) */}
+      <Environment resolution={256} frames={1} environmentIntensity={initialLighting.envIntensity}>
         <Lightformer
           form="rect"
           intensity={isLight ? 1.9 : 1.3}
@@ -360,15 +608,21 @@ function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
         />
       </Environment>
 
-      {/* Pencahayaan Siklus Siang -> Senja Golden Hour -> Malam dengan Bayangan Nyata Bergerak */}
-      <ambientLight intensity={lighting.ambientIntensity} />
+      {/* Pencahayaan Siklus Siang -> Senja Golden Hour -> Malam dengan Damping Halus 60 FPS */}
+      <ambientLight ref={ambientLightRef} intensity={initialLighting.ambientIntensity} />
       <hemisphereLight
-        args={[lighting.hemiSkyColor, lighting.hemiGroundColor, lighting.hemiIntensity]}
+        ref={hemiLightRef}
+        args={[
+          initialLighting.hemiSkyColor,
+          initialLighting.hemiGroundColor,
+          initialLighting.hemiIntensity,
+        ]}
       />
       <directionalLight
-        position={lighting.lightPosition}
-        intensity={lighting.directionalIntensity}
-        color={lighting.directionalColor}
+        ref={dirLightRef}
+        position={initialLighting.lightPosition}
+        intensity={initialLighting.directionalIntensity}
+        color={initialLighting.directionalColor}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0003}
@@ -384,30 +638,98 @@ function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
       {/* Bayangan kontak lembut di tapak */}
       <ContactShadows
         position={[0, -0.02, 0]}
-        opacity={lighting.contactShadowOpacity}
+        opacity={THREE.MathUtils.lerp(0.18, isLight ? 0.3 : 0.44, 1 - uiNightGlow)}
         scale={shadowExtent * 2}
         blur={1.9}
         far={14}
         frames={1}
       />
 
-      {/* Objek Matahari 3D Bercahaya + Halo + Lintasan Busur Matahari */}
-      <SunVisualAndArc
-        lighting={lighting}
-        arcRadius={layout.sunArcRadius}
-        themeMode={themeMode}
-      />
+      {/* Objek Matahari 3D Bercahaya + Bulan + Lintasan Busur Matahari (posisi & opacity di-damp mulus) */}
+      <group name="Solar_Celestial_Arc_And_Sun">
+        <Line
+          points={sunArcPoints}
+          color={arcColor}
+          lineWidth={1.35}
+          transparent
+          opacity={uiNightGlow > 0.5 ? 0.25 : 0.48}
+          dashed
+          dashSize={1.4}
+          gapSize={0.9}
+        />
+
+        <group
+          ref={sunOrbGroupRef}
+          name="Sun_3D_Orb"
+          position={initialLighting.sunPosition}
+          visible={initialLighting.sunVisibleFactor > 0.015}
+        >
+          <mesh>
+            <sphereGeometry args={[sunRadius, 24, 24]} />
+            <meshBasicMaterial
+              ref={sunCoreMatRef}
+              color={initialLighting.sunCoreColor}
+              transparent
+              opacity={Math.min(1, initialLighting.sunVisibleFactor * 1.4)}
+              toneMapped={false}
+            />
+          </mesh>
+          <sprite scale={[haloScale, haloScale, 1]}>
+            <spriteMaterial
+              ref={sunHaloMatRef}
+              map={haloTex}
+              color={initialLighting.sunHaloColor}
+              transparent
+              opacity={0.85 * initialLighting.sunVisibleFactor}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+
+        <group
+          ref={moonOrbGroupRef}
+          name="Moon_3D_Orb"
+          position={initialLighting.moonPosition}
+          visible={initialLighting.sunVisibleFactor < 0.985}
+        >
+          <mesh>
+            <sphereGeometry args={[sunRadius * 0.72, 20, 20]} />
+            <meshBasicMaterial
+              ref={moonCoreMatRef}
+              color="#e2e8f0"
+              transparent
+              opacity={Math.min(1, (1 - initialLighting.sunVisibleFactor) * 1.35)}
+              toneMapped={false}
+            />
+          </mesh>
+          <sprite scale={[haloScale * 0.55, haloScale * 0.55, 1]}>
+            <spriteMaterial
+              ref={moonHaloMatRef}
+              map={haloTex}
+              color="#93c5fd"
+              transparent
+              opacity={0.35 * (1 - initialLighting.sunVisibleFactor)}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </sprite>
+        </group>
+      </group>
 
       {/* 0. Lantai Studio CAD Grid + Kompas */}
       <CadStudioFloor
         gridExtent={layout.gridExtent}
         compassRadius={layout.compassRadius}
         themeMode={themeMode}
-        nightGlowFactor={lighting.nightGlowFactor}
+        nightGlowFactor={uiNightGlow}
+        floorMatRef={floorMatRef}
       />
 
-      {/* 1. Lingkungan Arsitektural Detail (5 Skenario, Zero Clipping + Lampu Malam Otomatis) */}
-      <Environments3D />
+      {/* 1. Lingkungan Arsitektural Detail (5 Skenario, Zero Clipping + Lampu Malam Halus) */}
+      <Environments3D nightGlowOverride={uiNightGlow} />
 
       {/* 2. Array Panel Surya + Mounting Detail InstancedMesh (Nol Melayang, Atap Statis) */}
       <PVArrayInstanced />
@@ -433,16 +755,29 @@ function SolarSceneContent({ isPaused }: { isPaused: boolean }) {
       {/* 5. Penanda Fokus Visual (Beacon) untuk Komponen Edukasi Terpilih */}
       <ComponentFocusBeacon />
 
-      {/* 6. Kontrol Kamera Smooth Damped dengan Zoom Makro Presisi */}
+      {/* 6. Kontrol Kamera Smooth Damped dengan Anti-Tembus Bangunan & Zoom Makro Presisi */}
       <CameraRig />
 
-      {/* 7. Telemetri Performa WebGL untuk QA */}
+      {/* 7. Sinyal Kesiapan Frame Pertama & Transisi Skenario untuk Blur-Dissolve UI */}
+      <SceneLifecycleNotifier
+        isPaused={isPaused}
+        scenarioId={scenarioId}
+        onSceneReady={onSceneReady}
+        onScenarioSettled={onScenarioSettled}
+      />
+
+      {/* 8. Telemetri Performa WebGL untuk QA */}
       <PerfTelemetryBridge isPaused={isPaused} />
     </>
   );
 }
 
-export function SolarCanvas({ isWizardOpen, paused }: SolarCanvasProps = {}) {
+export function SolarCanvas({
+  isWizardOpen,
+  paused,
+  onSceneReady,
+  onScenarioSettled,
+}: SolarCanvasProps = {}) {
   const [dpr, setDpr] = useState<[number, number]>([1, 2]);
   const themeMode = useSolarStore((s) => s.themeMode);
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
@@ -471,11 +806,19 @@ export function SolarCanvas({ isWizardOpen, paused }: SolarCanvasProps = {}) {
     };
   }, []);
 
-  // Ambil pose kamera awal sesuai skenario final pilihan user di Wizard saat pertama kali masuk Studio 3D
+  // Ambil pose kamera awal sedikit mundur (+10%) sesuai skenario pilihan user di Wizard untuk gentle settle
   const initialCameraPos = useMemo<[number, number, number]>(() => {
     if (!hasActivatedScene) return [16.0, 11.4, 17.5];
     const currentScenario = useSolarStore.getState().scenarioId;
-    return getScenarioLayout(currentScenario).cameras.ISO.position;
+    const iso = getScenarioLayout(currentScenario).cameras.ISO;
+    const dx = iso.position[0] - iso.target[0];
+    const dy = iso.position[1] - iso.target[1];
+    const dz = iso.position[2] - iso.target[2];
+    return [
+      iso.target[0] + dx * 1.1,
+      iso.target[1] + dy * 1.1 + 1.0,
+      iso.target[2] + dz * 1.1,
+    ];
   }, [hasActivatedScene]);
 
   return (
@@ -518,7 +861,11 @@ export function SolarCanvas({ isWizardOpen, paused }: SolarCanvasProps = {}) {
               onIncline={() => setDpr([1, 2])}
             />
           )}
-          <SolarSceneContent isPaused={isPaused} />
+          <SolarSceneContent
+            isPaused={isPaused}
+            onSceneReady={onSceneReady}
+            onScenarioSettled={onScenarioSettled}
+          />
         </Canvas>
       )}
     </div>

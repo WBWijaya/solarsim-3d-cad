@@ -15,6 +15,17 @@ export interface CameraPresetConfig {
   target: [number, number, number];
 }
 
+export interface BuildingColliderBox {
+  min: [number, number, number];
+  max: [number, number, number];
+  /** Opsional: permukaan atap miring sebagai batas atas yMax(z) = refY - (z - refZ) * tan(slopeRad) */
+  slopedTop?: {
+    refZ: number;
+    refY: number;
+    slopeRad: number;
+  };
+}
+
 export interface ScenarioSceneLayout {
   /** Titik pusat permukaan atas atap/dak/tanah tepat pada elevasi dudukan anchor (0.0m celah) */
   arrayOrigin: [number, number, number];
@@ -27,6 +38,8 @@ export interface ScenarioSceneLayout {
   bosLocal: BosDevicePositions;
   arrayExitPoint: [number, number, number];
   cameras: Record<'ISO' | 'ROOF' | 'BOS_ROOM' | 'EXPLODED' | 'TOP', CameraPresetConfig>;
+  /** Volume AABB bangunan solid + margin aman agar kamera tidak pernah menembus interior kopong */
+  buildingColliders: BuildingColliderBox[];
   shadowExtent: number;
   gridExtent: number;
   compassRadius: number;
@@ -106,6 +119,22 @@ export function getScenarioLayout(
           EXPLODED: { position: [1.15, 1.78, 7.95], target: [0.08, 1.38, 5.15] },
           TOP: { position: [0, 48, 5.0], target: [0, 2, 5.0] },
         },
+        buildingColliders: [
+          // Community Power House (depan +Z tertahan sebelum dinding BOS z=5.15, atap mengikuti lereng 25 deg)
+          {
+            min: [-9.1, -0.5, -6.2],
+            max: [9.1, 8.25, 5.08],
+            slopedTop: { refZ: -0.4, refY: 5.72, slopeRad: roofSlopeRad },
+          },
+          // 7 Rumah klaster solid (margin ~0.65m agar kamera bebas orbit namun tidak tembus)
+          { min: [-22.95, -0.5, -3.05], max: [-14.05, 5.65, 4.65] },
+          { min: [14.05, -0.5, -3.05], max: [22.95, 5.65, 4.65] },
+          { min: [-22.95, -0.5, -15.85], max: [-14.05, 5.65, -8.15] },
+          { min: [14.05, -0.5, -15.85], max: [22.95, 5.65, -8.15] },
+          { min: [-16.95, -0.5, 18.95], max: [-8.05, 5.65, 26.65] },
+          { min: [-4.45, -0.5, 18.95], max: [4.45, 5.65, 26.65] },
+          { min: [8.05, -0.5, 18.95], max: [16.95, 5.65, 26.65] },
+        ],
         shadowExtent: 40,
         gridExtent: 130,
         compassRadius: 34,
@@ -133,6 +162,14 @@ export function getScenarioLayout(
           EXPLODED: { position: [1.15, 12.25, -6.45], target: [0.08, 11.88, -9.45] },
           TOP: { position: [0, 42, 0.1], target: [0, 10.5, 0] },
         },
+        buildingColliders: [
+          // Struktur utama Gedung Kantor 3 Lantai (atas berhenti tepat di dak y=10.68 agar bebas zoom ke PV/BOS dak)
+          { min: [-11.75, -0.5, -12.75], max: [11.75, 10.68, 12.75] },
+          // Ruang Tangga / Shaft Lift Dak kanan belakang
+          { min: [4.35, 10.4, -11.75], max: [10.05, 14.55, -6.65] },
+          // 2 Unit HVAC Chiller dak kiri belakang (bebas BOS di x=-2.10..+2.10)
+          { min: [-9.85, 10.4, -11.6], max: [-2.18, 12.85, -7.8] },
+        ],
         shadowExtent: 32,
         gridExtent: 115,
         compassRadius: 24,
@@ -161,6 +198,16 @@ export function getScenarioLayout(
           EXPLODED: { position: [13.2, 1.8, 20.55], target: [12.28, 1.38, 17.65] },
           TOP: { position: [0, 58, 0.1], target: [0, 6, 0] },
         },
+        buildingColliders: [
+          // Bodi utama Pabrik Bentang Lebar (depan +Z tertahan sebelum dinding BOS z=17.65, atap mengikuti 8 deg)
+          {
+            min: [-18.75, -0.5, -18.75],
+            max: [18.75, 12.2, 17.64],
+            slopedTop: { refZ: 4.2, refY: 10.04, slopeRad: roofSlopeRad },
+          },
+          // 2 Tangki Silo Utilitas di sisi kanan belakang pabrik
+          { min: [19.85, -0.5, -15.15], max: [23.75, 7.65, -6.25] },
+        ],
         shadowExtent: 46,
         gridExtent: 150,
         compassRadius: 35,
@@ -188,6 +235,14 @@ export function getScenarioLayout(
           EXPLODED: { position: [28.6, 1.85, 42.2], target: [27.58, 1.4, 39.2] },
           TOP: { position: [0, 96, 0.1], target: [0, 1, 0] },
         },
+        buildingColliders: [
+          // Kontainer Inverter Station 20ft tepat di belakang BOS (z=39.08 aman dari BOS z=39.20)
+          { min: [23.4, -0.5, 34.5], max: [31.6, 3.55, 39.08] },
+          // Trafo Step-Up 20 kV
+          { min: [33.15, -0.5, 37.05], max: [37.25, 3.75, 40.15] },
+          // Pos Jaga Gerbang Selatan
+          { min: [-13.55, -0.5, 43.75], max: [-9.45, 3.45, 47.45] },
+        ],
         shadowExtent: 64,
         gridExtent: 220,
         compassRadius: 56,
@@ -217,6 +272,14 @@ export function getScenarioLayout(
           EXPLODED: { position: [8.05, 1.78, 3.15], target: [7.2, 1.38, 0.35] },
           TOP: { position: [1.0, 26.0, 0.1], target: [1.0, 4.0, 0.5] },
         },
+        buildingColliders: [
+          // Bodi utama Rumah Tropis 2 Lantai + gable (sisi kanan x=5.50 aman dari MC4/Combiner x>=5.54, atap mengikuti 22 deg)
+          {
+            min: [-5.55, -0.5, -4.95],
+            max: [5.5, 9.2, 4.95],
+            slopedTop: { refZ: 0.75, refY: 7.42, slopeRad: roofSlopeRad },
+          },
+        ],
         shadowExtent: 24,
         gridExtent: 90,
         compassRadius: 16,

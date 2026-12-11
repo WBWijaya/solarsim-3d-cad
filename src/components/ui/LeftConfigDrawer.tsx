@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -37,12 +37,14 @@ import {
   formatPowerW,
 } from './formatters';
 
-type LeftStepId = 'location' | 'loads' | 'equipment' | 'rab';
+export type LeftStepId = 'location' | 'loads' | 'equipment' | 'rab';
 type PresetGroup = 'ALL' | 'HOUSE' | 'OFFICE' | 'INDUSTRY';
 
 export interface LeftConfigDrawerProps {
   open: boolean;
   onClose: () => void;
+  activeStep?: LeftStepId;
+  onStepChange?: (step: LeftStepId) => void;
 }
 
 const LEFT_STEPS: Array<{ id: LeftStepId; num: number; label: string }> = [
@@ -129,8 +131,25 @@ function EditablePriceCell({
   );
 }
 
-export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
-  const [activeStep, setActiveStep] = useState<LeftStepId>('location');
+export function LeftConfigDrawer({
+  open,
+  onClose,
+  activeStep: controlledStep,
+  onStepChange,
+}: LeftConfigDrawerProps) {
+  const [internalStep, setInternalStep] = useState<LeftStepId>('location');
+  const activeStep = controlledStep ?? internalStep;
+  const setActiveStep = (next: LeftStepId) => {
+    setInternalStep(next);
+    onStepChange?.(next);
+  };
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollBodyRef.current) {
+      scrollBodyRef.current.scrollTop = 0;
+    }
+  }, [activeStep, open]);
   const [presetGroup, setPresetGroup] = useState<PresetGroup>('HOUSE');
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [autoSizedFeedback, setAutoSizedFeedback] = useState(false);
@@ -309,6 +328,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
       {open && (
         <motion.aside
           key="left-config-drawer"
+          data-tour="left-drawer"
           initial={{ x: -360, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: -360, opacity: 0 }}
@@ -360,7 +380,10 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
           </div>
 
           {/* Konten Langkah */}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+          <div
+            ref={scrollBodyRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
+          >
             <AnimatePresence mode="wait">
               {/* LANGKAH 1: LOKASI & ATAP */}
               {activeStep === 'location' && (
@@ -617,6 +640,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
               {activeStep === 'loads' && (
                 <motion.div
                   key="step-loads"
+                  data-tour="left-loads-panel"
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
@@ -682,7 +706,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                           : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400'
                       }`}
                     >
-                      Custom Alat ({appliances.length})
+                      Peralatan ({appliances.length})
                     </button>
                   </div>
 
@@ -861,7 +885,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                                   htmlFor="custom-app-day"
                                   className="mb-1 block text-[10px] text-zinc-500"
                                 >
-                                  Siang (j)
+                                  Siang (jam)
                                 </label>
                                 <input
                                   id="custom-app-day"
@@ -881,7 +905,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                                   htmlFor="custom-app-night"
                                   className="mb-1 block text-[10px] text-zinc-500"
                                 >
-                                  Malam (j)
+                                  Malam (jam)
                                 </label>
                                 <input
                                   id="custom-app-night"
@@ -945,7 +969,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                                         {item.ratedWatt}W | surge{' '}
                                         {item.surgeMultiplier}x |{' '}
                                         <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                                          {formatEnergyKwh(dailyWh)}/hr
+                                          {formatEnergyKwh(dailyWh)}/hari
                                         </span>
                                       </p>
                                     </div>
@@ -1175,52 +1199,57 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
 
                   {/* PV, Inverter, SCC, Baterai */}
                   <div className="space-y-3">
-                    <div>
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Modul Panel Surya (PV) - HOMER
-                      </p>
-                      <PvModuleSelector
-                        selectedPvId={selectedPvId}
-                        onSelectPv={setSelectedPvId}
-                        compact
-                      />
-                    </div>
-
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Inverter ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                    <div
+                      data-tour="left-equipment-panel"
+                      className="space-y-3 rounded-xl"
+                    >
+                      <div>
+                        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Modul Panel Surya (PV) - HOMER
                         </p>
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] text-zinc-500">Unit:</span>
-                          <button
-                            type="button"
-                            onClick={() => setInverterCount(inverterCount - 1)}
-                            disabled={inverterCount <= 1}
-                            aria-label="Kurangi unit inverter"
-                            className="flex h-5 w-5 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                          >
-                            <Minus className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                          <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
-                            {inverterCount}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setInverterCount(inverterCount + 1)}
-                            aria-label="Tambah unit inverter"
-                            className="flex h-5 w-5 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                          >
-                            <Plus className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </div>
+                        <PvModuleSelector
+                          selectedPvId={selectedPvId}
+                          onSelectPv={setSelectedPvId}
+                          compact
+                        />
                       </div>
-                      <InverterSelector
-                        selectedInverterId={selectedInverterId}
-                        topology={topology}
-                        onSelectInverter={setSelectedInverterId}
-                        compact
-                      />
+
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                            Inverter ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                          </p>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] text-zinc-500">Unit:</span>
+                            <button
+                              type="button"
+                              onClick={() => setInverterCount(inverterCount - 1)}
+                              disabled={inverterCount <= 1}
+                              aria-label="Kurangi unit inverter"
+                              className="flex h-5 w-5 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            >
+                              <Minus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
+                              {inverterCount}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setInverterCount(inverterCount + 1)}
+                              aria-label="Tambah unit inverter"
+                              className="flex h-5 w-5 items-center justify-center rounded border border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            >
+                              <Plus className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <InverterSelector
+                          selectedInverterId={selectedInverterId}
+                          topology={topology}
+                          onSelectInverter={setSelectedInverterId}
+                          compact
+                        />
+                      </div>
                     </div>
 
                     {topology === 'OFF_GRID' && (
@@ -1377,7 +1406,7 @@ export function LeftConfigDrawer({ open, onClose }: LeftConfigDrawerProps) {
                           htmlFor="array-strings"
                           className="mb-1 block text-[10px] text-zinc-500"
                         >
-                          Strings Paralel
+                          String Paralel
                         </label>
                         <input
                           id="array-strings"

@@ -59,8 +59,23 @@ function InstancedBoxes({
         transparent,
         opacity,
       }),
-    [color, emissive, emissiveIntensity, metalness, roughness, transparent, opacity],
+    // Buat material sekali saja lalu update properti secara imperatif agar transisi siang-malam 0 shader recompile
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
+
+  useEffect(() => {
+    mat.color.set(color);
+    mat.emissive.set(emissive);
+    mat.emissiveIntensity = emissiveIntensity;
+    mat.metalness = metalness;
+    mat.roughness = roughness;
+    if (mat.transparent !== transparent) {
+      mat.transparent = transparent;
+      mat.needsUpdate = true;
+    }
+    mat.opacity = opacity;
+  }, [mat, color, emissive, emissiveIntensity, metalness, roughness, transparent, opacity]);
 
   useEffect(() => {
     return () => {
@@ -186,8 +201,14 @@ function NightLightPools({
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-    [poolTex, nightGlow],
+    // Buat material sekali agar transisi opacity genangan cahaya malam halus tanpa recompile
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [poolTex],
   );
+
+  useEffect(() => {
+    mat.opacity = 0.72 * nightGlow;
+  }, [mat, nightGlow]);
 
   useEffect(() => {
     return () => {
@@ -1696,14 +1717,19 @@ function UtilityEnvironment({ nightGlow }: { nightGlow: number }) {
   );
 }
 
-export function Environments3D() {
+export function Environments3D({
+  nightGlowOverride,
+}: {
+  nightGlowOverride?: number;
+} = {}) {
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
   const themeMode = useSolarStore((s) => s.themeMode);
 
-  const nightGlow = useMemo(() => {
+  const computedNightGlow = useMemo(() => {
+    if (typeof nightGlowOverride === 'number') return nightGlowOverride;
     const lightState = computeSolarLightingState(
       timeOfDayHours,
       hourlyProfile24h,
@@ -1711,7 +1737,9 @@ export function Environments3D() {
       50,
     );
     return lightState.nightGlowFactor;
-  }, [timeOfDayHours, hourlyProfile24h, themeMode]);
+  }, [nightGlowOverride, timeOfDayHours, hourlyProfile24h, themeMode]);
+
+  const nightGlow = nightGlowOverride ?? computedNightGlow;
 
   if (!visibleLayers.layer_environment) return null;
 

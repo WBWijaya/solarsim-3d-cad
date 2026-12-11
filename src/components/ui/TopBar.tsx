@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,7 +21,6 @@ import {
   downloadProjectFile,
   readProjectFile,
 } from '@/utils/projectSerializer';
-import { OnboardingTour, TOUR_STORAGE_KEY } from './OnboardingTour';
 import { SCENARIO_OPTIONS } from './formatters';
 
 export interface TopBarProps {
@@ -30,6 +29,7 @@ export interface TopBarProps {
   onToggleLeft: () => void;
   onToggleRight: () => void;
   onOpenAuditPanel: () => void;
+  onOpenTour?: () => void;
 }
 
 export function TopBar({
@@ -38,9 +38,12 @@ export function TopBar({
   onToggleLeft,
   onToggleRight,
   onOpenAuditPanel,
+  onOpenTour,
 }: TopBarProps) {
   const scenarioId = useSolarStore((s) => s.scenarioId);
+  const topology = useSolarStore((s) => s.topology);
   const setScenario = useSolarStore((s) => s.setScenario);
+  const setTopology = useSolarStore((s) => s.setTopology);
   const themeMode = useSolarStore((s) => s.themeMode);
   const toggleThemeMode = useSolarStore((s) => s.toggleThemeMode);
   const setHasCompletedWizard = useSolarStore((s) => s.setHasCompletedWizard);
@@ -52,32 +55,23 @@ export function TopBar({
   const issueCount = useSolarStore((s) => s.validationIssues.length);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [tourOpen, setTourOpen] = useState(false);
   const [notice, setNotice] = useState<{
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
 
-  // Tampilkan Bubble Tour otomatis saat pengguna pertama kali masuk ke studio 3D
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(TOUR_STORAGE_KEY) !== '1') {
-        const timer = window.setTimeout(() => setTourOpen(true), 350);
-        return () => window.clearTimeout(timer);
-      }
-    } catch {
-      // Abaikan jika storage diblokir
-    }
-  }, []);
-
-  const handleCloseTour = () => {
-    setTourOpen(false);
-    try {
-      window.localStorage.setItem(TOUR_STORAGE_KEY, '1');
-    } catch {
-      // Abaikan jika storage diblokir
-    }
+  const handleCycleTopology = () => {
+    const order = ['ON_GRID', 'HYBRID', 'OFF_GRID'] as const;
+    const nextIdx = (order.indexOf(topology) + 1) % order.length;
+    setTopology(order[nextIdx]);
   };
+
+  const topologyLabel =
+    topology === 'ON_GRID'
+      ? 'On-Grid'
+      : topology === 'HYBRID'
+        ? 'Hybrid'
+        : 'Off-Grid';
 
   const showNotice = (type: 'ok' | 'err', text: string) => {
     setNotice({ type, text });
@@ -208,6 +202,24 @@ export function TopBar({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={handleCycleTopology}
+                title="Klik untuk ganti sistem (On-Grid / Hybrid / Off-Grid)"
+                aria-label={`Sistem aktif ${topologyLabel}. Klik untuk mengganti`}
+                className="ml-0.5 hidden shrink-0 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-[10px] font-semibold text-zinc-800 transition-colors hover:border-zinc-500 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    topology === 'ON_GRID'
+                      ? 'bg-[#0284C7]'
+                      : topology === 'HYBRID'
+                        ? 'bg-[#D97706]'
+                        : 'bg-[#059669]'
+                  }`}
+                />
+                <span>{topologyLabel}</span>
+              </button>
             </div>
           </nav>
 
@@ -232,7 +244,7 @@ export function TopBar({
 
             <button
               type="button"
-              onClick={() => setTourOpen(true)}
+              onClick={() => onOpenTour?.()}
               aria-label="Buka panduan penggunaan"
               title="Panduan Penggunaan"
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 xl:w-auto xl:gap-1.5 xl:px-2.5 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
@@ -246,7 +258,7 @@ export function TopBar({
             <button
               type="button"
               onClick={() => setHasCompletedWizard(false)}
-              title="Atur ulang wizard"
+              title="Buka Ulang Wizard"
               aria-label="Buka wizard awal"
               className="hidden h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 md:inline-flex dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
             >
@@ -361,8 +373,6 @@ export function TopBar({
           </div>
         )}
       </header>
-
-      <OnboardingTour open={tourOpen} onClose={handleCloseTour} />
     </>
   );
 }

@@ -126,7 +126,10 @@ export function BottomToolbar() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-2 z-20 flex justify-center px-2 pb-[env(safe-area-inset-bottom)] sm:bottom-3 sm:px-4">
-      <div className="pointer-events-auto cad-panel flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-2">
+      <div
+        data-tour="bottom-toolbar"
+        className="pointer-events-auto cad-panel flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-2"
+      >
         {/* Dropdown View (Semua Sudut Kamera + Auto-Rotasi) */}
         <div className="relative" ref={viewPopoverRef} data-tour="view-dropdown">
           <button
