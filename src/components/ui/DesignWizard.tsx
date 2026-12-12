@@ -184,18 +184,22 @@ export function DesignWizard() {
   };
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-modal="true"
       aria-label="Pengaturan Awal SolarSim 3D"
-      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-[#F8F8F7]/92 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-colors sm:p-5 dark:bg-[#111113]/92"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, pointerEvents: 'none' }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-40 flex items-center justify-center overflow-hidden bg-white/75 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:p-5 dark:bg-[#111113]/75"
     >
       <motion.div
         initial={{ opacity: 0, y: 12, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.99 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-        className="flex max-h-[90dvh] w-full max-w-4xl min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-[#18181B]"
+        exit={{ opacity: 0, y: 6, scale: 0.985 }}
+        transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+        className="flex max-h-[90dvh] w-full max-w-4xl min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white/95 shadow-2xl dark:border-zinc-800 dark:bg-[#18181B]/95"
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200 px-3.5 py-2.5 sm:px-6 sm:py-3.5 dark:border-zinc-800">
@@ -296,7 +300,7 @@ export function DesignWizard() {
                           type="button"
                           onClick={() => handleSelectScenario(scen.id)}
                           aria-pressed={active}
-                          className={`flex min-w-0 flex-col justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                          className={`flex min-w-0 flex-col justify-between rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                             active
                               ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                               : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-100 dark:hover:border-zinc-600'
@@ -307,7 +311,7 @@ export function DesignWizard() {
                               {scen.fullLabel}
                             </span>
                             <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                                 active
                                   ? 'bg-white/15 text-zinc-100 dark:bg-zinc-900/15 dark:text-zinc-900'
                                   : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
@@ -317,7 +321,7 @@ export function DesignWizard() {
                             </span>
                           </div>
                           <p
-                            className={`mt-2 font-mono text-[10px] tabular-nums ${
+                            className={`mt-2 text-[11px] font-medium tabular-nums ${
                               active
                                 ? 'text-zinc-300 dark:text-zinc-700'
                                 : 'text-zinc-500 dark:text-zinc-400'
@@ -347,7 +351,7 @@ export function DesignWizard() {
                             startTransition(() => setTopology(opt.id))
                           }
                           aria-pressed={active}
-                          className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                          className={`flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                             active
                               ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                               : 'border-zinc-200 bg-white text-zinc-900 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-100 dark:hover:border-zinc-600'
@@ -499,7 +503,7 @@ export function DesignWizard() {
                                 <p className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
                                   {item.name}
                                 </p>
-                                <p className="font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                                <p className="text-[11px] font-medium text-zinc-500 tabular-nums dark:text-zinc-400">
                                   {item.ratedWatt}W |{' '}
                                   {formatEnergyKwh(
                                     item.ratedWatt *
@@ -722,7 +726,7 @@ export function DesignWizard() {
                               <span className="truncate pr-2 text-zinc-800 dark:text-zinc-200">
                                 {preset.name}
                               </span>
-                              <span className="shrink-0 font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                              <span className="shrink-0 text-[11px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
                                 +{preset.ratedWatt}W
                               </span>
                             </button>
@@ -867,7 +871,7 @@ export function DesignWizard() {
                           >
                             <Minus className="h-3 w-3" aria-hidden="true" />
                           </button>
-                          <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
+                          <span className="min-w-[20px] text-center text-xs font-semibold tabular-nums">
                             {inverterCount}
                           </span>
                           <button
@@ -929,7 +933,7 @@ export function DesignWizard() {
                           >
                             Baterai Penyimpanan
                           </label>
-                          <span className="font-mono text-xs font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
+                          <span className="text-xs font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
                             {electricalSummary.totalBatteryKwh.toFixed(2)} kWh
                           </span>
                         </div>
@@ -969,7 +973,7 @@ export function DesignWizard() {
                             >
                               <Minus className="h-3 w-3" aria-hidden="true" />
                             </button>
-                            <span className="min-w-[26px] text-center font-mono text-xs font-semibold tabular-nums">
+                            <span className="min-w-[26px] text-center text-xs font-semibold tabular-nums">
                               {batteryUnitCount}
                             </span>
                             <button
@@ -1140,6 +1144,6 @@ export function DesignWizard() {
           </div>
         </div>
       </motion.div>
-    </div>
+    </motion.div>
   );
 }

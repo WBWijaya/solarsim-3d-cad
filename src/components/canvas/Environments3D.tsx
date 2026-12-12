@@ -17,6 +17,10 @@ interface BoxTransform {
   rot?: [number, number, number];
 }
 
+// Shared unit geometry & dummy Object3D untuk mengurangi alokasi WebGL buffer saat pergantian skenario
+const SHARED_UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+const SHARED_INSTANCE_DUMMY = new THREE.Object3D();
+
 /**
  * Helper InstancedMesh untuk elemen arsitektural berulang (H-beam, mullion, pagar, sirip radiator, PJU)
  * agar detail CAD tinggi tetap hemat WebGL draw calls.
@@ -47,7 +51,6 @@ function InstancedBoxes({
   name?: string;
 }) {
   const ref = useRef<THREE.InstancedMesh | null>(null);
-  const geo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -79,24 +82,22 @@ function InstancedBoxes({
 
   useEffect(() => {
     return () => {
-      geo.dispose();
       mat.dispose();
     };
-  }, [geo, mat]);
+  }, [mat]);
 
   useLayoutEffect(() => {
     if (!ref.current) return;
-    const dummy = new THREE.Object3D();
     items.forEach((item, idx) => {
-      dummy.position.set(item.pos[0], item.pos[1], item.pos[2]);
+      SHARED_INSTANCE_DUMMY.position.set(item.pos[0], item.pos[1], item.pos[2]);
       if (item.rot) {
-        dummy.rotation.set(item.rot[0], item.rot[1], item.rot[2]);
+        SHARED_INSTANCE_DUMMY.rotation.set(item.rot[0], item.rot[1], item.rot[2]);
       } else {
-        dummy.rotation.set(0, 0, 0);
+        SHARED_INSTANCE_DUMMY.rotation.set(0, 0, 0);
       }
-      dummy.scale.set(item.scale[0], item.scale[1], item.scale[2]);
-      dummy.updateMatrix();
-      ref.current!.setMatrixAt(idx, dummy.matrix);
+      SHARED_INSTANCE_DUMMY.scale.set(item.scale[0], item.scale[1], item.scale[2]);
+      SHARED_INSTANCE_DUMMY.updateMatrix();
+      ref.current!.setMatrixAt(idx, SHARED_INSTANCE_DUMMY.matrix);
     });
     ref.current.count = items.length;
     ref.current.instanceMatrix.needsUpdate = true;
@@ -108,7 +109,7 @@ function InstancedBoxes({
     <instancedMesh
       ref={ref}
       name={name}
-      args={[geo, mat, items.length]}
+      args={[SHARED_UNIT_BOX_GEO, mat, items.length]}
       castShadow={castShadow}
       receiveShadow={receiveShadow}
     />
@@ -147,13 +148,12 @@ function InstancedGeometryList({
 
   useLayoutEffect(() => {
     if (!ref.current) return;
-    const dummy = new THREE.Object3D();
     items.forEach((item, idx) => {
-      dummy.position.set(item.pos[0], item.pos[1], item.pos[2]);
-      dummy.rotation.set(0, item.rotY ?? 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      ref.current!.setMatrixAt(idx, dummy.matrix);
+      SHARED_INSTANCE_DUMMY.position.set(item.pos[0], item.pos[1], item.pos[2]);
+      SHARED_INSTANCE_DUMMY.rotation.set(0, item.rotY ?? 0, 0);
+      SHARED_INSTANCE_DUMMY.scale.set(1, 1, 1);
+      SHARED_INSTANCE_DUMMY.updateMatrix();
+      ref.current!.setMatrixAt(idx, SHARED_INSTANCE_DUMMY.matrix);
     });
     ref.current.count = items.length;
     ref.current.instanceMatrix.needsUpdate = true;

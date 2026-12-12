@@ -2,7 +2,7 @@
 
 [![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
 [![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
-![Pre-Release](https://img.shields.io/badge/Pre--Release-v0.6.0--beta-141414?style=flat-square)
+![Pre-Release](https://img.shields.io/badge/Pre--Release-v0.7.0--beta-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -25,7 +25,7 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 | Access Path | Live URL | Entry File | What It Serves | Documentation |
 | :--- | :--- | :--- | :--- | :--- |
-| **Full Guided Studio** (`/`) | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `index.html` -> `src/main.tsx` | 3-step Guided Design Wizard (with automatic WebGL pause & blur-dissolve transition) + 6-step Onboarding Tour + full 3D CAD workspace, HOMER-style catalog, IEC/SNI audit, and Excel RAB export | This README |
+| **Full Guided Studio** (`/`) | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `index.html` -> `src/main.tsx` | 3-step Guided Design Wizard (over a live pre-mounted frosted 3D canvas with smooth unblur transition) + 6-step Onboarding Tour + full 3D CAD workspace, HOMER-style catalog, IEC/SNI audit, and Excel RAB export | This README |
 | **Standalone 3D Simulation** (`/simulation.html`) | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `simulation.html` -> `src/simulation-main.tsx` | Direct standalone launch into the 3D CAD viewport bypassing the initial wizard modal | [`simulations/solarsim-3d-cad/README.md`](simulations/solarsim-3d-cad/README.md) |
 
 ---
@@ -35,7 +35,10 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 ### Guided Studio & Residential 3D CAD (`SCEN_HOUSE`, 4.40 kWp)
 ![Allvash Design Simulator Desktop Hero](docs/screenshots/01_hero_desktop_allvash_simulator.png)
 
-### Mobile Guided Wizard (`375px`, Automatic WebGL Pause)
+### Guided Wizard over Frosted Pre-Mounted 3D Canvas (`backdrop-blur-md`)
+![Desktop Wizard Blurred 3D Background](docs/screenshots/11_wizard_3d_blurred_bg_desktop.png)
+
+### Mobile Guided Wizard (`375px`, Demand-Paused WebGL)
 ![Mobile 375px Guided Wizard](docs/screenshots/02_mobile_375_wizard_smooth.png)
 
 ### HOMER-Style 12-Variant PV Module Comparison (`410-700 Wp`)
@@ -53,27 +56,31 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 ### Damped 24-Hour Night Simulation (`22:15 Malam`, Warm Interior & Garden Lighting)
 ![Night Simulation 22:15](docs/screenshots/07_simulasi_malam_halus_2215.png)
 
-### Interactive 6-Step Onboarding Tour & IEC/SNI Audit Strip (Desktop `1440px`)
+### Load KPI Subscripts & 6-Step Tour Spotlight (Desktop `1440px`)
+![Desktop Tour Step 2 Subscripts](docs/screenshots/12_desktop_tour_step2_energi_harian_subskrip.png)
+
+### Interactive 6-Step Tour & IEC/SNI Audit Strip (`8px` Symmetric Spotlight, Desktop `1440px`)
 ![6-Step Onboarding Tour Desktop](docs/screenshots/08_desktop_tour_6_steps_audit.png)
 
-### Responsive 6-Step Onboarding Tour (Mobile `375px`, Zero Overflow)
+### Responsive 6-Step Tour: Equipment & Audit Strip (Mobile `375px`, Zero Overlap)
+![Mobile 375px Tour Step 3 Equipment](docs/screenshots/13_mobile_375_tour_step3_spotlight_perangkat.png)
 ![6-Step Onboarding Tour Mobile 375px](docs/screenshots/10_mobile_375_tour_6_steps.png)
 
-### Utility Solar Plant (`Pembangkit PLTS`, 585 kWp / 900 Panels, 71 Draw Calls @ 60 FPS)
+### Utility Solar Plant (`Pembangkit PLTS`, 585 kWp / 900 Panels, 72 Draw Calls @ 60 FPS)
 ![Utility PLTS 585 kWp](docs/screenshots/09_pembangkit_plts_utility_72dc_60fps.png)
 
 ---
 
-## Release Highlights (`v0.6.0-beta` Pre-Release)
+## Release Highlights (`v0.7.0-beta` Pre-Release)
 
-- **Anti-Building-Penetration Camera & Unobstructed BOS Close-Up (`CameraRig.tsx`, `sceneLayout.ts`):**
-  - Enforces `resolveCameraBuildingCollision` across all 5 scenarios (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) so extreme zoom-in stays cleanly outside solid walls, pitched roofs, and concrete parapets while keeping `BOS_ROOM` inverter/panel close-ups and `0.32 m` macro education focus unobstructed.
-- **Blur-Dissolve Transitions & Damped 24-Hour Solar Trajectory (`App.tsx`, `SolarCanvas.tsx`, `solarLighting.ts`):**
-  - Smooth `blur(10px)` dissolve curtain when closing the Guided Wizard or switching scenarios, paired with `THREE.MathUtils.damp` interpolation (`__SOLARSIM_SMOOTH_HOUR__`) for seamless day-to-night solar/moon transitions and Play/Pause control.
-- **6-Step Responsive Onboarding Tour & UI Polish (`OnboardingTour.tsx`, `DesignWizard.tsx`, `LeftConfigDrawer.tsx`):**
-  - Upgraded 6-step guided walkthrough (`solarsim_tour_done_v6`) with `MutationObserver`-synced spotlight tracking on Desktop (`1440px`) and Mobile (`375px`), clean overlay unmounting on `Selesai`, and standardized `Input Cepat` terminology.
-- **Zero-Lag Guided Wizard, HOMER Catalog & Physical 3D Cabling (`SolarCanvas.tsx`, `EquipmentSelectors.tsx`, `PowerCableFlow.tsx`):**
-  - Automatic WebGL pause while the 3-step Wizard is open, **12 PV Modules** (`410-700 Wp`) + **34 Inverters** (`On-Grid`, `Hybrid`, `Off-Grid`), end-to-end physical DC/AC/20 kV cabling, and `SCEN_UTILITY` running at `71` draw calls (`< 80`) @ `60 FPS`.
+- **Pre-Mounted 3D Canvas Behind Wizard & Smooth Unblur (`App.tsx`, `SolarCanvas.tsx`, `DesignWizard.tsx`):**
+  - Mounts the 3D `<Canvas>` in demand-paused mode (`frameloop="demand"`, `__SOLARSIM_CANVAS_PAUSED__ === true`) behind the frosted `backdrop-blur-md bg-white/75` Wizard so transitioning into the 3D Studio smoothly unblurs (`blur(12px) -> blur(0px) -> none`) without recreating `<canvas>` or showing a blank flash.
+- **GPU-Composited 6-Step Tour Spotlight & Mobile Header Clearance (`OnboardingTour.tsx`, `AlertStrip.tsx`):**
+  - Uses GPU-composited `transform: translate3d(...)` for symmetric `8px` spotlight padding across Steps 1-6 on Desktop (`1440px`) and Mobile (`375px`), plus `top-[142px]` mobile clearance on `AlertStrip` so `TopBar` never overlaps the audit banner.
+- **Clean Engineering Subscripts, Non-Interactive Topology Badge & Typography (`TopBar.tsx`, `EquipmentSelectors.tsx`, `LeftConfigDrawer.tsx`):**
+  - Replaces raw underscore KPI strings with semantic HTML `<sub>` notation (`E<sub>total</sub>`, `P<sub>peak</sub>`, `P<sub>surge</sub>` - zero `E_total`/`P_peak`/`P_surge` occurrences), enforces a non-clickable `cursor-default` topology status badge in `TopBar`, and standardizes equipment/location selectors on `Plus Jakarta Sans` + `tabular-nums`.
+- **Anti-Building-Penetration Camera, Damped 24h Lighting & Utility Performance (`CameraRig.tsx`, `solarLighting.ts`):**
+  - Keeps `resolveCameraBuildingCollision` active across all 5 scenarios, `THREE.MathUtils.damp` 24-hour solar/moon transitions, `SCEN_UTILITY` running at `72` draw calls (`< 80`), and `37/37` Vitest tests passing.
 
 ---
 
@@ -84,7 +91,7 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
   - **Perumahan (`SCEN_CLUSTER`):** 15 - 60 kWp 7-house microgrid cluster with road corridor, sidewalk PJU street lamps, and central Power House.
   - **Gedung Kantor (`SCEN_OFFICE`):** 20 - 150 kWp 3-story concrete flat-roof building with parapet walls, HVAC chillers, and ballasted tilt racks.
   - **Industri / Pabrik (`SCEN_INDUSTRY`):** 150 kWp - 1 MWp wide-span standing-seam roof with skylights, walkways, and MDP room.
-  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`71` draw calls measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
+  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`72` draw calls measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
 - **Real Indonesian Component Catalog (`src/data/catalog.ts`)**
   - **12 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial).
   - **34 Inverters** (3 kW - 500 kW across 15 On-Grid, 12 Hybrid, and 7 Off-Grid topologies, 1-phase & 3-phase).
@@ -118,7 +125,7 @@ solarsim-3d-cad/
 ├── docs/
 │   ├── archive/
 │   │   └── qa/                             # Archived historical QA reports & legacy snapshots
-│   ├── screenshots/                        # Latest verified visual previews (v0.6.0-beta)
+│   ├── screenshots/                        # Latest verified visual previews (v0.7.0-beta)
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
@@ -193,5 +200,5 @@ solarsim-3d-cad/
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v0.6.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v0.7.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

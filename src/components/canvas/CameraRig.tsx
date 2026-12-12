@@ -104,16 +104,21 @@ function resolveCameraBuildingCollision(
   return collided;
 }
 
+export interface CameraRigProps {
+  /** Saat true (Wizard terbuka, frameloop="demand"), kamera langsung membingkai skenario tanpa loop animasi */
+  isPaused?: boolean;
+}
+
 /**
  * Kontrol kamera Orbit damped dengan:
  * - Penjaga anti-tembus bangunan solid (AABB + atap miring) di seluruh 5 skenario
  * - Preset sudut pandang terpadu (Isometrik, Tampak Atas, Area Atap, Ruang Inverter & Panel, Exploded)
- * - Easing masuk lembut saat masuk Studio 3D maupun berganti skenario
+ * - Pratinjau instan di belakang Wizard (0% GPU saat diam) lalu meluncur halus ke Isometrik saat masuk Studio 3D
  * - Fokus makro presisi ke seluruh 19 komponen edukasi
  * - Dukungan Auto-Rotasi mulus (sinkron dari store maupun custom event UI `solarsim:auto-rotate`)
  */
-export function CameraRig() {
-  const { camera } = useThree();
+export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
+  const { camera, invalidate } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const scenarioId = useSolarStore((s) => s.scenarioId);
@@ -163,24 +168,28 @@ export function CameraRig() {
   const desiredTarget = useRef(new THREE.Vector3(...layout.cameras.ISO.target));
   const isTransitioning = useRef(false);
   const prevScenarioRef = useRef<string | null>(null);
+  const prevPausedRef = useRef<boolean>(isPaused);
 
-  // Picu transisi halus saat scenarioId atau cameraPreset berubah (termasuk View "Ruang Inverter & Panel" = BOS_ROOM)
+  // Picu transisi halus saat scenarioId, cameraPreset, atau status Wizard (isPaused) berubah
   useEffect(() => {
     const presetCfg = layout.cameras[cameraPreset] ?? layout.cameras.ISO;
     desiredPos.current.set(...presetCfg.position);
     desiredTarget.current.set(...presetCfg.target);
 
     const scenarioChanged = prevScenarioRef.current !== scenarioId;
+    const justEnteredStudio = prevPausedRef.current && !isPaused;
     prevScenarioRef.current = scenarioId;
+    prevPausedRef.current = isPaused;
 
     if (scenarioChanged) {
-      // Saat pertama kali masuk Studio 3D atau ganti skenario, mulai dari posisi sedikit mundur (+10%)
-      // pada skenario baru agar meluncur halus (gentle settle) bersama tabir blur-dissolve, tidak terbang melintasi objek
+      // Mulai dari posisi sedikit mundur (+8%) pada target skenario baru:
+      // - Saat Wizard terbuka (isPaused): langsung membingkai bangunan utuh di belakang blur (1 frame, 0% GPU saat diam)
+      // - Saat di Studio 3D: meluncur halus (gentle settle) tanpa terbang melintasi bangunan skenario sebelumnya
       const targetVec = new THREE.Vector3(...presetCfg.target);
       const finalVec = new THREE.Vector3(...presetCfg.position);
       const offsetVec = new THREE.Vector3().subVectors(finalVec, targetVec);
-      const entryPos = targetVec.clone().addScaledVector(offsetVec, 1.1);
-      entryPos.y += Math.min(2.2, offsetVec.length() * 0.04);
+      const entryPos = targetVec.clone().addScaledVector(offsetVec, 1.08);
+      entryPos.y += Math.min(2.0, offsetVec.length() * 0.035);
       resolveCameraBuildingCollision(entryPos, layout.buildingColliders);
 
       camera.position.copy(entryPos);
@@ -192,8 +201,19 @@ export function CameraRig() {
       }
     }
 
-    isTransitioning.current = true;
-  }, [scenarioId, cameraPreset, layout, camera]);
+    if (isPaused) {
+      // Jangan nyalakan loop transisi saat Wizard terbuka; cukup 1 frame demand agar GPU 0% saat diam
+      isTransitioning.current = false;
+      invalidate();
+      return;
+    }
+
+    // Saat baru menutup Wizard ("Buka Studio 3D"), kamera sudah di entryPos (+8%) -> meluncur mulus ke ISO!
+    if (justEnteredStudio || scenarioChanged || !isPaused) {
+      isTransitioning.current = true;
+      invalidate();
+    }
+  }, [scenarioId, cameraPreset, layout, camera, isPaused, invalidate]);
 
   // Fokus kamera makro & presisi langsung ke koordinat nyata komponen edukasi / 3D terpilih
   useEffect(() => {
@@ -230,6 +250,11 @@ export function CameraRig() {
 
   useFrame((_, delta) => {
     if (!controlsRef.current) return;
+    if (isPaused) {
+      controlsRef.current.autoRotate = false;
+      return;
+    }
+
     const dt = Math.min(delta, 0.05);
     controlsRef.current.autoRotate = isAutoRotateActive && !isTransitioning.current;
 
@@ -237,26 +262,26 @@ export function CameraRig() {
       camera.position.x = THREE.MathUtils.damp(
         camera.position.x,
         desiredPos.current.x,
-        5.5,
+        5.2,
         dt,
       );
       camera.position.y = THREE.MathUtils.damp(
         camera.position.y,
         desiredPos.current.y,
-        5.5,
+        5.2,
         dt,
       );
       camera.position.z = THREE.MathUtils.damp(
         camera.position.z,
         desiredPos.current.z,
-        5.5,
+        5.2,
         dt,
       );
 
       const tgt = controlsRef.current.target;
-      tgt.x = THREE.MathUtils.damp(tgt.x, desiredTarget.current.x, 5.5, dt);
-      tgt.y = THREE.MathUtils.damp(tgt.y, desiredTarget.current.y, 5.5, dt);
-      tgt.z = THREE.MathUtils.damp(tgt.z, desiredTarget.current.z, 5.5, dt);
+      tgt.x = THREE.MathUtils.damp(tgt.x, desiredTarget.current.x, 5.2, dt);
+      tgt.y = THREE.MathUtils.damp(tgt.y, desiredTarget.current.y, 5.2, dt);
+      tgt.z = THREE.MathUtils.damp(tgt.z, desiredTarget.current.z, 5.2, dt);
 
       if (
         camera.position.distanceTo(desiredPos.current) < 0.015 &&
@@ -282,9 +307,10 @@ export function CameraRig() {
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!isPaused}
       enableDamping
       dampingFactor={0.07}
-      autoRotate={isAutoRotateActive}
+      autoRotate={isAutoRotateActive && !isPaused}
       autoRotateSpeed={0.85}
       minDistance={0.32}
       maxDistance={185}

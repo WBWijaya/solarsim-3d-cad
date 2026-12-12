@@ -366,7 +366,7 @@ export function LeftConfigDrawer({
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveStep(st.id)}
-                    className={`rounded-md px-1 py-1.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                    className={`rounded-md px-1 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                       selected
                         ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
                         : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -382,17 +382,16 @@ export function LeftConfigDrawer({
           {/* Konten Langkah */}
           <div
             ref={scrollBodyRef}
+            data-tour="left-scroll-body"
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
           >
-            <AnimatePresence mode="wait">
               {/* LANGKAH 1: LOKASI & ATAP */}
               {activeStep === 'location' && (
                 <motion.div
                   key="step-location"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.14 }}
                   className="space-y-3.5"
                 >
                   {/* Tipe Atap & Mounting */}
@@ -437,7 +436,7 @@ export function LeftConfigDrawer({
                           </p>
                         </div>
                       </div>
-                      <span className="rounded border border-zinc-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-zinc-800 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
+                      <span className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-800 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
                         {roofTiltDeg}°
                       </span>
                     </div>
@@ -451,7 +450,7 @@ export function LeftConfigDrawer({
                         >
                           Sudut Bracket / Tilt Panel PV
                         </label>
-                        <span className="font-mono font-bold text-[#D97706] tabular-nums dark:text-amber-400">
+                        <span className="font-bold text-[#D97706] tabular-nums dark:text-amber-400">
                           +{pvTiltDeg}° (Total {effectivePvTilt}°)
                         </span>
                       </div>
@@ -477,7 +476,7 @@ export function LeftConfigDrawer({
                       >
                         Orientasi Azimuth (0° = Utara)
                       </label>
-                      <span className="font-mono font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                      <span className="font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {roofAzimuthDeg}°
                       </span>
                     </div>
@@ -501,7 +500,7 @@ export function LeftConfigDrawer({
                       >
                         Peak Sun Hours (PSH)
                       </label>
-                      <span className="font-mono font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                      <span className="font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {locationPsh.toFixed(1)} jam/hari
                       </span>
                     </div>
@@ -573,7 +572,7 @@ export function LeftConfigDrawer({
                         <span className="text-zinc-600 dark:text-zinc-400">
                           Geser Sumbu X
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-semibold tabular-nums">
                           {treeOffset[0].toFixed(1)} m
                         </span>
                       </div>
@@ -594,7 +593,7 @@ export function LeftConfigDrawer({
                         <span className="text-zinc-600 dark:text-zinc-400">
                           Geser Sumbu Z
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-semibold tabular-nums">
                           {treeOffset[1].toFixed(1)} m
                         </span>
                       </div>
@@ -615,7 +614,7 @@ export function LeftConfigDrawer({
                         <span className="text-zinc-600 dark:text-zinc-400">
                           Faktor Bayangan
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">
+                        <span className="font-semibold tabular-nums">
                           {Math.round(shadingFactor * 100)}%
                         </span>
                       </div>
@@ -641,45 +640,44 @@ export function LeftConfigDrawer({
                 <motion.div
                   key="step-loads"
                   data-tour="left-loads-panel"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.14 }}
                   className="space-y-3"
                 >
                   {/* Ringkasan KPI Beban */}
                   <div className="grid grid-cols-3 gap-1.5">
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
-                      <p className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        E_total
+                      <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                        Energi Harian
                       </p>
                       <p className="mt-0.5 font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {(loadSummary.totalDailyEnergyWh / 1000).toFixed(2)} kWh
                       </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        /hari
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        E<sub>total</sub> / hari
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
-                      <p className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        P_peak
+                      <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                        Daya Puncak
                       </p>
                       <p className="mt-0.5 font-mono text-xs font-bold text-[#0284C7] tabular-nums dark:text-sky-400">
                         {formatPowerW(loadSummary.peakLoadW)}
                       </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        kontinu
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        P<sub>peak</sub> kontinu
                       </p>
                     </div>
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
-                      <p className="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        P_surge
+                      <p className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                        Daya Lonjakan
                       </p>
                       <p className="mt-0.5 font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {formatPowerW(loadSummary.maxSurgeLoadW)}
                       </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        lonjakan
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        P<sub>surge</sub> sesaat
                       </p>
                     </div>
                   </div>
@@ -965,7 +963,7 @@ export function LeftConfigDrawer({
                                       <p className="truncate text-xs font-medium text-[#111113] dark:text-[#FAFAFA]">
                                         {item.name}
                                       </p>
-                                      <p className="font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                                      <p className="text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
                                         {item.ratedWatt}W | surge{' '}
                                         {item.surgeMultiplier}x |{' '}
                                         <span className="font-semibold text-zinc-800 dark:text-zinc-200">
@@ -1123,7 +1121,7 @@ export function LeftConfigDrawer({
                               <span className="truncate pr-2 text-xs text-zinc-800 dark:text-zinc-200">
                                 {preset.name}
                               </span>
-                              <span className="shrink-0 font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                              <span className="shrink-0 text-[11px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
                                 + {preset.ratedWatt}W
                               </span>
                             </button>
@@ -1139,10 +1137,9 @@ export function LeftConfigDrawer({
               {activeStep === 'equipment' && (
                 <motion.div
                   key="step-equipment"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.14 }}
                   className="space-y-3.5"
                 >
                   {/* Auto-Sizing IEC */}
@@ -1152,7 +1149,7 @@ export function LeftConfigDrawer({
                         <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
                           Rekomendasi IEC / SNI
                         </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-zinc-600 tabular-nums dark:text-zinc-400">
+                        <p className="mt-0.5 text-[11px] text-zinc-600 tabular-nums dark:text-zinc-400">
                           {sizingRecommendation.recommendedPanelCount} panel |
                           Inv min {formatPowerW(sizingRecommendation.minInverterW)}
                         </p>
@@ -1230,7 +1227,7 @@ export function LeftConfigDrawer({
                             >
                               <Minus className="h-3 w-3" aria-hidden="true" />
                             </button>
-                            <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
+                            <span className="min-w-[20px] text-center text-xs font-semibold tabular-nums">
                               {inverterCount}
                             </span>
                             <button
@@ -1288,7 +1285,7 @@ export function LeftConfigDrawer({
                           >
                             Bank Baterai
                           </label>
-                          <span className="font-mono text-[11px] font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
+                          <span className="text-[11px] font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
                             Total {electricalSummary.totalBatteryKwh.toFixed(2)}{' '}
                             kWh
                           </span>
@@ -1325,7 +1322,7 @@ export function LeftConfigDrawer({
                             >
                               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            <span className="min-w-[26px] text-center font-mono text-xs font-semibold tabular-nums">
+                            <span className="min-w-[26px] text-center text-xs font-semibold tabular-nums">
                               {batteryUnitCount}
                             </span>
                             <button
@@ -1350,7 +1347,7 @@ export function LeftConfigDrawer({
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Susunan Array & String
                       </span>
-                      <span className="font-mono text-xs font-bold text-[#D97706] tabular-nums dark:text-amber-400">
+                      <span className="text-xs font-bold text-[#D97706] tabular-nums dark:text-amber-400">
                         {electricalSummary.totalPanels} panel (
                         {electricalSummary.installedPvKwp.toFixed(2)} kWp)
                       </span>
@@ -1376,7 +1373,7 @@ export function LeftConfigDrawer({
                               arrayCols,
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                       <div>
@@ -1398,7 +1395,7 @@ export function LeftConfigDrawer({
                               Math.max(1, Number(e.target.value) || 1),
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                       <div>
@@ -1419,12 +1416,12 @@ export function LeftConfigDrawer({
                               Math.max(1, Number(e.target.value) || 1),
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                     </div>
 
-                    <p className="font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                    <p className="text-[10.5px] text-zinc-500 tabular-nums dark:text-zinc-400">
                       Batas atap: {roofLimit.usableWidthM}m x{' '}
                       {roofLimit.usableLengthM}m (maks {roofLimit.maxRows}x
                       {roofLimit.maxCols} panel) |{' '}
@@ -1453,7 +1450,7 @@ export function LeftConfigDrawer({
                         Kabel PV DC (H1Z2Z2-K)
                       </span>
                       <span
-                        className={`font-mono text-[11px] font-semibold tabular-nums ${
+                        className={`text-[11px] font-semibold tabular-nums ${
                           electricalSummary.dcVoltageDropPct > 1.5
                             ? 'text-[#D97706]'
                             : 'text-[#059669] dark:text-emerald-400'
@@ -1472,7 +1469,7 @@ export function LeftConfigDrawer({
                             type="button"
                             onClick={() => setDcCable(size, dcCableLengthM)}
                             aria-pressed={active}
-                            className={`rounded-md border py-1.5 font-mono text-xs font-medium tabular-nums transition-colors ${
+                            className={`rounded-md border py-1.5 text-xs font-medium tabular-nums transition-colors ${
                               active
                                 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                                 : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
@@ -1491,7 +1488,7 @@ export function LeftConfigDrawer({
                       >
                         Panjang Kabel (1 arah)
                       </label>
-                      <span className="font-mono font-semibold tabular-nums">
+                      <span className="font-semibold tabular-nums">
                         {dcCableLengthM} m
                       </span>
                     </div>
@@ -1515,10 +1512,9 @@ export function LeftConfigDrawer({
               {activeStep === 'rab' && (
                 <motion.div
                   key="step-rab"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.14 }}
                   className="space-y-3"
                 >
                   {/* Grand Total CAPEX */}
@@ -1620,7 +1616,6 @@ export function LeftConfigDrawer({
                   </button>
                 </motion.div>
               )}
-            </AnimatePresence>
           </div>
 
           {/* Footer Navigasi Langkah */}
@@ -1637,7 +1632,7 @@ export function LeftConfigDrawer({
                 </span>
               </button>
             ) : (
-              <span className="font-mono text-[10px] text-zinc-400">
+              <span className="text-[10.5px] font-medium text-zinc-400 tabular-nums">
                 Langkah 1 / 4
               </span>
             )}
@@ -1654,7 +1649,7 @@ export function LeftConfigDrawer({
                 <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </button>
             ) : (
-              <span className="font-mono text-[10px] text-zinc-500">
+              <span className="text-[10.5px] font-medium text-zinc-500 tabular-nums">
                 Langkah 4 / 4
               </span>
             )}

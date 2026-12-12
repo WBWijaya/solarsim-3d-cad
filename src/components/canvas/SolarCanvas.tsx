@@ -1,4 +1,6 @@
 import {
+  memo,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -48,9 +50,9 @@ export interface SolarSimPerfTelemetry {
 }
 
 export interface SolarCanvasProps {
-  /** Jika true, loop WebGL dijeda (frameloop="never") agar Wizard ringan & responsif */
+  /** Jika true, loop WebGL masuk mode demand (frameloop="demand") agar kanvas tetap ter-render di belakang Wizard dengan 0% beban GPU saat diam */
   isWizardOpen?: boolean;
-  /** Alias eksplisit untuk menjeda loop WebGL */
+  /** Alias eksplisit untuk mengaktifkan mode hemat GPU on-demand */
   paused?: boolean;
   /** Dipanggil setelah WebGL Canvas terbentuk dan frame pertama selesai dirender */
   onSceneReady?: () => void;
@@ -70,10 +72,30 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
   const { gl, invalidate } = useThree();
   const framesRef = useRef(0);
   const lastSampleRef = useRef(performance.now());
+  const lastPublishRef = useRef(0);
+  const lastDrawCallsRef = useRef(-1);
+  const lastTrianglesRef = useRef(-1);
   const fpsRef = useRef(60);
 
   useFrame(() => {
-    if (isPaused) return;
+    const calls = gl.info.render.calls;
+    const tris = gl.info.render.triangles;
+
+    if (isPaused) {
+      // Tetap catat telemetri frame on-demand saat Wizard terbuka (membuktikan Canvas sudah ter-render di belakang Wizard)
+      if (typeof window !== 'undefined') {
+        window.__SOLARSIM_PERF__ = {
+          drawCalls: calls,
+          triangles: tris,
+          fps: fpsRef.current,
+          paused: true,
+        };
+      }
+      lastDrawCallsRef.current = calls;
+      lastTrianglesRef.current = tris;
+      return;
+    }
+
     framesRef.current += 1;
     const now = performance.now();
     const elapsed = now - lastSampleRef.current;
@@ -84,13 +106,21 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
       lastSampleRef.current = now;
     }
 
-    if (typeof window !== 'undefined') {
-      window.__SOLARSIM_PERF__ = {
-        drawCalls: gl.info.render.calls,
-        triangles: gl.info.render.triangles,
-        fps: fpsRef.current,
-        paused: false,
-      };
+    // Throttle penulisan objek global agar bebas tekanan GC saat idle / transisi tour UI
+    const geometryChanged =
+      calls !== lastDrawCallsRef.current || tris !== lastTrianglesRef.current;
+    if (geometryChanged || now - lastPublishRef.current >= 220) {
+      lastDrawCallsRef.current = calls;
+      lastTrianglesRef.current = tris;
+      lastPublishRef.current = now;
+      if (typeof window !== 'undefined') {
+        window.__SOLARSIM_PERF__ = {
+          drawCalls: calls,
+          triangles: tris,
+          fps: fpsRef.current,
+          paused: false,
+        };
+      }
     }
   });
 
@@ -104,7 +134,7 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
     };
   }, [gl]);
 
-  // Saat keluar dari mode jeda (Wizard ditutup), picu frame segar segera & reset timer FPS
+  // Saat keluar dari mode demand (Wizard ditutup), picu frame segar segera & reset timer FPS
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.__SOLARSIM_CANVAS_PAUSED__ = isPaused;
@@ -118,6 +148,7 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
     if (!isPaused) {
       framesRef.current = 0;
       lastSampleRef.current = performance.now();
+      lastPublishRef.current = 0;
       invalidate();
     }
   }, [isPaused, invalidate]);
@@ -127,7 +158,7 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
 
 /**
  * Memberi sinyal kesiapan frame pertama WebGL (`onSceneReady`) dan selesainya pergantian skenario (`onScenarioSettled`)
- * setelah 2 frame GPU selesai dirender agar tabir blur-dissolve di App.tsx memudar tepat waktu tanpa lompatan.
+ * setelah frame GPU nyata selesai dirender agar transisi di App.tsx mulus tanpa frame kosong.
  */
 function SceneLifecycleNotifier({
   isPaused,
@@ -160,11 +191,11 @@ function SceneLifecycleNotifier({
   }, [scenarioId]);
 
   useFrame(() => {
-    if (isPaused) return;
+    const requiredFrames = isPaused ? 1 : 2;
 
     if (!hasFiredReadyRef.current) {
       readyFramesRef.current += 1;
-      if (readyFramesRef.current >= 2) {
+      if (readyFramesRef.current >= requiredFrames) {
         hasFiredReadyRef.current = true;
         onSceneReadyRef.current?.();
         if (typeof window !== 'undefined') {
@@ -177,7 +208,7 @@ function SceneLifecycleNotifier({
 
     if (pendingScenarioRef.current !== null) {
       scenarioFramesRef.current += 1;
-      if (scenarioFramesRef.current >= 2) {
+      if (scenarioFramesRef.current >= requiredFrames) {
         const settledId = pendingScenarioRef.current;
         pendingScenarioRef.current = null;
         onScenarioSettledRef.current?.(settledId);
@@ -303,7 +334,7 @@ function CadStudioFloor({
   );
 }
 
-function SolarSceneContent({
+const SolarSceneContent = memo(function SolarSceneContent({
   isPaused,
   onSceneReady,
   onScenarioSettled,
@@ -312,8 +343,17 @@ function SolarSceneContent({
   onSceneReady?: () => void;
   onScenarioSettled?: (scenarioId: ScenarioId) => void;
 }) {
-  const { scene } = useThree();
+  const { scene, gl, invalidate } = useThree();
   const scenarioId = useSolarStore((s) => s.scenarioId);
+  const topology = useSolarStore((s) => s.topology);
+  const roofType = useSolarStore((s) => s.roofType);
+  const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
+  const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
+  const selectedPvId = useSolarStore((s) => s.selectedPvId);
+  const selectedInverterId = useSolarStore((s) => s.selectedInverterId);
+  const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
+  const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
+  const totalPanels = useSolarStore((s) => s.electricalSummary.totalPanels);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
@@ -347,6 +387,8 @@ function SolarSceneContent({
   const smoothedHourRef = useRef<number>(timeOfDayHours);
   const smoothedEnvRef = useRef<number>(initialLighting.envIntensity);
   const lastUiNightGlowRef = useRef<number>(initialLighting.nightGlowFactor);
+  // Hitung mundur frame pasca-konvergensi agar useFrame 0 beban saat waktu diam (termasuk saat transisi Tour)
+  const lightingSettleFramesRef = useRef<number>(48);
   const [uiNightGlow, setUiNightGlow] = useState<number>(initialLighting.nightGlowFactor);
 
   const bgColorRef = useRef<THREE.Color | null>(null);
@@ -509,8 +551,16 @@ function SolarSceneContent({
     }
   };
 
+  // Sinkronkan exposure tone mapping saat tema berubah tanpa me-remount Canvas
+  useEffect(() => {
+    gl.toneMappingExposure = themeMode === 'light' ? 1.02 : 1.08;
+  }, [gl, themeMode]);
+
   // Sinkronkan seketika saat mount awal atau pergantian skenario/tema agar tidak tertinggal
   useEffect(() => {
+    if (isPaused) {
+      smoothedHourRef.current = timeOfDayHours;
+    }
     const st = computeSolarLightingState(
       smoothedHourRef.current,
       hourlyProfile24h,
@@ -519,26 +569,113 @@ function SolarSceneContent({
       sunArcPoints,
     );
     applyLightingToThree(st, 0.016, true);
+    if (dirLightRef.current) {
+      dirLightRef.current.shadow.camera.updateProjectionMatrix();
+    }
     lastUiNightGlowRef.current = st.nightGlowFactor;
     setUiNightGlow(st.nightGlowFactor);
+    lightingSettleFramesRef.current = 12;
+    if (typeof window !== 'undefined') {
+      window.__SOLARSIM_SMOOTH_HOUR__ = smoothedHourRef.current;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [themeMode, layout.sunArcRadius, layout.gridExtent]);
+  }, [themeMode, layout.sunArcRadius, layout.gridExtent, layout.shadowExtent, isPaused]);
 
-  // Loop 60 FPS Smooth Exponential Time Damping (Pagi -> Siang -> Sore -> Malam tanpa lompatan!)
+  // Aktifkan kembali loop damping cahaya ketika pengguna mengubah jam atau profil 24 jam
+  useEffect(() => {
+    if (isPaused) {
+      smoothedHourRef.current = timeOfDayHours;
+      const st = computeSolarLightingState(
+        timeOfDayHours,
+        hourlyProfile24h,
+        themeMode,
+        layout.sunArcRadius,
+        sunArcPoints,
+      );
+      applyLightingToThree(st, 0.016, true);
+      lastUiNightGlowRef.current = st.nightGlowFactor;
+      setUiNightGlow(st.nightGlowFactor);
+      if (typeof window !== 'undefined') {
+        window.__SOLARSIM_SMOOTH_HOUR__ = timeOfDayHours;
+      }
+      return;
+    }
+    lightingSettleFramesRef.current = 54;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeOfDayHours, hourlyProfile24h]);
+
+  // Warm-render 2 frame saat mount awal (agar Environment & ContactShadows selesai di belakang Wizard, lalu 0% GPU saat diam)
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      invalidate();
+      raf2 = window.requestAnimationFrame(() => {
+        invalidate();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [invalidate]);
+
+  // Saat mode demand (Wizard terbuka), render 1 frame coalesced setiap kali konfigurasi visual berubah
+  useEffect(() => {
+    if (!isPaused) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      invalidate();
+      raf2 = window.requestAnimationFrame(() => {
+        invalidate();
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [
+    isPaused,
+    invalidate,
+    scenarioId,
+    topology,
+    roofType,
+    pvTiltDeg,
+    roofAzimuthDeg,
+    selectedPvId,
+    selectedInverterId,
+    selectedBatteryId,
+    batteryUnitCount,
+    totalPanels,
+    timeOfDayHours,
+    themeMode,
+    visibleLayers,
+  ]);
+
+  // Loop 60 FPS Smooth Exponential Time Damping (0 beban CPU saat jam & pencahayaan sudah konvergen)
   useFrame((_, delta) => {
     if (isPaused) return;
-    const dt = Math.min(delta, 0.05);
 
     const diff = timeOfDayHours - smoothedHourRef.current;
-    if (Math.abs(diff) > 0.0015) {
+    const isHourMoving = Math.abs(diff) > 0.0015;
+    if (!isHourMoving && lightingSettleFramesRef.current <= 0) {
+      return;
+    }
+
+    const dt = Math.min(delta, 0.05);
+
+    if (isHourMoving) {
       smoothedHourRef.current = THREE.MathUtils.damp(
         smoothedHourRef.current,
         timeOfDayHours,
         4.6,
         dt,
       );
-    } else if (smoothedHourRef.current !== timeOfDayHours) {
-      smoothedHourRef.current = timeOfDayHours;
+      lightingSettleFramesRef.current = 48;
+    } else {
+      if (smoothedHourRef.current !== timeOfDayHours) {
+        smoothedHourRef.current = timeOfDayHours;
+      }
+      lightingSettleFramesRef.current = Math.max(0, lightingSettleFramesRef.current - 1);
     }
 
     if (typeof window !== 'undefined') {
@@ -635,11 +772,12 @@ function SolarSceneContent({
         shadow-camera-bottom={-shadowExtent}
       />
 
-      {/* Bayangan kontak lembut di tapak */}
+      {/* Bayangan kontak lembut di tapak (resolution 256 ringan saat ganti skenario) */}
       <ContactShadows
         position={[0, -0.02, 0]}
         opacity={THREE.MathUtils.lerp(0.18, isLight ? 0.3 : 0.44, 1 - uiNightGlow)}
         scale={shadowExtent * 2}
+        resolution={256}
         blur={1.9}
         far={14}
         frames={1}
@@ -756,7 +894,7 @@ function SolarSceneContent({
       <ComponentFocusBeacon />
 
       {/* 6. Kontrol Kamera Smooth Damped dengan Anti-Tembus Bangunan & Zoom Makro Presisi */}
-      <CameraRig />
+      <CameraRig isPaused={isPaused} />
 
       {/* 7. Sinyal Kesiapan Frame Pertama & Transisi Skenario untuk Blur-Dissolve UI */}
       <SceneLifecycleNotifier
@@ -770,9 +908,9 @@ function SolarSceneContent({
       <PerfTelemetryBridge isPaused={isPaused} />
     </>
   );
-}
+});
 
-export function SolarCanvas({
+const SolarCanvasInner = function SolarCanvas({
   isWizardOpen,
   paused,
   onSceneReady,
@@ -783,16 +921,8 @@ export function SolarCanvas({
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
 
-  // Jeda WebGL sepenuhnya saat Wizard terbuka (via prop maupun store !hasCompletedWizard)
+  // Saat Wizard terbuka, gunakan frameloop="demand" + DPR [1, 1.25] agar scene 3D sudah ter-render di belakang Wizard dengan 0% beban GPU saat diam
   const isPaused = Boolean(paused ?? isWizardOpen ?? !hasCompletedWizard);
-  // Tunda mount scene WebGL berat sampai pengguna pertama kali menutup Wizard agar klik Skenario/Beban/Perangkat 0% lag
-  const [hasActivatedScene, setHasActivatedScene] = useState<boolean>(() => !isPaused);
-
-  useEffect(() => {
-    if (!isPaused && !hasActivatedScene) {
-      setHasActivatedScene(true);
-    }
-  }, [isPaused, hasActivatedScene]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -806,20 +936,43 @@ export function SolarCanvas({
     };
   }, []);
 
-  // Ambil pose kamera awal sedikit mundur (+10%) sesuai skenario pilihan user di Wizard untuk gentle settle
-  const initialCameraPos = useMemo<[number, number, number]>(() => {
-    if (!hasActivatedScene) return [16.0, 11.4, 17.5];
+  // Pose kamera awal sedikit mundur (+8%) dari ISO agar pratinjau di belakang Wizard utuh, lalu meluncur halus ke ISO saat masuk Studio 3D
+  const cameraConfig = useMemo(() => {
     const currentScenario = useSolarStore.getState().scenarioId;
     const iso = getScenarioLayout(currentScenario).cameras.ISO;
     const dx = iso.position[0] - iso.target[0];
     const dy = iso.position[1] - iso.target[1];
     const dz = iso.position[2] - iso.target[2];
-    return [
-      iso.target[0] + dx * 1.1,
-      iso.target[1] + dy * 1.1 + 1.0,
-      iso.target[2] + dz * 1.1,
-    ];
-  }, [hasActivatedScene]);
+    return {
+      position: [
+        iso.target[0] + dx * 1.08,
+        iso.target[1] + dy * 1.08 + 0.85,
+        iso.target[2] + dz * 1.08,
+      ] as [number, number, number],
+      fov: 40,
+      near: 0.15,
+      far: 480,
+    };
+  }, []);
+
+  const glConfig = useMemo(
+    () => ({
+      antialias: true,
+      powerPreference: 'high-performance' as const,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: 1.02,
+    }),
+    [],
+  );
+
+  const resizeConfig = useMemo(() => ({ debounce: 80 }), []);
+  const handlePointerMissed = useCallback(() => {
+    setSelectedComponent3D(null);
+  }, [setSelectedComponent3D]);
+  const handleDecline = useCallback(() => setDpr([1, 1.25]), []);
+  const handleIncline = useCallback(() => setDpr([1, 2]), []);
+
+  const effectiveDpr: [number, number] = isPaused ? [1, 1.25] : dpr;
 
   return (
     <div
@@ -828,48 +981,31 @@ export function SolarCanvas({
       }`}
       data-webgl-paused={isPaused ? 'true' : 'false'}
     >
-      {!hasActivatedScene ? (
-        /* Latar Studio CAD ringan bebas GPU selama Wizard awal aktif */
-        <div
-          aria-hidden="true"
-          className="h-full w-full"
-          style={{
-            backgroundImage:
-              themeMode === 'light'
-                ? 'linear-gradient(to right, rgba(161,161,170,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(161,161,170,0.16) 1px, transparent 1px)'
-                : 'linear-gradient(to right, rgba(63,63,70,0.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(63,63,70,0.28) 1px, transparent 1px)',
-            backgroundSize: '36px 36px',
-          }}
-        />
-      ) : (
-        <Canvas
-          frameloop={isPaused ? 'never' : 'always'}
-          shadows
-          dpr={dpr}
-          camera={{ position: initialCameraPos, fov: 40, near: 0.15, far: 480 }}
-          gl={{
-            antialias: true,
-            powerPreference: 'high-performance',
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: themeMode === 'light' ? 1.02 : 1.08,
-          }}
-          onPointerMissed={() => setSelectedComponent3D(null)}
-        >
-          {!isPaused && (
-            <PerformanceMonitor
-              onDecline={() => setDpr([1, 1.25])}
-              onIncline={() => setDpr([1, 2])}
-            />
-          )}
-          <SolarSceneContent
-            isPaused={isPaused}
-            onSceneReady={onSceneReady}
-            onScenarioSettled={onScenarioSettled}
+      <Canvas
+        frameloop={isPaused ? 'demand' : 'always'}
+        shadows
+        dpr={effectiveDpr}
+        resize={resizeConfig}
+        camera={cameraConfig}
+        gl={glConfig}
+        onPointerMissed={handlePointerMissed}
+      >
+        {!isPaused && (
+          <PerformanceMonitor
+            onDecline={handleDecline}
+            onIncline={handleIncline}
           />
-        </Canvas>
-      )}
+        )}
+        <SolarSceneContent
+          isPaused={isPaused}
+          onSceneReady={onSceneReady}
+          onScenarioSettled={onScenarioSettled}
+        />
+      </Canvas>
     </div>
   );
-}
+};
+
+export const SolarCanvas = memo(SolarCanvasInner);
 
 export default SolarCanvas;

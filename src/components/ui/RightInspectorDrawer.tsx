@@ -377,7 +377,10 @@ export function RightInspectorDrawer({
           </div>
 
           {/* Konten Tab */}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
+          <div
+            data-tour="right-scroll-body"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3"
+          >
             <AnimatePresence mode="wait">
               {/* TAB 1: EDITORIAL SPEC SHEET EDUKASI */}
               {activeTab === 'education' && activeEdu && (

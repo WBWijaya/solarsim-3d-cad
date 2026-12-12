@@ -77,6 +77,55 @@ interface TargetRect {
   height: number;
 }
 
+const SPOTLIGHT_PADDING_PX = 8;
+
+function measureClampedTargetRect(targetSelector: string): TargetRect | null {
+  const el = document.querySelector(targetSelector);
+  if (!el) return null;
+
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return null;
+
+  let top = rect.top;
+  let left = rect.left;
+  let right = rect.right;
+  let bottom = rect.bottom;
+
+  // Prioritaskan batas viewport scroll body drawer agar spotlight tidak menumpuk di atas header/footer
+  const scrollParent =
+    el.closest('[data-tour="left-scroll-body"], [data-tour="right-scroll-body"]') ??
+    el.closest('[data-tour="left-drawer"], [data-tour="right-drawer"]');
+
+  if (scrollParent && scrollParent !== el) {
+    const pRect = scrollParent.getBoundingClientRect();
+    top = Math.max(top, pRect.top);
+    left = Math.max(left, pRect.left);
+    right = Math.min(right, pRect.right);
+    bottom = Math.min(bottom, pRect.bottom);
+  }
+
+  const clampedWidth = Math.max(0, right - left);
+  const clampedHeight = Math.max(0, bottom - top);
+  if (clampedWidth === 0 || clampedHeight === 0) return null;
+
+  return {
+    top,
+    left,
+    width: clampedWidth,
+    height: clampedHeight,
+  };
+}
+
+function rectsNearlyEqual(a: TargetRect | null, b: TargetRect | null): boolean {
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.top - b.top) < 0.5 &&
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs(a.width - b.width) < 0.5 &&
+    Math.abs(a.height - b.height) < 0.5
+  );
+}
+
 export function OnboardingTour({
   open,
   stepIdx,
@@ -89,82 +138,98 @@ export function OnboardingTour({
   const bubbleRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setTargetRect(null);
+      return;
+    }
 
-    const updateRect = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      setViewport({ w: vw, h: vh });
+    const currentStep = TOUR_STEPS[stepIdx];
+    if (!currentStep) return;
 
-      const currentStep = TOUR_STEPS[stepIdx];
-      if (!currentStep) return;
-      const el = document.querySelector(currentStep.target);
-      if (!el) {
-        setTargetRect(null);
-        return;
-      }
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) {
-        setTargetRect(null);
-        return;
-      }
+    setViewport({ w: window.innerWidth, h: window.innerHeight });
+    // Kosongkan sorotan sejenak sampai animasi buka/tutup drawer & strip stabil sempurna
+    setTargetRect(null);
 
-      // Batasi rect agar tidak meluber keluar dari kontainer drawer yang bisa di-scroll
-      let top = rect.top;
-      let left = rect.left;
-      let right = rect.right;
-      let bottom = rect.bottom;
+    let cancelled = false;
+    let rafId = 0;
+    let resizeObserver: ResizeObserver | null = null;
+    let observedTarget: Element | null = null;
+    let observedDrawer: Element | null = null;
+    let lastCandidate: TargetRect | null = null;
+    let stableFrames = 0;
+    let locked = false;
+    const startTs = performance.now();
 
-      const scrollParent = el.closest('[data-tour="left-drawer"], [data-tour="right-drawer"]');
-      if (scrollParent && scrollParent !== el) {
-        const pRect = scrollParent.getBoundingClientRect();
-        top = Math.max(top, pRect.top);
-        left = Math.max(left, pRect.left);
-        right = Math.min(right, pRect.right);
-        bottom = Math.min(bottom, pRect.bottom);
-      }
-
-      const clampedWidth = Math.max(0, right - left);
-      const clampedHeight = Math.max(0, bottom - top);
-      if (clampedWidth === 0 || clampedHeight === 0) {
-        setTargetRect(null);
-        return;
-      }
-
-      setTargetRect({
-        top,
-        left,
-        width: clampedWidth,
-        height: clampedHeight,
+    const attachObservers = (el: Element) => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const drawer = el.closest(
+        '[data-tour="left-drawer"], [data-tour="right-drawer"]',
+      );
+      if (observedTarget === el && observedDrawer === drawer) return;
+      resizeObserver?.disconnect();
+      resizeObserver = new ResizeObserver(() => {
+        if (locked) {
+          const next = measureClampedTargetRect(currentStep.target);
+          if (next) setTargetRect(next);
+        }
       });
+      resizeObserver.observe(el);
+      if (drawer && drawer !== el) resizeObserver.observe(drawer);
+      observedTarget = el;
+      observedDrawer = drawer;
     };
 
-    updateRect();
-    const rafId = window.requestAnimationFrame(updateRect);
-    // Ukur ulang setelah animasi spring / AnimatePresence drawer & strip selesai
-    const timers = [60, 160, 300, 480, 700, 950].map((ms) =>
-      window.setTimeout(updateRect, ms),
-    );
-    let moRafId = 0;
-    const observer = new MutationObserver(() => {
-      if (!moRafId) {
-        moRafId = window.requestAnimationFrame(() => {
-          moRafId = 0;
-          updateRect();
-        });
+    const tickStabilize = (now: number) => {
+      if (cancelled) return;
+
+      const el = document.querySelector(currentStep.target);
+      const next = measureClampedTargetRect(currentStep.target);
+      const elapsed = now - startTs;
+
+      if (el) {
+        attachObservers(el);
       }
-    });
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
-    window.addEventListener('resize', updateRect);
+
+      if (next && rectsNearlyEqual(next, lastCandidate)) {
+        stableFrames += 1;
+      } else {
+        stableFrames = 0;
+      }
+      lastCandidate = next;
+
+      // Tunggu minimal 160ms & 3 frame berurutan stabil (atau fallback 580ms) sebelum mengunci kotak oranye
+      if (next && ((elapsed >= 160 && stableFrames >= 3) || elapsed >= 580)) {
+        locked = true;
+        setTargetRect(next);
+        return;
+      }
+
+      if (elapsed < 900) {
+        rafId = window.requestAnimationFrame(tickStabilize);
+      } else if (next) {
+        locked = true;
+        setTargetRect(next);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tickStabilize);
+
+    const handleSync = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      if (!locked) return;
+      const next = measureClampedTargetRect(currentStep.target);
+      if (next) setTargetRect(next);
+    };
+
+    window.addEventListener('resize', handleSync);
+    window.addEventListener('scroll', handleSync, true);
+
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
-      if (moRafId) window.cancelAnimationFrame(moRafId);
-      observer.disconnect();
-      timers.forEach((id) => window.clearTimeout(id));
-      window.removeEventListener('resize', updateRect);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', handleSync);
+      window.removeEventListener('scroll', handleSync, true);
     };
   }, [open, stepIdx]);
 
@@ -269,6 +334,27 @@ export function OnboardingTour({
 
   if (!open || !currentStep) return null;
 
+  const spotlightBox = targetRect
+    ? (() => {
+        const left = Math.max(4, Math.round(targetRect.left - SPOTLIGHT_PADDING_PX));
+        const top = Math.max(4, Math.round(targetRect.top - SPOTLIGHT_PADDING_PX));
+        const right = Math.min(
+          viewport.w - 4,
+          Math.round(targetRect.left + targetRect.width + SPOTLIGHT_PADDING_PX),
+        );
+        const bottom = Math.min(
+          viewport.h - 4,
+          Math.round(targetRect.top + targetRect.height + SPOTLIGHT_PADDING_PX),
+        );
+        return {
+          left,
+          top,
+          width: Math.max(0, right - left),
+          height: Math.max(0, bottom - top),
+        };
+      })()
+    : null;
+
   return (
     <div
       className="fixed inset-0 z-50"
@@ -280,39 +366,50 @@ export function OnboardingTour({
       <div
         onClick={onClose}
         className={`fixed inset-0 ${
-          targetRect
+          spotlightBox
             ? 'bg-transparent'
             : 'bg-zinc-950/45 dark:bg-black/60'
         }`}
       />
 
-      {/* Sorotan cincin presisi dengan potongan area terang di sekitar panel aktif */}
-      {targetRect && (
-        <div
+      {/* Sorotan cincin oranye GPU-composited dengan padding seragam 8px */}
+      {spotlightBox && spotlightBox.width > 0 && spotlightBox.height > 0 && (
+        <motion.div
+          key={`spotlight-${stepIdx}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
           style={{
-            top: Math.max(2, targetRect.top - 4),
-            left: Math.max(2, targetRect.left - 4),
-            width: targetRect.width + 8,
-            height: targetRect.height + 8,
+            top: 0,
+            left: 0,
+            width: spotlightBox.width,
+            height: spotlightBox.height,
+            transform: `translate3d(${spotlightBox.left}px, ${spotlightBox.top}px, 0)`,
+            willChange: 'opacity, transform',
           }}
-          className="pointer-events-none fixed rounded-xl border-2 border-[#D97706] shadow-[0_0_0_9999px_rgba(17,17,19,0.44)] transition-all duration-200 ease-out dark:border-amber-400 dark:shadow-[0_0_0_9999px_rgba(0,0,0,0.62)]"
+          className="pointer-events-none fixed rounded-xl border-2 border-[#D97706] shadow-[0_0_0_9999px_rgba(17,17,19,0.44)] dark:border-amber-400 dark:shadow-[0_0_0_9999px_rgba(0,0,0,0.62)]"
         />
       )}
 
       {/* Kartu Panduan Profesional */}
-      <motion.div
-        ref={bubbleRef}
-        key={stepIdx}
-        initial={{ opacity: 0, y: 6, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.16 }}
+      <div
         style={{
-          top: bubbleTop,
-          left: bubbleLeft,
+          top: 0,
+          left: 0,
           width: bubbleWidth,
+          transform: `translate3d(${bubbleLeft}px, ${bubbleTop}px, 0)`,
+          willChange: 'transform',
         }}
-        className="fixed max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl sm:p-4 dark:border-zinc-700 dark:bg-[#18181B]"
+        className="fixed"
       >
+        <motion.div
+          ref={bubbleRef}
+          key={stepIdx}
+          initial={{ opacity: 0, y: 6, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
+          className="max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl sm:p-4 dark:border-zinc-700 dark:bg-[#18181B]"
+        >
             {/* Header & Indikator Langkah */}
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-1.5">
@@ -327,7 +424,7 @@ export function OnboardingTour({
                     {TOUR_STEPS.map((st, idx) => (
                       <span
                         key={st.title}
-                        className={`h-1 rounded-full transition-all ${
+                        className={`h-1 rounded-full transition-[width,background-color] duration-150 ${
                           idx === stepIdx
                             ? 'w-4 bg-[#D97706] dark:bg-amber-400'
                             : idx < stepIdx
@@ -404,7 +501,8 @@ export function OnboardingTour({
                 </button>
               </div>
             </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </div>
   );
 }

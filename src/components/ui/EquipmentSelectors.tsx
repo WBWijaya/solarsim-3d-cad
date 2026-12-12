@@ -62,7 +62,7 @@ function TopologyBadge({
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-tight ${colorClass}`}
+      className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-tight ${colorClass}`}
     >
       {label}
     </span>
@@ -118,14 +118,14 @@ export function PvModuleSelector({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#D97706] tabular-nums dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#D97706] tabular-nums dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                 <Zap className="h-2.5 w-2.5" aria-hidden="true" />
                 {selectedMeta.powerWp} Wp
               </span>
-              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-zinc-700 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
                 Eff {selectedMeta.efficiencyPct}%
               </span>
-              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
                 {selectedPv.cellType}
               </span>
             </div>
@@ -133,11 +133,11 @@ export function PvModuleSelector({
               {selectedPv.brand} {selectedPv.model}
             </p>
           </div>
-          <span className="shrink-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
+          <span className="shrink-0 text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
             {formatIdrCompact(selectedPv.priceIdr)}
           </span>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+        <p className="mt-1 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
           Voc {selectedPv.vocV}V | Vmp {selectedPv.vmpV}V | {selectedMeta.areaM2}{' '}
           m2 | {formatIdr(selectedMeta.pricePerWpIdr)}/Wp
         </p>
@@ -179,7 +179,7 @@ export function PvModuleSelector({
             type="button"
             aria-pressed={powerTierWp === 'ALL'}
             onClick={() => startTransition(() => setPowerTierWp('ALL'))}
-            className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold transition-colors ${
               powerTierWp === 'ALL'
                 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                 : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
@@ -195,7 +195,7 @@ export function PvModuleSelector({
                 type="button"
                 aria-pressed={active}
                 onClick={() => startTransition(() => setPowerTierWp(wp))}
-                className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums transition-colors ${
+                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums transition-colors ${
                   active
                     ? 'border-[#D97706] bg-[#D97706] text-white dark:border-amber-400 dark:bg-amber-400 dark:text-zinc-950'
                     : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
@@ -272,7 +272,7 @@ export function PvModuleSelector({
                         )}
                       </div>
                       <div
-                        className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums ${
+                        className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums ${
                           active
                             ? 'text-zinc-200 dark:text-zinc-700'
                             : 'text-zinc-500 dark:text-zinc-400'
@@ -317,7 +317,7 @@ export function PvModuleSelector({
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums sm:contents">
+                      <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums sm:contents">
                         <span className="font-bold sm:text-right">
                           {meta.powerWp} Wp
                         </span>
@@ -432,11 +432,11 @@ export function InverterSelector({
               {selectedInv.brand} {selectedInv.model}
             </p>
           </div>
-          <span className="shrink-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
+          <span className="shrink-0 text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
             {formatIdrCompact(selectedInv.priceIdr)}
           </span>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+        <p className="mt-1 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
           {selectedMeta.powerKw} kW | {selectedMeta.phaseLabel} |{' '}
           {selectedMeta.mpptCount} MPPT | Max {selectedMeta.maxDcVoltageV}V DC |
           Eff {selectedMeta.efficiencyPct}%
@@ -551,7 +551,7 @@ export function InverterSelector({
                     {group.subtitle}
                   </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
+                <span className="shrink-0 text-[10.5px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
                   {group.items.length} unit
                 </span>
               </div>
@@ -583,7 +583,7 @@ export function InverterSelector({
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
-                          <span className="font-mono text-[11px] font-bold tabular-nums">
+                          <span className="text-[11px] font-bold tabular-nums">
                             {meta.powerKw} kW
                           </span>
                           {active && (
@@ -593,7 +593,7 @@ export function InverterSelector({
                       </div>
 
                       <div
-                        className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums ${
+                        className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums ${
                           active
                             ? 'text-zinc-300 dark:text-zinc-700'
                             : 'text-zinc-500 dark:text-zinc-400'

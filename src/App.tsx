@@ -9,7 +9,7 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { AlertStrip } from '@/components/ui/AlertStrip';
 import { BottomToolbar } from '@/components/ui/BottomToolbar';
@@ -100,7 +100,7 @@ function CanvasFallback() {
     <div className="flex h-full w-full items-center justify-center bg-[#F8F8F7] dark:bg-[#111113]">
       <div className="cad-panel rounded-xl px-5 py-3.5 text-center">
         <div className="mx-auto h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100" />
-        <p className="mt-2 font-mono text-xs text-zinc-700 dark:text-zinc-300">
+        <p className="mt-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
           Memuat Studio 3D CAD...
         </p>
       </div>
@@ -130,8 +130,12 @@ export default function App() {
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
 
-  const [isSceneDissolving, setIsSceneDissolving] = useState(false);
-  const [sceneDissolveKey, setSceneDissolveKey] = useState(0);
+  const [canvasBlurPx, setCanvasBlurPx] = useState<number>(() =>
+    useSolarStore.getState().hasCompletedWizard ? 0 : 12,
+  );
+  const [hasCanvasFilter, setHasCanvasFilter] = useState<boolean>(
+    () => !useSolarStore.getState().hasCompletedWizard,
+  );
 
   const themeMode = useSolarStore((s) => s.themeMode);
   const scenarioId = useSolarStore((s) => s.scenarioId);
@@ -141,32 +145,34 @@ export default function App() {
   const prevSelectedRef = useRef<string | null>(selectedComponent3D);
   const prevWizardDoneRef = useRef<boolean>(hasCompletedWizard);
   const prevScenarioRef = useRef<string>(scenarioId);
-  const dissolveTimerRef = useRef<number | null>(null);
-
-  const triggerSceneDissolve = useCallback(() => {
-    if (dissolveTimerRef.current !== null) {
-      window.clearTimeout(dissolveTimerRef.current);
-    }
-    setSceneDissolveKey((k) => k + 1);
-    setIsSceneDissolving(true);
-    dissolveTimerRef.current = window.setTimeout(() => {
-      setIsSceneDissolving(false);
-      dissolveTimerRef.current = null;
-    }, 520);
-  }, []);
+  const blurClearTimerRef = useRef<number | null>(null);
+  const blurRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
-      if (dissolveTimerRef.current !== null) {
-        window.clearTimeout(dissolveTimerRef.current);
+      if (blurClearTimerRef.current !== null) {
+        window.clearTimeout(blurClearTimerRef.current);
+      }
+      if (blurRafRef.current !== null) {
+        window.cancelAnimationFrame(blurRafRef.current);
       }
     };
   }, []);
 
-  // Tirai transisi blur-dissolve halus saat masuk ke Studio 3D dari Wizard atau ganti skenario
+  // Unblur kanvas 3D mulus (blur(12px) -> blur(0px)) saat Wizard ditutup atau ganti skenario
   useEffect(() => {
+    if (blurClearTimerRef.current !== null) {
+      window.clearTimeout(blurClearTimerRef.current);
+      blurClearTimerRef.current = null;
+    }
+    if (blurRafRef.current !== null) {
+      window.cancelAnimationFrame(blurRafRef.current);
+      blurRafRef.current = null;
+    }
+
     if (!hasCompletedWizard) {
-      setIsSceneDissolving(false);
+      setHasCanvasFilter(true);
+      setCanvasBlurPx(12);
       setTourOpen(false);
       prevWizardDoneRef.current = false;
       prevScenarioRef.current = scenarioId;
@@ -179,10 +185,28 @@ export default function App() {
     prevWizardDoneRef.current = hasCompletedWizard;
     prevScenarioRef.current = scenarioId;
 
-    if (enteredStudio || switchedScenario) {
-      triggerSceneDissolve();
+    if (enteredStudio) {
+      setHasCanvasFilter(true);
+      setCanvasBlurPx(0);
+      blurClearTimerRef.current = window.setTimeout(() => {
+        setHasCanvasFilter(false);
+        blurClearTimerRef.current = null;
+      }, 520);
+    } else if (switchedScenario) {
+      setHasCanvasFilter(true);
+      setCanvasBlurPx(6);
+      blurRafRef.current = window.requestAnimationFrame(() => {
+        blurRafRef.current = window.requestAnimationFrame(() => {
+          setCanvasBlurPx(0);
+          blurRafRef.current = null;
+        });
+      });
+      blurClearTimerRef.current = window.setTimeout(() => {
+        setHasCanvasFilter(false);
+        blurClearTimerRef.current = null;
+      }, 460);
     }
-  }, [hasCompletedWizard, scenarioId, triggerSceneDissolve]);
+  }, [hasCompletedWizard, scenarioId]);
 
   const applyTourPanelState = useCallback(
     (step: number) => {
@@ -329,10 +353,18 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative h-screen w-screen overflow-hidden bg-[#F8F8F7] text-[#111113] transition-colors duration-200 select-none dark:bg-[#111113] dark:text-[#FAFAFA]">
-        {/* Layer 0: Viewport 3D CAD Penuh (dijeda otomatis saat Wizard terbuka agar GPU ringan) */}
+        {/* Layer 0: Viewport 3D CAD Penuh (render demand di belakang Wizard, unblur mulus saat masuk Studio 3D) */}
         <main
           className="h-full w-full"
           aria-label="Viewport 3D SolarSim CAD"
+          style={
+            hasCanvasFilter
+              ? {
+                  filter: `blur(${canvasBlurPx}px)`,
+                  transition: 'filter 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }
+              : undefined
+          }
         >
           <WebGLErrorBoundary>
             <Suspense fallback={<CanvasFallback />}>
@@ -340,18 +372,6 @@ export default function App() {
             </Suspense>
           </WebGLErrorBoundary>
         </main>
-
-        {/* Tirai transisi blur-dissolve ringan saat masuk Studio 3D atau ganti skenario */}
-        {isSceneDissolving && hasCompletedWizard && (
-          <motion.div
-            key={`scene-dissolve-${sceneDissolveKey}`}
-            aria-hidden="true"
-            initial={{ opacity: 0.94, backdropFilter: 'blur(10px)' }}
-            animate={{ opacity: 0, backdropFilter: 'blur(0px)' }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none fixed inset-0 z-[15] bg-[#F8F8F7]/85 dark:bg-[#111113]/85"
-          />
-        )}
 
         {/* Layer 1: Studio CAD HUD (aktif setelah Guided Design Wizard selesai) */}
         {hasCompletedWizard && (
@@ -397,7 +417,7 @@ export default function App() {
         )}
 
         {/* Layer 2: Guided Design Wizard 3 Langkah */}
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {!hasCompletedWizard && <DesignWizard />}
         </AnimatePresence>
       </div>

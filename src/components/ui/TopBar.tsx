@@ -43,7 +43,6 @@ export function TopBar({
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
   const setScenario = useSolarStore((s) => s.setScenario);
-  const setTopology = useSolarStore((s) => s.setTopology);
   const themeMode = useSolarStore((s) => s.themeMode);
   const toggleThemeMode = useSolarStore((s) => s.toggleThemeMode);
   const setHasCompletedWizard = useSolarStore((s) => s.setHasCompletedWizard);
@@ -59,12 +58,6 @@ export function TopBar({
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
-
-  const handleCycleTopology = () => {
-    const order = ['ON_GRID', 'HYBRID', 'OFF_GRID'] as const;
-    const nextIdx = (order.indexOf(topology) + 1) % order.length;
-    setTopology(order[nextIdx]);
-  };
 
   const topologyLabel =
     topology === 'ON_GRID'
@@ -192,7 +185,7 @@ export function TopBar({
                     onClick={() => setScenario(item.id)}
                     aria-pressed={active}
                     title={item.fullLabel}
-                    className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:px-2.5 sm:text-xs dark:focus-visible:ring-zinc-100 ${
+                    className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 sm:px-2.5 sm:text-xs dark:focus-visible:ring-zinc-100 ${
                       active
                         ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
                         : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -202,12 +195,10 @@ export function TopBar({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={handleCycleTopology}
-                title="Klik untuk ganti sistem (On-Grid / Hybrid / Off-Grid)"
-                aria-label={`Sistem aktif ${topologyLabel}. Klik untuk mengganti`}
-                className="ml-0.5 hidden shrink-0 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-[10px] font-semibold text-zinc-800 transition-colors hover:border-zinc-500 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+              <span
+                title={`Topologi aktif: ${topologyLabel} (diatur melalui alur perancangan)`}
+                aria-label={`Sistem aktif ${topologyLabel}`}
+                className="ml-0.5 hidden shrink-0 cursor-default select-none items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 sm:inline-flex dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
@@ -219,7 +210,7 @@ export function TopBar({
                   }`}
                 />
                 <span>{topologyLabel}</span>
-              </button>
+              </span>
             </div>
           </nav>
 

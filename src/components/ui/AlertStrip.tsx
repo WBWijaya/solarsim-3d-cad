@@ -22,7 +22,7 @@ export function AlertStrip({
     return (
       <div
         role="status"
-        className="pointer-events-none fixed inset-x-0 top-[102px] z-20 flex justify-center px-2 sm:top-[104px] lg:top-[64px]"
+        className="pointer-events-none fixed inset-x-0 top-[142px] z-20 flex justify-center px-3 sm:top-[108px] lg:top-[64px]"
       >
         <div
           data-tour="alert-strip"
@@ -75,7 +75,7 @@ export function AlertStrip({
         exit={{ opacity: 0, y: -10 }}
         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
         role="alert"
-        className="pointer-events-none fixed inset-x-0 top-[102px] z-20 flex justify-center px-2 sm:top-[104px] lg:top-[64px]"
+        className="pointer-events-none fixed inset-x-0 top-[142px] z-20 flex justify-center px-3 sm:top-[108px] lg:top-[64px]"
       >
         <div
           data-tour="alert-strip"
