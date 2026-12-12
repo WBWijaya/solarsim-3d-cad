@@ -69,6 +69,27 @@ const MID_CLAMP_GAP_M = 0.02;
 const ROW_GAP_M = 0.3;
 const RAIL_OVERHANG_M = 0.05;
 
+export const POINTER_CLICK_MAX_DELTA_PX = 4;
+
+/**
+ * Pastikan interaksi klik pada objek 3D bukan sisa drag/orbit kamera.
+ * React Three Fiber mengisi `event.delta` sebagai jarak piksel antara pointerdown dan pointerup.
+ */
+export function isCleanPointerClick(event: { delta?: number }): boolean {
+  return typeof event.delta !== 'number' || event.delta <= POINTER_CLICK_MAX_DELTA_PX;
+}
+
+/**
+ * Kirim event eksplisit agar CameraRig terbang/zoom ke komponen 3D tertentu.
+ * Dipicu oleh tombol "Fokus Kamera 3D" di UI atau double-click pada komponen 3D.
+ */
+export function dispatchFocusComponent3D(componentId: string): void {
+  if (typeof window === 'undefined' || !componentId) return;
+  window.dispatchEvent(
+    new CustomEvent('solarsim:focus-component', { detail: { componentId } }),
+  );
+}
+
 const BOS_LOCAL_STANDARD: BosDevicePositions = {
   combiner: [-1.55, 1.65, 0.08],
   scc: [-0.82, 1.65, 0.08],
@@ -429,42 +450,42 @@ export function getComponentFocusPose(params: {
         // Pasangan konektor MC4+ & MC4- terpasang persis di port gland bawah kiri DC Combiner Box
         baseLocal = layout.bosLocal.combiner;
         subOffset = [-0.08, -0.24, 0.028];
-        camOffset = [0.14, -0.06, 0.56];
+        camOffset = [0.22, -0.06, 1.28];
         beaconRadius = 0.09;
         beaconColor = '#D97706';
         break;
       case 'dc_combiner_box':
         baseLocal = layout.bosLocal.combiner;
         subOffset = [0, 0, 0.06];
-        camOffset = [0.18, 0.12, 1.15];
+        camOffset = [0.24, 0.14, 1.42];
         beaconRadius = 0.28;
         beaconColor = '#D97706';
         break;
       case 'dc_fuse':
         baseLocal = layout.bosLocal.combiner;
         subOffset = [-0.12, 0.01, 0.04];
-        camOffset = [0.06, 0.05, 0.62];
+        camOffset = [0.16, 0.1, 1.28];
         beaconRadius = 0.075;
         beaconColor = '#D97706';
         break;
       case 'dc_spd':
         baseLocal = layout.bosLocal.combiner;
         subOffset = [0.0, 0.01, 0.04];
-        camOffset = [0.06, 0.05, 0.62];
+        camOffset = [0.16, 0.1, 1.28];
         beaconRadius = 0.075;
         beaconColor = '#DC2626';
         break;
       case 'dc_mcb':
         baseLocal = layout.bosLocal.combiner;
         subOffset = [0.12, 0.01, 0.05];
-        camOffset = [0.06, 0.05, 0.62];
+        camOffset = [0.18, 0.1, 1.28];
         beaconRadius = 0.075;
         beaconColor = '#D97706';
         break;
       case 'scc_mppt':
         baseLocal = layout.bosLocal.scc;
         subOffset = [0, 0, 0.06];
-        camOffset = [0.15, 0.1, 1.0];
+        camOffset = [0.2, 0.12, 1.38];
         beaconRadius = 0.23;
         beaconColor = '#0284C7';
         break;
@@ -478,21 +499,21 @@ export function getComponentFocusPose(params: {
       case 'battery_lifepo4':
         baseLocal = layout.bosLocal.battery;
         subOffset = [0, 0.15, 0.16];
-        camOffset = [0.26, 0.24, 1.48];
+        camOffset = [0.26, 0.24, 1.52];
         beaconRadius = 0.38;
         beaconColor = '#059669';
         break;
       case 'ac_mccb':
         baseLocal = layout.bosLocal.acPanel;
         subOffset = [-0.14, 0.03, 0.08];
-        camOffset = [0.12, 0.08, 0.92];
+        camOffset = [0.2, 0.12, 1.38];
         beaconRadius = 0.22;
         beaconColor = '#0284C7';
         break;
       case 'kwh_exim':
         baseLocal = layout.bosLocal.acPanel;
         subOffset = [0.2, 0.02, 0.06];
-        camOffset = [0.14, 0.08, 0.85];
+        camOffset = [0.2, 0.12, 1.34];
         beaconRadius = 0.18;
         beaconColor = '#8B5CF6';
         break;

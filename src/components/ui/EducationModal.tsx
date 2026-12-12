@@ -296,10 +296,12 @@ export function EducationModal({
 
   const handleFocusIn3D = () => {
     if (!isInstalledInActive3D) return;
-    setSelectedComponent3D(null);
-    window.requestAnimationFrame(() => {
-      setSelectedComponent3D(activeEdu.id);
-    });
+    setSelectedComponent3D(activeEdu.id);
+    window.dispatchEvent(
+      new CustomEvent('solarsim:focus-component', {
+        detail: { componentId: activeEdu.id },
+      }),
+    );
     onClose();
   };
 

@@ -4,7 +4,11 @@ import * as THREE from 'three';
 import { resolvePvModule, useSolarStore } from '@/store/useSolarStore';
 import type { RoofType } from '@/types/solar';
 import { getSolarCellTexture, setMaxTextureAnisotropy } from '../textures';
-import { getScenarioLayout } from '../sceneLayout';
+import {
+  dispatchFocusComponent3D,
+  getScenarioLayout,
+  isCleanPointerClick,
+} from '../sceneLayout';
 import {
   createAluminumRailGeometry,
   createBallastGeometry,
@@ -30,6 +34,23 @@ const SHARED_P_END = new THREE.Vector3();
 const SHARED_DIR = new THREE.Vector3();
 const SHARED_Z_AXIS = new THREE.Vector3(0, 0, 1);
 const SHARED_QUAT = new THREE.Quaternion();
+const SHARED_ROW_POSE: {
+  centerY: number;
+  centerZ: number;
+  tiltX: number;
+  railClampOffset0: number;
+  railClampOffset1: number;
+  clampPivotY: number;
+  clampPivotZ: number;
+} = {
+  centerY: 0,
+  centerZ: 0,
+  tiltX: 0,
+  railClampOffset0: 0,
+  railClampOffset1: 0,
+  clampPivotY: 0,
+  clampPivotZ: 0,
+};
 
 function getAnchorComponentId(roofType: RoofType): string {
   switch (roofType) {
@@ -479,28 +500,26 @@ export function PVArrayInstanced() {
         const rowCenterY = totalArrayHeightM / 2 - panelL / 2 - r * rowPitchY;
         if (isGroundMount && isTrackerActive) {
           const pivotZ = 1.425 + panelT / 2 + explodeLiftPanel;
-          return {
-            centerY: rowCenterY,
-            centerZ: pivotZ,
-            tiltX: trackerRollRad,
-            railClampOffsets: [railOffsetY, -railOffsetY] as [number, number],
-            clampPivotY: rowCenterY,
-            clampPivotZ: 1.425 + panelT * 0.55 + explodeLiftPanel * 0.85,
-          };
+          SHARED_ROW_POSE.centerY = rowCenterY;
+          SHARED_ROW_POSE.centerZ = pivotZ;
+          SHARED_ROW_POSE.tiltX = trackerRollRad;
+          SHARED_ROW_POSE.railClampOffset0 = railOffsetY;
+          SHARED_ROW_POSE.railClampOffset1 = -railOffsetY;
+          SHARED_ROW_POSE.clampPivotY = rowCenterY;
+          SHARED_ROW_POSE.clampPivotZ = 1.425 + panelT * 0.55 + explodeLiftPanel * 0.85;
+          return SHARED_ROW_POSE;
         }
 
         const yFront = rowCenterY - railOffsetY;
         const zPivot = baseRailTopZ + explodeLiftPanel;
-        const centerY = yFront + railOffsetY * cosT - (panelT / 2) * sinT;
-        const centerZ = zPivot + railOffsetY * sinT + (panelT / 2) * cosT;
-        return {
-          centerY,
-          centerZ,
-          tiltX: effectiveTiltRad,
-          railClampOffsets: [0, railSpanY] as [number, number],
-          clampPivotY: yFront,
-          clampPivotZ: zPivot + panelT * 0.5,
-        };
+        SHARED_ROW_POSE.centerY = yFront + railOffsetY * cosT - (panelT / 2) * sinT;
+        SHARED_ROW_POSE.centerZ = zPivot + railOffsetY * sinT + (panelT / 2) * cosT;
+        SHARED_ROW_POSE.tiltX = effectiveTiltRad;
+        SHARED_ROW_POSE.railClampOffset0 = 0;
+        SHARED_ROW_POSE.railClampOffset1 = railSpanY;
+        SHARED_ROW_POSE.clampPivotY = yFront;
+        SHARED_ROW_POSE.clampPivotZ = zPivot + panelT * 0.5;
+        return SHARED_ROW_POSE;
       };
 
       // 4. PV Panels & Frames
@@ -547,7 +566,8 @@ export function PVArrayInstanced() {
           const cosP = Math.cos(pose.tiltX);
           const sinP = Math.sin(pose.tiltX);
 
-          for (const dAlong of pose.railClampOffsets) {
+          for (let railSlot = 0; railSlot < 2; railSlot++) {
+            const dAlong = railSlot === 0 ? pose.railClampOffset0 : pose.railClampOffset1;
             const cy = pose.clampPivotY + dAlong * cosP;
             const cz = pose.clampPivotZ + dAlong * sinP;
             for (let c = 0; c < cols - 1 && idx < midClampCount; c++) {
@@ -578,10 +598,12 @@ export function PVArrayInstanced() {
           const cosP = Math.cos(pose.tiltX);
           const sinP = Math.sin(pose.tiltX);
 
-          for (const dAlong of pose.railClampOffsets) {
+          for (let railSlot = 0; railSlot < 2; railSlot++) {
+            const dAlong = railSlot === 0 ? pose.railClampOffset0 : pose.railClampOffset1;
             const cy = pose.clampPivotY + dAlong * cosP;
             const cz = pose.clampPivotZ + dAlong * sinP;
-            for (const side of [-1, 1]) {
+            for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+              const side = sideIdx === 0 ? -1 : 1;
               if (idx >= endClampCount) break;
               dummy.position.set(side * halfRowWithClamp, cy, cz);
               dummy.rotation.set(pose.tiltX, 0, side === 1 ? 0 : Math.PI);
@@ -666,7 +688,7 @@ export function PVArrayInstanced() {
     if (hasPvWarning) {
       const pulse = 0.28 + 0.22 * Math.sin(state.clock.elapsedTime * 7);
       materials.pvFrameMat.emissive.setRGB(pulse, 0.03, 0.02);
-    } else {
+    } else if (materials.pvFrameMat.emissive.r !== 0) {
       materials.pvFrameMat.emissive.setRGB(0, 0, 0);
     }
   });
@@ -692,8 +714,15 @@ export function PVArrayInstanced() {
               castShadow={!isLargeScale}
               receiveShadow={!isLargeScale}
               onClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
                 e.stopPropagation();
                 setSelectedComponent3D(anchorComponentId);
+              }}
+              onDoubleClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
+                e.stopPropagation();
+                setSelectedComponent3D(anchorComponentId);
+                dispatchFocusComponent3D(anchorComponentId);
               }}
             />
             {isGroundMount && pedestalCount > 0 && (
@@ -705,8 +734,15 @@ export function PVArrayInstanced() {
                 castShadow={!isLargeScale}
                 receiveShadow
                 onClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();
                   setSelectedComponent3D('ground_pile');
+                }}
+                onDoubleClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
+                  e.stopPropagation();
+                  setSelectedComponent3D('ground_pile');
+                  dispatchFocusComponent3D('ground_pile');
                 }}
               />
             )}
@@ -725,8 +761,15 @@ export function PVArrayInstanced() {
                 castShadow={!isLargeScale}
                 receiveShadow={!isLargeScale}
                 onClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();
                   setSelectedComponent3D('aluminum_rail');
+                }}
+                onDoubleClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
+                  e.stopPropagation();
+                  setSelectedComponent3D('aluminum_rail');
+                  dispatchFocusComponent3D('aluminum_rail');
                 }}
               />
             )}
@@ -738,8 +781,15 @@ export function PVArrayInstanced() {
                 args={[geometries.tiltLegGeo, materials.tiltLegMat, tiltLegCount]}
                 castShadow
                 onClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();
                   setSelectedComponent3D('aluminum_rail');
+                }}
+                onDoubleClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
+                  e.stopPropagation();
+                  setSelectedComponent3D('aluminum_rail');
+                  dispatchFocusComponent3D('aluminum_rail');
                 }}
               />
             )}
@@ -751,8 +801,15 @@ export function PVArrayInstanced() {
                 args={[geometries.midClampGeo, materials.clampMat, midClampCount]}
                 geometry={geometries.midClampGeo}
                 onClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();
                   setSelectedComponent3D('mid_clamp');
+                }}
+                onDoubleClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
+                  e.stopPropagation();
+                  setSelectedComponent3D('mid_clamp');
+                  dispatchFocusComponent3D('mid_clamp');
                 }}
               />
             )}
@@ -764,8 +821,15 @@ export function PVArrayInstanced() {
                 args={[geometries.endClampGeo, materials.clampMat, endClampCount]}
                 geometry={geometries.endClampGeo}
                 onClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();
                   setSelectedComponent3D('end_clamp');
+                }}
+                onDoubleClick={(e) => {
+                  if (!isCleanPointerClick(e)) return;
+                  e.stopPropagation();
+                  setSelectedComponent3D('end_clamp');
+                  dispatchFocusComponent3D('end_clamp');
                 }}
               />
             )}
@@ -784,8 +848,15 @@ export function PVArrayInstanced() {
               castShadow={!showXrayPv && !isLargeScale}
               receiveShadow={!isLargeScale}
               onClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
                 e.stopPropagation();
                 setSelectedComponent3D('pv_module');
+              }}
+              onDoubleClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
+                e.stopPropagation();
+                setSelectedComponent3D('pv_module');
+                dispatchFocusComponent3D('pv_module');
               }}
             />
             <instancedMesh
@@ -798,8 +869,15 @@ export function PVArrayInstanced() {
               receiveShadow={!showXrayPv}
               renderOrder={showXrayPv ? 6 : 0}
               onClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
                 e.stopPropagation();
                 setSelectedComponent3D('pv_module');
+              }}
+              onDoubleClick={(e) => {
+                if (!isCleanPointerClick(e)) return;
+                e.stopPropagation();
+                setSelectedComponent3D('pv_module');
+                dispatchFocusComponent3D('pv_module');
               }}
             />
           </group>

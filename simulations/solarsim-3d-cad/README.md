@@ -21,13 +21,13 @@ npm run dev:simulation
 
 | Module | Responsibility |
 | :--- | :--- |
-| `SolarCanvas.tsx` | Root R3F `<Canvas>`, DPR `[1, 1.5]` performance clamping, `1024x1024` shadow map, `frameloop="demand"` pre-mount pause behind Wizard, damped 24-hour trajectory (`THREE.MathUtils.damp`), performance telemetry (`window.__SOLARSIM_PERF__`), and scene orchestration |
+| `SolarCanvas.tsx` | Root R3F `<Canvas>`, DPR `[1, 1.5]` clamping, `<Environment resolution={256} frames={1}>`, `1024x1024` shadow map, `frameloop="demand"` pre-mount pause behind Wizard, drag-filtered `onPointerMissed` (`e.delta <= 4`), allocation-free `PerfTelemetryBridge`, and scene orchestration |
 | `Environments3D.tsx` | 5 architectural environments (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) with selective shadow casting, disabled `ContactShadows` on utility scale, day/night window emission, and PJU street lights |
-| `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), 3D Sun sphere + halo + solar arc, and directional shadow casting |
-| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), anti-building-penetration collision (`resolveCameraBuildingCollision`), plus `getComponentFocusPose` (returning `null` for components unmounted in the active scenario) |
+| `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), allocation-free `computeSolarLightingInto` per-frame helper, 3D Sun sphere + halo + solar arc, and directional shadow casting |
+| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), `minDistance: 0.45m`, anti-building-penetration collision (`resolveCameraBuildingCollision`), plus explicit `solarsim:focus-component` zoom (`getComponentFocusPose`, no auto-zoom on single click) |
 | `ComponentFocusBeacon.tsx` | Floating vertical 3D location pin + soft billboard halo (`depthTest: false`, `renderOrder` `998-1002`) with `0` idle draw calls |
-| `PowerCableFlow.tsx` | Layered anti-collision 3D cable routing & semantic energy flow tubes (`BatteryDcBreakerBox`, PV string conduits, under-array X-Ray series jumpers + MC4 & parallel homeruns, green-yellow PE grounding cable + earth pit box, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
-| `sceneLayout.ts` | Parametric placement coordinates, roof slope decoupling (`roofTiltDeg` vs `pvTiltDeg`), and BOS equipment room layout |
+| `PowerCableFlow.tsx` | Layered anti-collision 3D cable routing (`BatteryDcBreakerBox`, PV string conduits, under-array X-Ray series jumpers + MC4 & parallel homeruns, green-yellow PE grounding cable + earth pit box, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) with `isCleanPointerClick` & `onDoubleClick` focus |
+| `sceneLayout.ts` | Parametric placement coordinates, `isCleanPointerClick` (`e.delta <= 4`), `dispatchFocusComponent3D`, widened BOS `focusPose` distances (`1.28m - 1.65m`), roof slope decoupling, and BOS equipment room layout |
 | `textures.ts` | Procedural `CanvasTexture` generators for solar cells, galvanized steel, concrete, asphalt, and metallic equipment markings |
 
 ---
@@ -59,5 +59,5 @@ All 19 physical 3D CAD components (plus 4 BPVP K3 & field education topics in th
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v1.0.0-rc.2</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v1.0.0-rc.3</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSolarStore } from '@/store/useSolarStore';
 import { getCombinerLabelTexture } from '../textures';
+import { dispatchFocusComponent3D, isCleanPointerClick } from '../sceneLayout';
 import {
   createCombinerEnclosureGeometry,
   createCombinerGlandsGeometry,
@@ -53,7 +54,10 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
     const dt = Math.min(delta, 0.05);
     // Pintu transparan berotasi 0 deg -> -110 deg pada engsel kiri
     const targetDoorAngle = isExploded ? (-110 * Math.PI) / 180 : 0;
-    if (doorHingeRef.current) {
+    if (
+      doorHingeRef.current &&
+      Math.abs(doorHingeRef.current.rotation.y - targetDoorAngle) > 0.0005
+    ) {
       doorHingeRef.current.rotation.y = THREE.MathUtils.damp(
         doorHingeRef.current.rotation.y,
         targetDoorAngle,
@@ -64,7 +68,10 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
 
     // Tuas MCB DC: ON (+28 deg ke atas) vs OFF (-28 deg ke bawah)
     const targetLeverX = isDcMcbClosed ? -0.45 : 0.45;
-    if (mcbLeverRef.current) {
+    if (
+      mcbLeverRef.current &&
+      Math.abs(mcbLeverRef.current.rotation.x - targetLeverX) > 0.0005
+    ) {
       mcbLeverRef.current.rotation.x = THREE.MathUtils.damp(
         mcbLeverRef.current.rotation.x,
         targetLeverX,
@@ -79,12 +86,16 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
       name="Root_Combiner"
       position={position}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         setSelectedComponent3D('dc_combiner_box');
       }}
       onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
+        setSelectedComponent3D('dc_combiner_box');
         toggleExplode('combiner_1');
+        dispatchFocusComponent3D('dc_combiner_box');
       }}
     >
       {/* 1. IP65_Enclosure_Box (1 draw call) */}
@@ -103,8 +114,15 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
         name="DC_Fuse_Holders_1000V"
         position={[-0.12, 0.01, -0.015]}
         onClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
           e.stopPropagation();
           setSelectedComponent3D('dc_fuse');
+        }}
+        onDoubleClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
+          e.stopPropagation();
+          setSelectedComponent3D('dc_fuse');
+          dispatchFocusComponent3D('dc_fuse');
         }}
       >
         <mesh position={[-0.022, 0, 0]}>
@@ -126,8 +144,15 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
         name="DC_SPD_Type2_Red"
         position={[-0.01, 0.01, -0.015]}
         onClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
           e.stopPropagation();
           setSelectedComponent3D('dc_spd');
+        }}
+        onDoubleClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
+          e.stopPropagation();
+          setSelectedComponent3D('dc_spd');
+          dispatchFocusComponent3D('dc_spd');
         }}
       >
         <mesh>
@@ -145,9 +170,16 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
         name="DC_MCB_2P_63A"
         position={[0.11, 0.01, -0.015]}
         onClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
           e.stopPropagation();
           setSelectedComponent3D('dc_mcb');
           toggleBreaker('dc_mcb_main');
+        }}
+        onDoubleClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
+          e.stopPropagation();
+          setSelectedComponent3D('dc_mcb');
+          dispatchFocusComponent3D('dc_mcb');
         }}
       >
         <mesh>
@@ -190,8 +222,15 @@ export function DCCombinerBox3D({ position }: DCCombinerBox3DProps) {
         name="MC4_Input_Connectors"
         position={[-0.08, -boxH / 2 - 0.046, 0.025]}
         onClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
           e.stopPropagation();
           setSelectedComponent3D('mc4_connector');
+        }}
+        onDoubleClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
+          e.stopPropagation();
+          setSelectedComponent3D('mc4_connector');
+          dispatchFocusComponent3D('mc4_connector');
         }}
       >
         {/* Bodi PPO isolasi utama + mur kelenjar kompresi IP67 + leher kabel bawah (1 draw call) */}

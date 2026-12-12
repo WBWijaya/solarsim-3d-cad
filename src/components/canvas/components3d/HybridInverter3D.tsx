@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { resolveInverter, useSolarStore } from '@/store/useSolarStore';
 import { createLcdScreenTexture } from '../textures';
+import { dispatchFocusComponent3D, isCleanPointerClick } from '../sceneLayout';
 import {
   createInverterBottomPortsGeometry,
   createInverterChassisGeometry,
@@ -137,7 +138,10 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
     const targetCoverZ = isExploded ? 0.35 : 0;
     const targetMpptZ = isExploded ? 0.12 : 0;
 
-    if (frontCoverRef.current) {
+    if (
+      frontCoverRef.current &&
+      Math.abs(frontCoverRef.current.position.z - targetCoverZ) > 0.0005
+    ) {
       frontCoverRef.current.position.z = THREE.MathUtils.damp(
         frontCoverRef.current.position.z,
         targetCoverZ,
@@ -145,7 +149,10 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
         dt,
       );
     }
-    if (mpptModuleRef.current) {
+    if (
+      mpptModuleRef.current &&
+      Math.abs(mpptModuleRef.current.position.z - targetMpptZ) > 0.0005
+    ) {
       mpptModuleRef.current.position.z = THREE.MathUtils.damp(
         mpptModuleRef.current.position.z,
         targetMpptZ,
@@ -156,15 +163,17 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
 
     // Putar kipas pendingin saat inverter aktif
     const fanSpeed = isOnline ? (pvKw > 0.2 ? 9.5 : 3.2) : 0;
-    if (fanLeftRef.current) fanLeftRef.current.rotation.y += fanSpeed * dt;
-    if (fanRightRef.current) fanRightRef.current.rotation.y -= fanSpeed * dt;
+    if (fanSpeed > 0) {
+      if (fanLeftRef.current) fanLeftRef.current.rotation.y += fanSpeed * dt;
+      if (fanRightRef.current) fanRightRef.current.rotation.y -= fanSpeed * dt;
+    }
 
     // Peringatan visual berkedip merah saat CRITICAL fault
     if (chassisMatRef.current) {
       if (hasCriticalFault) {
         const pulse = 0.25 + 0.25 * Math.sin(state.clock.elapsedTime * 8);
         chassisMatRef.current.emissive.setRGB(pulse, 0.02, 0.02);
-      } else {
+      } else if (chassisMatRef.current.emissive.r !== 0) {
         chassisMatRef.current.emissive.setRGB(0, 0, 0);
       }
     }
@@ -195,12 +204,16 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
       name="Root_Inverter"
       position={position}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         setSelectedComponent3D('inverter');
       }}
       onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
+        setSelectedComponent3D('inverter');
         toggleExplode('inverter_1');
+        dispatchFocusComponent3D('inverter');
       }}
     >
       {/* 1. DieCast_Chassis (5 sisi bodi digabung jadi 1 draw call!) */}

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useSolarStore } from '@/store/useSolarStore';
 import { getKwhMeterLcdTexture } from '../textures';
+import { dispatchFocusComponent3D, isCleanPointerClick } from '../sceneLayout';
 
 interface ACPanelAndKwh3DProps {
   position: [number, number, number];
@@ -19,16 +20,16 @@ export function ACPanelAndKwh3D({ position }: ACPanelAndKwh3DProps) {
   const kwhLcdTex = useMemo(() => getKwhMeterLcdTexture(), []);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
+    if (!leverRef.current) return;
     const targetX = isAcMccbClosed ? -0.42 : 0.42;
-    if (leverRef.current) {
-      leverRef.current.rotation.x = THREE.MathUtils.damp(
-        leverRef.current.rotation.x,
-        targetX,
-        10,
-        dt,
-      );
-    }
+    if (Math.abs(leverRef.current.rotation.x - targetX) < 0.0005) return;
+    const dt = Math.min(delta, 0.05);
+    leverRef.current.rotation.x = THREE.MathUtils.damp(
+      leverRef.current.rotation.x,
+      targetX,
+      10,
+      dt,
+    );
   });
 
   return (
@@ -38,9 +39,16 @@ export function ACPanelAndKwh3D({ position }: ACPanelAndKwh3DProps) {
         name="AC_MCCB_Panel"
         position={[-0.14, 0, 0]}
         onClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
           e.stopPropagation();
           setSelectedComponent3D('ac_mccb');
           toggleBreaker('ac_mccb_main');
+        }}
+        onDoubleClick={(e) => {
+          if (!isCleanPointerClick(e)) return;
+          e.stopPropagation();
+          setSelectedComponent3D('ac_mccb');
+          dispatchFocusComponent3D('ac_mccb');
         }}
       >
         <mesh castShadow receiveShadow>
@@ -80,8 +88,15 @@ export function ACPanelAndKwh3D({ position }: ACPanelAndKwh3DProps) {
           name="Kwh_Exim_PLN_Meter"
           position={[0.2, 0.02, 0]}
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             setSelectedComponent3D('kwh_exim');
+          }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            setSelectedComponent3D('kwh_exim');
+            dispatchFocusComponent3D('kwh_exim');
           }}
         >
           <mesh castShadow receiveShadow>

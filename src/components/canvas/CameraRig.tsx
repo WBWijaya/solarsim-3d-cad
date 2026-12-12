@@ -122,18 +122,7 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const scenarioId = useSolarStore((s) => s.scenarioId);
-  const topology = useSolarStore((s) => s.topology);
-  const roofType = useSolarStore((s) => s.roofType);
-  const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
-  const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
-  const selectedPvId = useSolarStore((s) => s.selectedPvId);
-  const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
-  const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
-  const electricalSummary = useSolarStore((s) => s.electricalSummary);
-  const explodedTargets = useSolarStore((s) => s.explodedTargets);
   const cameraPreset = useSolarStore((s) => s.cameraPreset);
-  const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
-  const hasBattery = Boolean(selectedBatteryId && batteryUnitCount > 0);
   const storeAutoRotate = useSolarStore(
     (s) => Boolean((s as unknown as { autoRotate?: boolean }).autoRotate),
   );
@@ -166,7 +155,6 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
   const isAutoRotateActive = storeAutoRotate || eventAutoRotate;
 
   const layout = useMemo(() => getScenarioLayout(scenarioId), [scenarioId]);
-  const pvSpec = useMemo(() => resolvePvModule(selectedPvId), [selectedPvId]);
 
   const desiredPos = useRef(new THREE.Vector3(...layout.cameras.ISO.position));
   const desiredTarget = useRef(new THREE.Vector3(...layout.cameras.ISO.target));
@@ -219,42 +207,50 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
     }
   }, [scenarioId, cameraPreset, layout, camera, isPaused, invalidate]);
 
-  // Fokus kamera makro & presisi langsung ke koordinat nyata komponen edukasi / 3D terpilih
+  // Fokus kamera hanya dipicu oleh permintaan eksplisit (`solarsim:focus-component` dari tombol UI atau double-click 3D).
+  // Klik tunggal hanya menyeleksi komponen + menampilkan beacon tanpa memaksa zoom kamera.
   useEffect(() => {
-    if (!selectedComponent3D) return;
+    const handleFocusComponent = (ev: Event) => {
+      if (isPaused) return;
+      const custom = ev as CustomEvent<{ componentId?: string } | string>;
+      const state = useSolarStore.getState();
+      const componentId =
+        typeof custom.detail === 'string'
+          ? custom.detail
+          : custom.detail?.componentId ?? state.selectedComponent3D;
+      if (!componentId) return;
 
-    const focusPose = getComponentFocusPose({
-      componentId: selectedComponent3D,
-      scenarioId,
-      roofType,
-      pvTiltDeg,
-      roofAzimuthDeg,
-      mounting: electricalSummary.mounting,
-      pvSpec,
-      isMountingExploded: Boolean(explodedTargets.l_feet_1),
-      topology,
-      hasBattery,
-    });
+      const currentLayout = getScenarioLayout(state.scenarioId);
+      const pvSpec = resolvePvModule(state.selectedPvId);
+      const hasBattery = Boolean(state.selectedBatteryId && state.batteryUnitCount > 0);
 
-    if (focusPose) {
-      desiredTarget.current.set(...focusPose.target);
-      desiredPos.current.set(...focusPose.position);
-      resolveCameraBuildingCollision(desiredPos.current, layout.buildingColliders);
-      isTransitioning.current = true;
-    }
-  }, [
-    selectedComponent3D,
-    scenarioId,
-    topology,
-    hasBattery,
-    roofType,
-    pvTiltDeg,
-    roofAzimuthDeg,
-    electricalSummary.mounting,
-    pvSpec,
-    explodedTargets.l_feet_1,
-    layout.buildingColliders,
-  ]);
+      const focusPose = getComponentFocusPose({
+        componentId,
+        scenarioId: state.scenarioId,
+        roofType: state.roofType,
+        pvTiltDeg: state.pvTiltDeg,
+        roofAzimuthDeg: state.roofAzimuthDeg,
+        mounting: state.electricalSummary.mounting,
+        pvSpec,
+        isMountingExploded: Boolean(state.explodedTargets.l_feet_1),
+        topology: state.topology,
+        hasBattery,
+      });
+
+      if (focusPose) {
+        desiredTarget.current.set(...focusPose.target);
+        desiredPos.current.set(...focusPose.position);
+        resolveCameraBuildingCollision(desiredPos.current, currentLayout.buildingColliders);
+        isTransitioning.current = true;
+        invalidate();
+      }
+    };
+
+    window.addEventListener('solarsim:focus-component', handleFocusComponent);
+    return () => {
+      window.removeEventListener('solarsim:focus-component', handleFocusComponent);
+    };
+  }, [isPaused, invalidate]);
 
   useFrame((_, delta) => {
     if (!controlsRef.current) return;
@@ -320,7 +316,7 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
       dampingFactor={0.07}
       autoRotate={isAutoRotateActive && !isPaused}
       autoRotateSpeed={0.85}
-      minDistance={0.32}
+      minDistance={0.45}
       maxDistance={185}
       maxPolarAngle={Math.PI / 2 - 0.025}
       onStart={() => {

@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useSolarStore } from '@/store/useSolarStore';
 import { getBatteryFaceplateTexture } from '../textures';
+import { dispatchFocusComponent3D, isCleanPointerClick } from '../sceneLayout';
 
 interface BatteryLiFePO43DProps {
   position: [number, number, number];
@@ -83,7 +84,10 @@ export function BatteryLiFePO43D({ position }: BatteryLiFePO43DProps) {
     const dt = Math.min(delta, 0.05);
     // Top_Lid_Removable terangkat +0.25m saat exploded
     const targetLidY = isExploded ? 0.25 : 0;
-    if (topLidRef.current) {
+    if (
+      topLidRef.current &&
+      Math.abs(topLidRef.current.position.y - targetLidY) > 0.0005
+    ) {
       topLidRef.current.position.y = THREE.MathUtils.damp(
         topLidRef.current.position.y,
         targetLidY,
@@ -92,7 +96,10 @@ export function BatteryLiFePO43D({ position }: BatteryLiFePO43DProps) {
       );
     }
     const targetLeverX = isBattBreakerClosed ? -0.42 : 0.42;
-    if (breakerLeverRef.current) {
+    if (
+      breakerLeverRef.current &&
+      Math.abs(breakerLeverRef.current.rotation.x - targetLeverX) > 0.0005
+    ) {
       breakerLeverRef.current.rotation.x = THREE.MathUtils.damp(
         breakerLeverRef.current.rotation.x,
         targetLeverX,
@@ -118,12 +125,16 @@ export function BatteryLiFePO43D({ position }: BatteryLiFePO43DProps) {
       name="Root_Battery"
       position={position}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         setSelectedComponent3D('battery_lifepo4');
       }}
       onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
+        setSelectedComponent3D('battery_lifepo4');
         toggleExplode('battery_1');
+        dispatchFocusComponent3D('battery_lifepo4');
       }}
     >
       {/* Tumpukan unit bawah (jika batteryUnitCount > 1) */}
@@ -197,6 +208,7 @@ export function BatteryLiFePO43D({ position }: BatteryLiFePO43DProps) {
           name="Front_Breaker_125A"
           position={[0.15, 0.005, unitD / 2 + 0.01]}
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             setSelectedComponent3D('battery_lifepo4');
             toggleBreaker('battery_breaker');

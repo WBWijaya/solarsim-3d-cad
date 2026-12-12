@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
@@ -25,8 +26,14 @@ import {
   getSunHaloTexture,
   setMaxTextureAnisotropy,
 } from './textures';
-import { getScenarioLayout } from './sceneLayout';
 import {
+  getScenarioLayout,
+  isCleanPointerClick,
+  POINTER_CLICK_MAX_DELTA_PX,
+} from './sceneLayout';
+import {
+  computeNightGlowFactor,
+  computeSolarLightingInto,
   computeSolarLightingState,
   computeSunArcPoints,
   type SolarLightingState,
@@ -76,20 +83,26 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
   const lastDrawCallsRef = useRef(-1);
   const lastTrianglesRef = useRef(-1);
   const fpsRef = useRef(60);
+  const perfObjRef = useRef<SolarSimPerfTelemetry>({
+    drawCalls: 0,
+    triangles: 0,
+    fps: 60,
+    paused: isPaused,
+  });
 
   useFrame(() => {
     const calls = gl.info.render.calls;
     const tris = gl.info.render.triangles;
 
     if (isPaused) {
-      // Tetap catat telemetri frame on-demand saat Wizard terbuka (membuktikan Canvas sudah ter-render di belakang Wizard)
+      // Tetap catat telemetri frame on-demand saat Wizard terbuka (mutasi in-place, 0 alokasi di useFrame)
       if (typeof window !== 'undefined') {
-        window.__SOLARSIM_PERF__ = {
-          drawCalls: calls,
-          triangles: tris,
-          fps: fpsRef.current,
-          paused: true,
-        };
+        const perf = perfObjRef.current;
+        perf.drawCalls = calls;
+        perf.triangles = tris;
+        perf.fps = fpsRef.current;
+        perf.paused = true;
+        window.__SOLARSIM_PERF__ = perf;
       }
       lastDrawCallsRef.current = calls;
       lastTrianglesRef.current = tris;
@@ -106,7 +119,7 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
       lastSampleRef.current = now;
     }
 
-    // Throttle penulisan objek global agar bebas tekanan GC saat idle / transisi tour UI
+    // Throttle penulisan objek global in-place agar 0 alokasi GC di useFrame
     const geometryChanged =
       calls !== lastDrawCallsRef.current || tris !== lastTrianglesRef.current;
     if (geometryChanged || now - lastPublishRef.current >= 220) {
@@ -114,12 +127,12 @@ function PerfTelemetryBridge({ isPaused }: { isPaused: boolean }) {
       lastTrianglesRef.current = tris;
       lastPublishRef.current = now;
       if (typeof window !== 'undefined') {
-        window.__SOLARSIM_PERF__ = {
-          drawCalls: calls,
-          triangles: tris,
-          fps: fpsRef.current,
-          paused: false,
-        };
+        const perf = perfObjRef.current;
+        perf.drawCalls = calls;
+        perf.triangles = tris;
+        perf.fps = fpsRef.current;
+        perf.paused = false;
+        window.__SOLARSIM_PERF__ = perf;
       }
     }
   });
@@ -383,13 +396,16 @@ const SolarSceneContent = memo(function SolarSceneContent({
     [],
   );
 
-  // Ref imperatif untuk pembaruan 60 FPS bebas React re-render
+  // Ref imperatif untuk pembaruan 60 FPS bebas React re-render dan bebas alokasi objek
   const smoothedHourRef = useRef<number>(timeOfDayHours);
   const smoothedEnvRef = useRef<number>(initialLighting.envIntensity);
-  const lastUiNightGlowRef = useRef<number>(initialLighting.nightGlowFactor);
   // Hitung mundur frame pasca-konvergensi agar useFrame 0 beban saat waktu diam (termasuk saat transisi Tour)
   const lightingSettleFramesRef = useRef<number>(48);
-  const [uiNightGlow, setUiNightGlow] = useState<number>(initialLighting.nightGlowFactor);
+  const lightingScratchRef = useRef<SolarLightingState>(initialLighting);
+  const uiNightGlow = useMemo(
+    () => computeNightGlowFactor(timeOfDayHours, hourlyProfile24h),
+    [timeOfDayHours, hourlyProfile24h],
+  );
 
   const bgColorRef = useRef<THREE.Color | null>(null);
   const fogRef = useRef<THREE.Fog | null>(null);
@@ -561,7 +577,8 @@ const SolarSceneContent = memo(function SolarSceneContent({
     if (isPaused) {
       smoothedHourRef.current = timeOfDayHours;
     }
-    const st = computeSolarLightingState(
+    const st = computeSolarLightingInto(
+      lightingScratchRef.current,
       smoothedHourRef.current,
       hourlyProfile24h,
       themeMode,
@@ -572,8 +589,6 @@ const SolarSceneContent = memo(function SolarSceneContent({
     if (dirLightRef.current) {
       dirLightRef.current.shadow.camera.updateProjectionMatrix();
     }
-    lastUiNightGlowRef.current = st.nightGlowFactor;
-    setUiNightGlow(st.nightGlowFactor);
     lightingSettleFramesRef.current = 12;
     if (typeof window !== 'undefined') {
       window.__SOLARSIM_SMOOTH_HOUR__ = smoothedHourRef.current;
@@ -585,7 +600,8 @@ const SolarSceneContent = memo(function SolarSceneContent({
   useEffect(() => {
     if (isPaused) {
       smoothedHourRef.current = timeOfDayHours;
-      const st = computeSolarLightingState(
+      const st = computeSolarLightingInto(
+        lightingScratchRef.current,
         timeOfDayHours,
         hourlyProfile24h,
         themeMode,
@@ -593,8 +609,6 @@ const SolarSceneContent = memo(function SolarSceneContent({
         sunArcPoints,
       );
       applyLightingToThree(st, 0.016, true);
-      lastUiNightGlowRef.current = st.nightGlowFactor;
-      setUiNightGlow(st.nightGlowFactor);
       if (typeof window !== 'undefined') {
         window.__SOLARSIM_SMOOTH_HOUR__ = timeOfDayHours;
       }
@@ -682,7 +696,8 @@ const SolarSceneContent = memo(function SolarSceneContent({
       window.__SOLARSIM_SMOOTH_HOUR__ = smoothedHourRef.current;
     }
 
-    const st = computeSolarLightingState(
+    const st = computeSolarLightingInto(
+      lightingScratchRef.current,
       smoothedHourRef.current,
       hourlyProfile24h,
       themeMode,
@@ -691,15 +706,6 @@ const SolarSceneContent = memo(function SolarSceneContent({
     );
 
     applyLightingToThree(st, dt, false);
-
-    // Perbarui nightGlow untuk lampu jendela/PJU/teras secara halus bertahap (0 re-render saat siang/malam statis)
-    const glowDelta = Math.abs(st.nightGlowFactor - lastUiNightGlowRef.current);
-    const settledEdge =
-      Math.abs(timeOfDayHours - smoothedHourRef.current) < 0.005 && glowDelta > 0.001;
-    if (glowDelta >= 0.025 || settledEdge) {
-      lastUiNightGlowRef.current = st.nightGlowFactor;
-      setUiNightGlow(st.nightGlowFactor);
-    }
   });
 
   const shadowExtent = layout.shadowExtent;
@@ -934,8 +940,9 @@ const SolarCanvasInner = function SolarCanvas({
   onSceneReady,
   onScenarioSettled,
 }: SolarCanvasProps = {}) {
-  const [dpr, setDpr] = useState<[number, number]>([1, 2]);
-  const scenarioId = useSolarStore((s) => s.scenarioId);
+  // Batasi DPR default ke [1, 1.5] agar layar HiDPI tidak merender 4x piksel berlebih (stabil 60 FPS)
+  const [dpr, setDpr] = useState<[number, number]>([1, 1.5]);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const themeMode = useSolarStore((s) => s.themeMode);
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
@@ -985,18 +992,28 @@ const SolarCanvasInner = function SolarCanvas({
   );
 
   const resizeConfig = useMemo(() => ({ debounce: 80 }), []);
-  const handlePointerMissed = useCallback(() => {
-    setSelectedComponent3D(null);
-  }, [setSelectedComponent3D]);
-  const handleDecline = useCallback(() => setDpr([1, 1.25]), []);
-  const handleIncline = useCallback(() => setDpr([1, 2]), []);
+  const handlePointerDownCapture = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+    },
+    [],
+  );
+  const handlePointerMissed = useCallback(
+    (event: MouseEvent) => {
+      const down = pointerDownPosRef.current;
+      if (down) {
+        const dist = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+        if (dist > POINTER_CLICK_MAX_DELTA_PX) return;
+      }
+      if (!isCleanPointerClick(event as { delta?: number })) return;
+      setSelectedComponent3D(null);
+    },
+    [setSelectedComponent3D],
+  );
+  const handleDecline = useCallback(() => setDpr([1, 1.15]), []);
+  const handleIncline = useCallback(() => setDpr([1, 1.5]), []);
 
-  // Di skenario utilitas skala besar (900 panel), batasi DPR maksimum ke 1.5 agar fill-rate GPU tetap ringan & halus
-  const effectiveDpr: [number, number] = isPaused
-    ? [1, 1.25]
-    : scenarioId === 'SCEN_UTILITY'
-      ? [1, Math.min(dpr[1], 1.5)]
-      : dpr;
+  const effectiveDpr: [number, number] = isPaused ? [1, 1.25] : dpr;
 
   return (
     <div
@@ -1004,6 +1021,7 @@ const SolarCanvasInner = function SolarCanvas({
         themeMode === 'light' ? 'bg-[#F4F4F2]' : 'bg-[#111113]'
       }`}
       data-webgl-paused={isPaused ? 'true' : 'false'}
+      onPointerDownCapture={handlePointerDownCapture}
     >
       <Canvas
         frameloop={isPaused ? 'demand' : 'always'}

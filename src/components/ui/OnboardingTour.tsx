@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2, X } from 'lucide-react';
 
 export const TOUR_STORAGE_KEY = 'solarsim_tour_done_v6';
@@ -222,6 +222,7 @@ export function OnboardingTour({
   onStepChange,
   onClose,
 }: OnboardingTourProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const [hasAnchoredOnce, setHasAnchoredOnce] = useState(false);
   const [viewport, setViewport] = useState({ w: 1024, h: 768 });
@@ -238,13 +239,30 @@ export function OnboardingTour({
     const currentStep = TOUR_STEPS[stepIdx];
     if (!currentStep) return;
 
-    setViewport({ w: window.innerWidth, h: window.innerHeight });
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    setViewport((prev) => (prev.w === vw && prev.h === vh ? prev : { w: vw, h: vh }));
+
+    const commitTargetRect = (next: TargetRect) => {
+      setTargetRect((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.top - next.top) < 0.5 &&
+          Math.abs(prev.left - next.left) < 0.5 &&
+          Math.abs(prev.width - next.width) < 0.5 &&
+          Math.abs(prev.height - next.height) < 0.5
+        ) {
+          return prev;
+        }
+        return next;
+      });
+      setHasAnchoredOnce(true);
+    };
 
     // Ukur langsung secara sinkron sebelum browser menggambar frame agar tidak pernah lompat ke tengah layar
     const immediate = measureRestingTargetRect(currentStep.target);
     if (immediate) {
-      setTargetRect(immediate);
-      setHasAnchoredOnce(true);
+      commitTargetRect(immediate);
     }
 
     let cancelled = false;
@@ -257,8 +275,7 @@ export function OnboardingTour({
       if (cancelled) return;
       const next = measureRestingTargetRect(currentStep.target);
       if (next) {
-        setTargetRect(next);
-        setHasAnchoredOnce(true);
+        commitTargetRect(next);
       }
       const el = document.querySelector(currentStep.target);
       if (el && el !== observedEl && typeof ResizeObserver !== 'undefined') {
@@ -266,8 +283,7 @@ export function OnboardingTour({
         resizeObserver = new ResizeObserver(() => {
           const updated = measureRestingTargetRect(currentStep.target);
           if (updated) {
-            setTargetRect(updated);
-            setHasAnchoredOnce(true);
+            commitTargetRect(updated);
           }
         });
         resizeObserver.observe(el);
@@ -291,7 +307,11 @@ export function OnboardingTour({
     }, 500);
 
     const handleSync = () => {
-      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport((prev) =>
+        prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH },
+      );
       syncRect();
     };
 
@@ -370,6 +390,18 @@ export function OnboardingTour({
       })()
     : null;
 
+  const hasSpotlight =
+    spotlightBox !== null &&
+    spotlightBox.width > 0 &&
+    spotlightBox.height > 0;
+  const gpuTransformTransition = shouldReduceMotion
+    ? 'none'
+    : 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+  const safeVw = Math.max(1, viewport.w);
+  const safeVh = Math.max(1, viewport.h);
+  const spotScaleX = hasSpotlight ? spotlightBox.width / safeVw : 1;
+  const spotScaleY = hasSpotlight ? spotlightBox.height / safeVh : 1;
+
   return (
     <div
       className="fixed inset-0 z-50"
@@ -377,38 +409,117 @@ export function OnboardingTour({
       aria-modal="true"
       aria-label={`Panduan Penggunaan Langkah ${stepIdx + 1} dari ${TOUR_STEPS.length}`}
     >
+      {/* 4 Panel Scrim GPU-composited (hanya transform: translate3d, bebas shadow/layout paint) */}
+      {hasSpotlight ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden opacity-45 dark:opacity-[0.62]"
+        >
+          <div
+            className="fixed left-0 top-0 bg-[#111113] dark:bg-black"
+            style={{
+              width: safeVw,
+              height: safeVh,
+              transform: `translate3d(0, ${spotlightBox.top - safeVh}px, 0)`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#111113] dark:bg-black"
+            style={{
+              width: safeVw,
+              height: safeVh,
+              transform: `translate3d(0, ${spotlightBox.top + spotlightBox.height}px, 0)`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#111113] dark:bg-black"
+            style={{
+              width: safeVw,
+              height: safeVh,
+              transform: `translate3d(${spotlightBox.left - safeVw}px, 0, 0)`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#111113] dark:bg-black"
+            style={{
+              width: safeVw,
+              height: safeVh,
+              transform: `translate3d(${spotlightBox.left + spotlightBox.width}px, 0, 0)`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+        </div>
+      ) : null}
+
       {/* Scrim klik untuk menutup panduan */}
       <div
         onClick={onClose}
         className={`fixed inset-0 ${
-          spotlightBox
-            ? 'bg-transparent'
-            : 'bg-zinc-950/45 dark:bg-black/60'
+          hasSpotlight ? 'bg-transparent' : 'bg-zinc-950/45 dark:bg-black/60'
         }`}
       />
 
-      {/* Sorotan cincin oranye GPU-composited bergerak mulus langsung ke target */}
-      {spotlightBox && spotlightBox.width > 0 && spotlightBox.height > 0 && (
-        <motion.div
-          initial={false}
-          animate={{
-            x: spotlightBox.left,
-            y: spotlightBox.top,
-            width: spotlightBox.width,
-            height: spotlightBox.height,
-            opacity: 1,
-          }}
-          transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-          style={{
-            top: 0,
-            left: 0,
-            willChange: 'transform, width, height',
-          }}
-          className="pointer-events-none fixed rounded-xl border-2 border-[#D97706] shadow-[0_0_0_9999px_rgba(17,17,19,0.44)] dark:border-amber-400 dark:shadow-[0_0_0_9999px_rgba(0,0,0,0.62)]"
-        />
+      {/* Cincin sorotan oranye GPU-composited (hanya translate3d + scaleX/scaleY, tanpa animasi width/height/shadow) */}
+      {hasSpotlight && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden"
+        >
+          <div
+            className="fixed left-0 top-0 bg-[#D97706] dark:bg-amber-400"
+            style={{
+              width: safeVw,
+              height: 2,
+              transformOrigin: '0 0',
+              transform: `translate3d(${spotlightBox.left}px, ${spotlightBox.top}px, 0) scaleX(${spotScaleX})`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#D97706] dark:bg-amber-400"
+            style={{
+              width: safeVw,
+              height: 2,
+              transformOrigin: '0 0',
+              transform: `translate3d(${spotlightBox.left}px, ${spotlightBox.top + spotlightBox.height - 2}px, 0) scaleX(${spotScaleX})`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#D97706] dark:bg-amber-400"
+            style={{
+              width: 2,
+              height: safeVh,
+              transformOrigin: '0 0',
+              transform: `translate3d(${spotlightBox.left}px, ${spotlightBox.top}px, 0) scaleY(${spotScaleY})`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+          <div
+            className="fixed left-0 top-0 bg-[#D97706] dark:bg-amber-400"
+            style={{
+              width: 2,
+              height: safeVh,
+              transformOrigin: '0 0',
+              transform: `translate3d(${spotlightBox.left + spotlightBox.width - 2}px, ${spotlightBox.top}px, 0) scaleY(${spotScaleY})`,
+              transition: gpuTransformTransition,
+              willChange: 'transform',
+            }}
+          />
+        </div>
       )}
 
-      {/* Kartu Panduan bergerak langsung antar target tanpa transit ke tengah */}
+      {/* Kartu Panduan bergerak mulus 60 FPS antar target via GPU translate3d + scale */}
       <motion.div
         initial={{
           x: bubblePose.left,
@@ -422,12 +533,21 @@ export function OnboardingTour({
           opacity: 1,
           scale: 1,
         }}
-        transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+        }
+        transformTemplate={({ x, y, scale }) => {
+          const tx = typeof x === 'number' ? `${x}px` : (x ?? '0px');
+          const ty = typeof y === 'number' ? `${y}px` : (y ?? '0px');
+          return `translate3d(${tx}, ${ty}, 0) scale(${scale ?? 1})`;
+        }}
         style={{
           top: 0,
           left: 0,
           width: bubblePose.width,
-          willChange: 'transform',
+          willChange: 'transform, opacity',
         }}
         className="fixed"
       >

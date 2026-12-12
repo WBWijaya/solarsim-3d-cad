@@ -2,7 +2,7 @@
 
 [![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
 [![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
-![Pre-Release](https://img.shields.io/badge/Pre--Release-v1.0.0--rc.2-141414?style=flat-square)
+![Pre-Release](https://img.shields.io/badge/Pre--Release-v1.0.0--rc.3-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -32,54 +32,48 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 ## Visual Preview (`docs/screenshots/`)
 
-### Pre-Release `v1.0.0-rc.2` Verified Highlights
+### Pre-Release `v1.0.0-rc.3` Verified Highlights
 
-#### Compact 1-Row Header, Left `SectionAccordion`, & `Monitoring & 24j` Inspector
-![Header Panel Kiri Accordion](docs/screenshots/01_header_panel_kiri_accordion.png)
+#### Studio Entry: ISO Camera & Auto-Open `Monitoring & 24j` Panel
+![Studio Entry ISO Monitoring](docs/screenshots/03_masuk_studio_iso_monitoring_otomatis.png)
 
-#### Smooth Onboarding Tour & Green Checkmark Monitoring Badge
-![Onboarding Tour and Monitoring 24j](docs/screenshots/02_tur_panduan_dan_monitoring_24j.png)
+#### GPU-Composited 60 FPS Onboarding Tour (4-Panel Scrim & Monitoring Step)
+![Onboarding Tour Step 1 GPU Scrim](docs/screenshots/01_onboarding_tour_step1_gpu_scrim.png)
+![Onboarding Tour Step 6 Monitoring](docs/screenshots/02_onboarding_tour_step6_monitoring.png)
 
-#### Wide Education Modal (`max-w-5xl`, 4 Categories / 23 Topics) & Formatted BPVP Formulas
+#### Orbit Drag Tolerance (`e.delta <= 4`) & Single Click vs Explicit Safe-Distance `Fokus Kamera 3D`
+![Orbit Drag Without Selection](docs/screenshots/04_orbit_drag_di_atas_3d_tanpa_seleksi.png)
+![Single Click DC Combiner Without Auto-Zoom](docs/screenshots/05_klik_tunggal_dc_combiner_tanpa_autozoom.png)
+![Explicit 3D Focus DC Combiner Safe Distance](docs/screenshots/06_fokus_kamera_3d_dc_combiner_jarak_aman.png)
+![Double Click Focus PV Module](docs/screenshots/07_double_click_fokus_pv_module.png)
+
+#### Utility Solar Plant (`SCEN_UTILITY`, 900 Panels, `73` Draw Calls `< 80`, Monitoring Open)
+![Utility 1 MWp Monitoring 73 Draw Calls](docs/screenshots/08_scen_utility_1mwp_monitoring_73dc.png)
+
+#### Wide Education Modal (`max-w-5xl`, 4 Categories / 23 Topics) & 2-Tab IEC 60617 SLD
 ![Wide Education Modal](docs/screenshots/03_education_modal_lebar.png)
-![Formatted BPVP Formulas](docs/screenshots/04_education_modal_rumus_bpvp.png)
-
-#### Anti-Fictitious Component Sync (`Tidak terpasang di skenario aktif`)
-![Uninstalled Component Guard](docs/screenshots/05_education_modal_tidak_terpasang.png)
-
-#### 2-Tab IEC 60617 & PUIL SLD (`SLD Array Panel Surya` & `SLD Instalasi Keseluruhan`) + Single PNG `Download`
 ![SLD Tab 1 PV Array](docs/screenshots/06_sld_tab1_array_panel_surya.png)
 ![SLD Tab 2 Full Installation](docs/screenshots/07_sld_tab2_instalasi_keseluruhan.png)
 
-#### Floating 3D Location Pin & Layered Non-Colliding BOS Cabling (`BatteryDcBreakerBox`)
-![3D Location Pin L-Feet](docs/screenshots/08_3d_marker_lokasi_lfeet.png)
+#### Layered Non-Colliding BOS Cabling (`BatteryDcBreakerBox`) & Responsive Tablet/Mobile HUD
 ![3D BOS Layered Cabling](docs/screenshots/09_3d_bos_kabel_rapi.png)
-
-#### Utility Solar Plant Optimization (`SCEN_UTILITY`, 900 Panels, `73` Draw Calls, `-66.6%` Triangles)
-![Utility 900 Panels 73 Draw Calls](docs/screenshots/10_3d_utility_900panel_73dc.png)
-
-#### Responsive Tablet (`768px`) & Mobile (`375px`) Layout
 ![Tablet 768px Layout](docs/screenshots/11_tablet_768_layout.png)
 ![Mobile 375px Layout](docs/screenshots/12_mobile_375_layout.png)
 
 ---
 
-## Release Highlights (`v1.0.0-rc.2` Pre-Release)
+## Release Highlights (`v1.0.0-rc.3` Pre-Release)
 
-- **Wide Education Modal & Formatted BPVP Formulas (`EducationModal.tsx`, `educationContent.ts`):**
-  - Moves component education into a dedicated `max-w-5xl` modal across **4 categories** (`Array & Struktur`, `Daya & Penyimpanan`, `Proteksi & Grounding`, `K3 & Lapangan`) and **23 topics**, rendering stacked mathematical fractions, subscripts/superscripts, unit badges, and 2-column variable legends cleanly.
-- **3D Location Pin & Anti-Fictitious Object Guard (`ComponentFocusBeacon.tsx`, `CameraRig.tsx`, `EducationModal.tsx`):**
-  - Replaces the angled leader line with a floating vertical 3D location pin + soft billboard halo (`depthTest: false`, `renderOrder` `998-1002`).
-  - `getComponentFocusPose` returns `null` for components not mounted in the active scenario (e.g. `Ground Pile` on `SCEN_HOUSE`), displaying a `Tidak terpasang di skenario aktif` badge without a 3D focus button and `0` idle draw calls.
-- **2-Tab IEC 60617 & PUIL SLD + Single PNG Download (`SingleLineDiagramModal.tsx`):**
-  - Separates the schematic into **SLD Array Panel Surya** and **SLD Instalasi Keseluruhan** with legible typography (`Plus Jakarta Sans` + `Times New Roman` Title Block), `0` text overlap/clipping, and a single high-resolution PNG **Download** button.
-- **Layered Non-Colliding BOS Cabling & Utility Performance (`PowerCableFlow.tsx`, `PVArrayInstanced.tsx`, `Environments3D.tsx`, `SolarCanvas.tsx`):**
-  - Routes PV DC, Battery DC (`BatteryDcBreakerBox`), AC Load, PLN Grid, and green-yellow PE grounding cables in separate non-colliding depth layers.
-  - Optimizes `SCEN_UTILITY` (900 panels) with compact LOD geometry, selective shadow casting, `1024x1024` shadow maps, disabled `ContactShadows`, and DPR `[1, 1.5]`, reducing triangles by **-66.6%** (`393,676` tris, `73` draw calls normal; `74` draw calls X-Ray).
-- **Monitoring Terminology, Green Checkmark Badge & Smooth Onboarding (`RightInspectorDrawer.tsx`, `TopBar.tsx`, `LeftConfigDrawer.tsx`, `OnboardingTour.tsx`):**
-  - Renames `Audit` to `Monitoring` (`Monitoring & 24j`) and replaces the `LOLOS` text pill with a clean green checkmark status button, keeps `TopBar` in 1 spacious row with a 5-scenario dropdown, folds secondary config into `SectionAccordion`, and transitions `OnboardingTour` directly between targets without jumping to screen center.
-- **Clean 5-Sheet Excel Export (`excelExporter.ts`):**
-  - Standardizes sheet names without hyphens or underscores (`01 Ringkasan Sistem`, `02 Rincian Beban`, `03 Bill of Materials`, `04 Wiring & Monitoring`, `05 Simulasi 24 Jam`), aligns `Audit` terminology to `Monitoring`, and strips hyphen separators via `sanitizeExcelText`.
+- **Default ISO Camera & Auto-Open Monitoring on Entry (`App.tsx`):**
+  - Completing the Guided Wizard or closing `OnboardingTour` resets `selectedComponent3D` to `null` and `cameraPreset` to `ISO`, then automatically opens the right inspector on `Monitoring & 24j` (`telemetry`) so 24-hour Recharts telemetry and IEC/SNI status are immediately visible without zooming into BOS hardware.
+- **Drag-Safe 3D Click Filter (`e.delta <= 4`) & Explicit Safe-Distance Focus (`CameraRig.tsx`, `sceneLayout.ts`, `SolarCanvas.tsx`, `RightInspectorDrawer.tsx`, `EducationModal.tsx`):**
+  - Introduces shared `isCleanPointerClick(e)` (`e.delta <= 4`) across all 7 3D component modules and `onPointerMissed` so orbit drags never trigger or clear selection.
+  - Decouples single-click selection (highlights component + opens summary tab without auto-zoom) from explicit `solarsim:focus-component` zoom (triggered by the `Fokus Kamera 3D` button or `onDoubleClick` on 3D hardware), with BOS `focusPose` framing widened to `1.28m - 1.65m` (`minDistance: 0.45m`).
+- **GPU-Composited 60 FPS Onboarding Tour & Allocation-Free WebGL Loop (`OnboardingTour.tsx`, `SolarCanvas.tsx`, `solarLighting.ts`, `PVArrayInstanced.tsx`):**
+  - Replaces `width`/`height` + `box-shadow: 9999px` spotlight animations with 9 GPU-composited `transform: translate3d(...)` layers (`280ms cubic-bezier(0.22, 1, 0.36, 1)`), reaching up to `61 FPS` during step transitions.
+  - Clamps DPR to `[1, 1.5]`, locks `<Environment resolution={256} frames={1}>`, and removes `setState` and per-frame allocations (`computeSolarLightingInto`) from `useFrame`, keeping `SCEN_UTILITY` at `73` draw calls (`< 80`) and `0` runtime errors.
+- **Foundation from `v1.0.0-rc.2` (Preserved & Verified):**
+  - Wide `max-w-5xl` `EducationModal` (4 categories / 23 topics, formatted BPVP formulas, anti-fictitious `null`-pose guard), 2-tab IEC 60617 & PUIL SLD with single PNG `Download`, layered BOS cabling (`BatteryDcBreakerBox`), 1-row `TopBar` + `SectionAccordion` left panel, and clean 5-sheet Excel export without hyphen separators.
 
 ---
 
@@ -124,7 +118,7 @@ solarsim-3d-cad/
 ├── docs/
 │   ├── archive/
 │   │   └── qa/                             # Archived historical QA reports & legacy snapshots
-│   ├── screenshots/                        # Verified visual previews (v1.0.0-rc.2 Pre-Release)
+│   ├── screenshots/                        # Verified visual previews (v1.0.0-rc.3 Pre-Release)
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
@@ -199,5 +193,5 @@ solarsim-3d-cad/
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v1.0.0-rc.2</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v1.0.0-rc.3</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

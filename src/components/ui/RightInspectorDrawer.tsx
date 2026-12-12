@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
   Info,
   Power,
   Wand2,
@@ -432,14 +433,33 @@ export function RightInspectorDrawer({
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenEducation(selectedEduEntry.id)}
-                        className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
-                      >
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Buka Penjelasan &amp; Rumus Lengkap</span>
-                      </button>
+                      <div className="mt-2.5 flex flex-col gap-1.5">
+                        {selectedFocusPose !== null && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedComponent3D(selectedEduEntry.id);
+                              window.dispatchEvent(
+                                new CustomEvent('solarsim:focus-component', {
+                                  detail: { componentId: selectedEduEntry.id },
+                                }),
+                              );
+                            }}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-900 transition-colors hover:border-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:border-zinc-400 dark:hover:bg-zinc-800"
+                          >
+                            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Fokus Kamera 3D</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenEducation(selectedEduEntry.id)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                        >
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Buka Penjelasan &amp; Rumus Lengkap</span>
+                        </button>
+                      </div>
                     </section>
                   )}
 

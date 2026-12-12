@@ -27,6 +27,10 @@ export interface SolarLightingState {
 }
 
 const DEG2RAD = Math.PI / 180;
+const TMP_COLOR_A = new THREE.Color();
+const TMP_COLOR_B = new THREE.Color();
+const TMP_ANGLES = { elevDeg: 0, azimDeg: 0 };
+const TMP_CART: [number, number, number] = [0, 0, 0];
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
@@ -34,10 +38,24 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 function lerpHex(hexA: string, hexB: string, t: number): string {
-  const a = new THREE.Color(hexA);
-  const b = new THREE.Color(hexB);
-  a.lerp(b, THREE.MathUtils.clamp(t, 0, 1));
-  return `#${a.getHexString()}`;
+  TMP_COLOR_A.set(hexA);
+  TMP_COLOR_B.set(hexB);
+  TMP_COLOR_A.lerp(TMP_COLOR_B, THREE.MathUtils.clamp(t, 0, 1));
+  return `#${TMP_COLOR_A.getHexString()}`;
+}
+
+function sunAnglesToCartesianInto(
+  out: [number, number, number],
+  elevDeg: number,
+  azimDeg: number,
+  radius: number,
+): void {
+  const elevRad = elevDeg * DEG2RAD;
+  const azimRad = azimDeg * DEG2RAD;
+  const cosE = Math.cos(elevRad);
+  out[0] = radius * cosE * Math.sin(azimRad);
+  out[1] = radius * Math.sin(elevRad);
+  out[2] = -radius * cosE * Math.cos(azimRad);
 }
 
 /**
@@ -72,10 +90,11 @@ function lerpAngleDeg(a: number, b: number, t: number): number {
  * Hitung kurva elevasi & azimuth matahari kontinu untuk jam tertentu (0..24) berdasarkan profil 24 jam.
  * Menggunakan fallback sinus realistis ekuator Indonesia bila data elevasi di jam malam bernilai 0 datar.
  */
-function sampleSunAngles(
+function sampleSunAnglesInto(
+  out: { elevDeg: number; azimDeg: number },
   hour: number,
   hourlyProfile24h: HourlySimPoint[],
-): { elevDeg: number; azimDeg: number } {
+): void {
   const h = ((hour % 24) + 24) % 24;
   const idx = Math.floor(h);
   const nextIdx = (idx + 1) % 24;
@@ -93,7 +112,9 @@ function sampleSunAngles(
     : 274;
 
   if (!pt0 || !pt1) {
-    return { elevDeg: analyticElev, azimDeg: analyticAzim };
+    out.elevDeg = analyticElev;
+    out.azimDeg = analyticAzim;
+    return;
   }
 
   const rawElev = THREE.MathUtils.lerp(pt0.sunElevationDeg, pt1.sunElevationDeg, frac);
@@ -101,16 +122,22 @@ function sampleSunAngles(
 
   // Saat matahari di bawah atau sangat dekat cakrawala, pakai analitis agar turun mulus di bawah horizon
   if (rawElev <= 1.5 && analyticElev < 4) {
-    return {
-      elevDeg: analyticElev,
-      azimDeg: analyticAzim,
-    };
+    out.elevDeg = analyticElev;
+    out.azimDeg = analyticAzim;
+    return;
   }
 
   // Pada siang hari, padukan profil simulasi dengan azimuth halus agar gerak Timur -> Barat konsisten
-  const elevDeg = Math.max(rawElev, analyticElev * 0.92);
-  const azimDeg = rawAzim > 0.1 ? rawAzim : analyticAzim;
-  return { elevDeg, azimDeg };
+  out.elevDeg = Math.max(rawElev, analyticElev * 0.92);
+  out.azimDeg = rawAzim > 0.1 ? rawAzim : analyticAzim;
+}
+
+function sampleSunAngles(
+  hour: number,
+  hourlyProfile24h: HourlySimPoint[],
+): { elevDeg: number; azimDeg: number } {
+  sampleSunAnglesInto(TMP_ANGLES, hour, hourlyProfile24h);
+  return { elevDeg: TMP_ANGLES.elevDeg, azimDeg: TMP_ANGLES.azimDeg };
 }
 
 /**
@@ -131,10 +158,11 @@ export function computeSunArcPoints(
 }
 
 /**
- * Hitung seluruh parameter siklus Siang-Malam realistis (06:00 -> 12:00 -> 18:00 -> Malam)
- * yang selaras dengan themeMode Light/Dark tanpa tampilan norak.
+ * Hitung seluruh parameter siklus Siang-Malam secara in-place ke objek `out` tanpa alokasi array/objek baru
+ * agar pembaruan pencahayaan 60 FPS di dalam `useFrame` bebas tekanan GC.
  */
-export function computeSolarLightingState(
+export function computeSolarLightingInto(
+  out: SolarLightingState,
   timeOfDayHours: number,
   hourlyProfile24h: HourlySimPoint[],
   themeMode: 'light' | 'dark',
@@ -142,14 +170,16 @@ export function computeSolarLightingState(
   precomputedArcPoints?: [number, number, number][],
 ): SolarLightingState {
   const isLight = themeMode === 'light';
-  const { elevDeg, azimDeg } = sampleSunAngles(timeOfDayHours, hourlyProfile24h);
+  sampleSunAnglesInto(TMP_ANGLES, timeOfDayHours, hourlyProfile24h);
+  const elevDeg = TMP_ANGLES.elevDeg;
+  const azimDeg = TMP_ANGLES.azimDeg;
 
-  const sunPosition = sunAnglesToCartesian(elevDeg, azimDeg, arcRadius);
+  sunAnglesToCartesianInto(out.sunPosition, elevDeg, azimDeg, arcRadius);
 
   // Posisi bulan di sisi langit atas berlawanan saat malam agar siluet bangunan tetap terbaca jernih
   const moonElevDeg = 42;
   const moonAzimDeg = (azimDeg + 150) % 360;
-  const moonPosition = sunAnglesToCartesian(moonElevDeg, moonAzimDeg, arcRadius);
+  sunAnglesToCartesianInto(out.moonPosition, moonElevDeg, moonAzimDeg, arcRadius);
 
   // Faktor transisi siklus terang-gelap
   const dayFactor = smoothstep(-3, 22, elevDeg); // 0 di malam, 1 di siang
@@ -159,16 +189,15 @@ export function computeSolarLightingState(
   const nightGlowFactor = 1 - smoothstep(-1, 10, elevDeg); // 1 saat gelap/malam, mulai menyala hangat saat senja ~17:30
 
   // Posisi directional light: saat siang ikuti matahari nyata, saat malam bertransisi ke bulan
-  const clampedSunLightPos = sunAnglesToCartesian(
+  sunAnglesToCartesianInto(
+    TMP_CART,
     Math.max(6, elevDeg),
     azimDeg,
     arcRadius * 1.15,
   );
-  const lightPosition: [number, number, number] = [
-    THREE.MathUtils.lerp(moonPosition[0], clampedSunLightPos[0], sunVisibleFactor),
-    THREE.MathUtils.lerp(moonPosition[1], clampedSunLightPos[1], sunVisibleFactor),
-    THREE.MathUtils.lerp(moonPosition[2], clampedSunLightPos[2], sunVisibleFactor),
-  ];
+  out.lightPosition[0] = THREE.MathUtils.lerp(out.moonPosition[0], TMP_CART[0], sunVisibleFactor);
+  out.lightPosition[1] = THREE.MathUtils.lerp(out.moonPosition[1], TMP_CART[1], sunVisibleFactor);
+  out.lightPosition[2] = THREE.MathUtils.lerp(out.moonPosition[2], TMP_CART[2], sunVisibleFactor);
 
   // Palet langit & studio background yang berubah dramatis siang <-> senja <-> malam
   // namun tetap bersih dan selaras dengan themeMode Light/Dark
@@ -195,7 +224,11 @@ export function computeSolarLightingState(
   const moonIntensity = isLight ? 0.42 : 0.34;
   const directionalIntensity = THREE.MathUtils.lerp(
     moonIntensity,
-    THREE.MathUtils.clamp(0.95 + Math.sin(Math.max(0.1, elevDeg * DEG2RAD)) * (maxSunIntensity - 0.95), 0.95, maxSunIntensity),
+    THREE.MathUtils.clamp(
+      0.95 + Math.sin(Math.max(0.1, elevDeg * DEG2RAD)) * (maxSunIntensity - 0.95),
+      0.95,
+      maxSunIntensity,
+    ),
     sunVisibleFactor,
   );
 
@@ -233,31 +266,84 @@ export function computeSolarLightingState(
     dayFactor,
   );
 
-  const sunArcPoints =
-    precomputedArcPoints ?? computeSunArcPoints(hourlyProfile24h, arcRadius);
+  out.sunElevationDeg = elevDeg;
+  out.sunAzimuthDeg = azimDeg;
+  out.isSunAboveHorizon = elevDeg > -2.5;
+  out.sunVisibleFactor = sunVisibleFactor;
+  out.dayFactor = dayFactor;
+  out.goldenFactor = goldenFactor;
+  out.nightGlowFactor = nightGlowFactor;
+  out.skyBgHex = skyBgHex;
+  out.sunCoreColor = sunCoreColor;
+  out.sunHaloColor = sunHaloColor;
+  out.directionalColor = directionalColor;
+  out.directionalIntensity = directionalIntensity;
+  out.ambientIntensity = ambientIntensity;
+  out.hemiSkyColor = hemiSkyColor;
+  out.hemiGroundColor = hemiGroundColor;
+  out.hemiIntensity = hemiIntensity;
+  out.envIntensity = envIntensity;
+  out.contactShadowOpacity = contactShadowOpacity;
+  if (precomputedArcPoints) {
+    out.sunArcPoints = precomputedArcPoints;
+  } else if (out.sunArcPoints.length === 0) {
+    out.sunArcPoints = computeSunArcPoints(hourlyProfile24h, arcRadius);
+  }
+  return out;
+}
 
-  return {
-    sunPosition,
-    moonPosition,
-    lightPosition,
-    sunElevationDeg: elevDeg,
-    sunAzimuthDeg: azimDeg,
-    isSunAboveHorizon: elevDeg > -2.5,
-    sunVisibleFactor,
-    dayFactor,
-    goldenFactor,
-    nightGlowFactor,
-    skyBgHex,
-    sunCoreColor,
-    sunHaloColor,
-    directionalColor,
-    directionalIntensity,
-    ambientIntensity,
-    hemiSkyColor,
-    hemiGroundColor,
-    hemiIntensity,
-    envIntensity,
-    contactShadowOpacity,
-    sunArcPoints,
+/**
+ * Hitung faktor cahaya malam (0 = siang, 1 = malam) tanpa menghitung seluruh state warna.
+ */
+export function computeNightGlowFactor(
+  timeOfDayHours: number,
+  hourlyProfile24h: HourlySimPoint[],
+): number {
+  sampleSunAnglesInto(TMP_ANGLES, timeOfDayHours, hourlyProfile24h);
+  return 1 - smoothstep(-1, 10, TMP_ANGLES.elevDeg);
+}
+
+/**
+ * Hitung seluruh parameter siklus Siang-Malam realistis (06:00 -> 12:00 -> 18:00 -> Malam)
+ * yang selaras dengan themeMode Light/Dark tanpa tampilan norak.
+ */
+export function computeSolarLightingState(
+  timeOfDayHours: number,
+  hourlyProfile24h: HourlySimPoint[],
+  themeMode: 'light' | 'dark',
+  arcRadius: number,
+  precomputedArcPoints?: [number, number, number][],
+): SolarLightingState {
+  const out: SolarLightingState = {
+    sunPosition: [0, 0, 0],
+    moonPosition: [0, 0, 0],
+    lightPosition: [0, 0, 0],
+    sunElevationDeg: 0,
+    sunAzimuthDeg: 0,
+    isSunAboveHorizon: true,
+    sunVisibleFactor: 1,
+    dayFactor: 1,
+    goldenFactor: 0,
+    nightGlowFactor: 0,
+    skyBgHex: '#f2f3f0',
+    sunCoreColor: '#fff7d6',
+    sunHaloColor: '#fde68a',
+    directionalColor: '#fffdf7',
+    directionalIntensity: 2,
+    ambientIntensity: 0.4,
+    hemiSkyColor: '#ffffff',
+    hemiGroundColor: '#d4d4d8',
+    hemiIntensity: 0.4,
+    envIntensity: 0.6,
+    contactShadowOpacity: 0.3,
+    sunArcPoints: precomputedArcPoints ?? [],
   };
+  return computeSolarLightingInto(
+    out,
+    timeOfDayHours,
+    hourlyProfile24h,
+    themeMode,
+    arcRadius,
+    precomputedArcPoints,
+  );
 }

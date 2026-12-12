@@ -126,8 +126,10 @@ export default function App() {
   const [isDesktop, setIsDesktop] = useState(initialViewport.isDesktop);
   const [leftOpen, setLeftOpen] = useState(initialViewport.isDesktop);
   const [leftStep, setLeftStep] = useState<LeftStepId>('location');
-  const [rightOpen, setRightOpen] = useState(false);
-  const [rightTab, setRightTab] = useState<RightTabId>('controls');
+  const [rightOpen, setRightOpen] = useState(
+    () => initialViewport.isDesktop && useSolarStore.getState().hasCompletedWizard,
+  );
+  const [rightTab, setRightTab] = useState<RightTabId>('telemetry');
   const [sldOpen, setSldOpen] = useState(false);
   const [eduOpen, setEduOpen] = useState(false);
   const [eduTopicId, setEduTopicId] = useState<string | null>(null);
@@ -147,6 +149,10 @@ export default function App() {
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const isWizardOpen = !hasCompletedWizard;
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
+  const setSelectedComponent3D = useSolarStore(
+    (s) => s.setSelectedComponent3D,
+  );
+  const setCameraPreset = useSolarStore((s) => s.setCameraPreset);
   const prevSelectedRef = useRef<string | null>(selectedComponent3D);
   const prevWizardDoneRef = useRef<boolean>(hasCompletedWizard);
   const prevScenarioRef = useRef<string>(scenarioId);
@@ -191,6 +197,11 @@ export default function App() {
     prevScenarioRef.current = scenarioId;
 
     if (enteredStudio) {
+      const desktopViewport = getViewportFlags().isDesktop;
+      setSelectedComponent3D(null);
+      setCameraPreset('ISO');
+      setRightTab('telemetry');
+      setRightOpen(desktopViewport);
       setHasCanvasFilter(true);
       setCanvasBlurPx(0);
       blurClearTimerRef.current = window.setTimeout(() => {
@@ -211,7 +222,7 @@ export default function App() {
         blurClearTimerRef.current = null;
       }, 460);
     }
-  }, [hasCompletedWizard, scenarioId]);
+  }, [hasCompletedWizard, scenarioId, setSelectedComponent3D, setCameraPreset]);
 
   const applyTourPanelState = useCallback((step: number) => {
     if (step === 0) {
@@ -254,7 +265,10 @@ export default function App() {
 
   const handleCloseTour = useCallback(() => {
     setTourOpen(false);
-    setRightOpen(false);
+    setSelectedComponent3D(null);
+    setCameraPreset('ISO');
+    setRightTab('telemetry');
+    setRightOpen(isDesktop);
     setLeftStep('location');
     setLeftOpen(isDesktop);
     try {
@@ -262,7 +276,7 @@ export default function App() {
     } catch {
       // Abaikan jika storage diblokir
     }
-  }, [isDesktop]);
+  }, [isDesktop, setCameraPreset, setSelectedComponent3D]);
 
   // Tampilkan panduan interaktif otomatis saat pertama kali masuk Studio 3D (setelah transisi blur-dissolve)
   useEffect(() => {

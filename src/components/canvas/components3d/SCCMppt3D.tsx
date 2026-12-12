@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { resolveScc, useSolarStore } from '@/store/useSolarStore';
 import { createLcdScreenTexture } from '../textures';
+import { dispatchFocusComponent3D, isCleanPointerClick } from '../sceneLayout';
 
 interface SCCMppt3DProps {
   position: [number, number, number];
@@ -57,8 +58,15 @@ export function SCCMppt3D({ position }: SCCMppt3DProps) {
       name="Root_SCC_MPPT"
       position={position}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         setSelectedComponent3D('scc_mppt');
+      }}
+      onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
+        e.stopPropagation();
+        setSelectedComponent3D('scc_mppt');
+        dispatchFocusComponent3D('scc_mppt');
       }}
     >
       {/* Bodi Aluminium Biru Victron-style */}

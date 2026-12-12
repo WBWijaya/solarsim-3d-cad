@@ -6,7 +6,9 @@ import { resolvePvModule, useSolarStore } from '@/store/useSolarStore';
 import {
   arrayLocalToWorld,
   bosLocalToWorld,
+  dispatchFocusComponent3D,
   getScenarioLayout,
+  isCleanPointerClick,
   type ScenarioSceneLayout,
 } from './sceneLayout';
 
@@ -1344,8 +1346,15 @@ function UnderArraySeriesJumpersInstanced({
           name="Instanced_XRay_Series_Jumpers"
           args={[jumperGeo, jumperMat, jumperCount]}
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             onSelect('mc4_connector');
+          }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            onSelect('mc4_connector');
+            dispatchFocusComponent3D('mc4_connector');
           }}
         />
       </group>
@@ -1413,8 +1422,15 @@ function MergedShaderCable({
       name={name}
       geometry={geometry}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         onSelect(componentId);
+      }}
+      onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
+        e.stopPropagation();
+        onSelect(componentId);
+        dispatchFocusComponent3D(componentId);
       }}
     >
       <shaderMaterial
@@ -1449,8 +1465,9 @@ function BatteryDcBreakerBox({
 
   useFrame((_, delta) => {
     if (!leverRef.current) return;
-    const dt = Math.min(delta, 0.05);
     const targetX = isClosed ? -0.42 : 0.42;
+    if (Math.abs(leverRef.current.rotation.x - targetX) < 0.0005) return;
+    const dt = Math.min(delta, 0.05);
     leverRef.current.rotation.x = THREE.MathUtils.damp(
       leverRef.current.rotation.x,
       targetX,
@@ -1465,9 +1482,16 @@ function BatteryDcBreakerBox({
       position={position}
       rotation={[0, yawRad, 0]}
       onClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
         e.stopPropagation();
         onSelect();
         onToggle();
+      }}
+      onDoubleClick={(e) => {
+        if (!isCleanPointerClick(e)) return;
+        e.stopPropagation();
+        onSelect();
+        dispatchFocusComponent3D('battery_lifepo4');
       }}
     >
       <mesh castShadow receiveShadow>
@@ -1937,8 +1961,15 @@ export function PowerCableFlow() {
           geometry={wiringGeometries.conduitGeo}
           receiveShadow
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             setSelectedComponent3D('ac_mccb');
+          }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            setSelectedComponent3D('ac_mccb');
+            dispatchFocusComponent3D('ac_mccb');
           }}
         >
           <meshStandardMaterial color="#d4d4d8" metalness={0.28} roughness={0.44} />
@@ -2047,8 +2078,15 @@ export function PowerCableFlow() {
           name="Grounding_PE_Cable_GreenYellow"
           geometry={wiringGeometries.groundingGeo}
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             setSelectedComponent3D('dc_spd');
+          }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            setSelectedComponent3D('dc_spd');
+            dispatchFocusComponent3D('dc_spd');
           }}
         >
           <meshStandardMaterial
@@ -2068,8 +2106,15 @@ export function PowerCableFlow() {
           castShadow
           receiveShadow
           onClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
             e.stopPropagation();
             setSelectedComponent3D('dc_spd');
+          }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            setSelectedComponent3D('dc_spd');
+            dispatchFocusComponent3D('dc_spd');
           }}
         >
           <meshStandardMaterial color="#c26d2d" metalness={0.86} roughness={0.26} />
