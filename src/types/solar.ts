@@ -43,6 +43,10 @@ export interface PVModuleSpec {
   weightKg: number;
   priceIdr: number;
   glbModelPath: string;
+  /** Persentase Tingkat Komponen Dalam Negeri (TKDN) untuk referensi modul lokal / APAMSI */
+  tkdnPct?: number;
+  /** Referensi pabrikan atau perakit lokal (APAMSI) */
+  localManufacturer?: string;
 }
 
 export interface InverterSpec {
@@ -188,7 +192,11 @@ export interface ValidationIssue {
     | 'WARN_UNDERVOLTAGE'
     | 'WARN_CLIPPING'
     | 'WARN_VDROP'
-    | 'WARN_BATTERY_OVERSIZED';
+    | 'WARN_BATTERY_OVERSIZED'
+    | 'WARN_DC_CABLE_AMPACITY'
+    | 'WARN_ONGRID_RATIO'
+    | 'WARN_PWM_OVERSIZED'
+    | 'INFO_TILT_LOW';
   componentId: string;
   title: string;
   message: string;
@@ -229,6 +237,10 @@ export interface ElectricalSummaryResult {
   iscTotalA: number;
   impTotalA: number;
   ilrRatio: number;
+  /** Rating minimal MCB/proteksi DC (1.25 x Isc sesuai IEC 62548 / BPVP) */
+  dcMcbRatingA?: number;
+  /** Rasio daya nominal AC inverter terhadap kapasitas array PV terpasang (inverterTotalAcW / installedPvWp) */
+  inverterToPvRatio?: number;
   dcVoltageDropPct: number;
   acVoltageDropPct: number;
   recommendedDcCableMm2: 4 | 6 | 10 | 16;

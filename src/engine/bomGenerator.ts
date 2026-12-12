@@ -7,8 +7,17 @@ import type {
   PVModuleSpec,
   RoofType,
   SCCSpec,
+  ScenarioId,
   SystemTopology,
 } from '../types/solar';
+
+export const DEFAULT_GROUND_ROD_PRICE_IDR = 385000;
+export const DEFAULT_GROUND_CABLE_PER_M_IDR = 32000;
+export const DEFAULT_GROUND_PIT_PRICE_IDR = 450000;
+export const DEFAULT_MONITORING_LOGGER_PRICE_IDR = 2850000;
+export const DEFAULT_PYRANOMETER_PRICE_IDR = 6500000;
+
+const STANDARD_DC_MCB_RATINGS_A = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
 
 export interface BOMGeneratorInput {
   pvModule: PVModuleSpec;
@@ -26,6 +35,10 @@ export interface BOMGeneratorInput {
   dcCableSizeMm2: 4 | 6 | 10 | 16;
   dcCableLengthM: number;
   acCableLengthM?: number;
+  dcMcbRatingA?: number;
+  inverterToPvRatio?: number;
+  includeMonitoring?: boolean;
+  scenarioId?: ScenarioId;
 }
 
 interface RoofAnchorMeta {
@@ -110,6 +123,16 @@ function formatChemistryDisplay(chemistry: BatterySpec['chemistry']): string {
   return chemistry === 'VRLA_GEL' ? 'VRLA Gel' : 'LiFePO4';
 }
 
+function selectStandardDcMcbRatingA(minRatingA?: number): number {
+  if (typeof minRatingA !== 'number' || !Number.isFinite(minRatingA) || minRatingA <= 0) {
+    return 63;
+  }
+  return (
+    STANDARD_DC_MCB_RATINGS_A.find((rating) => rating >= minRatingA) ??
+    Math.ceil(minRatingA)
+  );
+}
+
 function makeItem(
   sku: string,
   category: BOMItem['category'],
@@ -172,12 +195,18 @@ export function generateBOM(input: BOMGeneratorInput): BOMItem[] {
   );
 
   // 2. Power Electronics (Inverter + optional SCC)
+  const ratioNote =
+    typeof input.inverterToPvRatio === 'number' &&
+    Number.isFinite(input.inverterToPvRatio) &&
+    input.inverterToPvRatio > 0
+      ? `, rasio Inv/PV ${input.inverterToPvRatio.toFixed(2)}x`
+      : '';
   items.push(
     makeItem(
       `INV-${inverter.id.toUpperCase()}`,
       'Power Electronics',
       `${inverter.brand} ${inverter.model}`,
-      `${(inverter.ratedAcPowerW / 1000).toFixed(1)} kW ${formatTopologyDisplay(inverter.type)} ${inverter.phase}-Fasa, ${inverter.mpptCount} MPPT`,
+      `${(inverter.ratedAcPowerW / 1000).toFixed(1)} kW ${formatTopologyDisplay(inverter.type)} ${inverter.phase}-Fasa, ${inverter.mpptCount} MPPT${ratioNote}`,
       inverterCount,
       'pcs',
       inverter.priceIdr,
@@ -305,13 +334,14 @@ export function generateBOM(input: BOMGeneratorInput): BOMItem[] {
     ),
   );
 
+  const expectedMc4Pairs = Math.max(mounting.mc4Pairs, stringsInParallel * 2 + 2);
   items.push(
     makeItem(
       'BOS-MC4-PAIR',
       'Electrical BOS & Protection',
-      'Konektor MC4 Waterproof IP67 (Male + Female)',
-      'Konektor DC 1000V/1500V 30A (termasuk 2 pasang cadangan)',
-      mounting.mc4Pairs,
+      'Konektor MC4 (Male/Female Pair) Waterproof IP67',
+      `Konektor DC 1000V/1500V 30A (${stringsInParallel} string paralel x 2 + 2 pasang cadangan)`,
+      expectedMc4Pairs,
       'pasang',
       bosPrices.mc4PairIdr,
     ),
@@ -357,12 +387,17 @@ export function generateBOM(input: BOMGeneratorInput): BOMItem[] {
     1,
     Math.min(stringsInParallel, inverter.mpptCount * inverterCount),
   );
+  const selectedDcMcbRatingA = selectStandardDcMcbRatingA(input.dcMcbRatingA);
+  const dcMcbSpecNote =
+    typeof input.dcMcbRatingA === 'number' && input.dcMcbRatingA > 0
+      ? `Pemutus sirkuit DC utama antara string PV dan inverter (min. desain ${input.dcMcbRatingA} A = 1.25 x Isc)`
+      : 'Pemutus sirkuit DC utama antara string PV dan inverter';
   items.push(
     makeItem(
       'BOS-DC-MCB',
       'Electrical BOS & Protection',
-      'DC MCB 2-Pole 63A 1000V',
-      'Pemutus sirkuit DC utama antara string PV dan inverter',
+      `DC MCB 2-Pole ${selectedDcMcbRatingA}A 1000V`,
+      dcMcbSpecNote,
       dcMcbQty,
       'pcs',
       bosPrices.dcMcb2p63aIdr,
@@ -405,6 +440,97 @@ export function generateBOM(input: BOMGeneratorInput): BOMItem[] {
         bosPrices.kwhEximMeterIdr,
       ),
     );
+  }
+
+  // 6. Sistem Pembumian (Grounding & Bonding <= 5 Ohm)
+  const installedPvWp = totalPanels * pvModule.pmaxW;
+  const totalInverterAcW = inverter.ratedAcPowerW * inverterCount;
+  const isUtilityScale =
+    input.scenarioId === 'SCEN_UTILITY' ||
+    installedPvWp >= 200000 ||
+    totalInverterAcW >= 200000;
+  const isCommercialScale =
+    input.scenarioId === 'SCEN_OFFICE' ||
+    input.scenarioId === 'SCEN_INDUSTRY' ||
+    installedPvWp >= 20000 ||
+    totalInverterAcW >= 20000;
+
+  const groundRodQty = isUtilityScale
+    ? Math.max(4, inverterCount * 2)
+    : isCommercialScale
+      ? 2
+      : 1;
+  const groundCableMeters = Math.max(15, Math.round(dcCableLengthM + acCableLengthM));
+  const groundPitQty = isUtilityScale ? Math.max(2, inverterCount) : 1;
+
+  items.push(
+    makeItem(
+      'BOS-GND-ROD',
+      'Electrical BOS & Protection',
+      'Ground Rod Tembaga 5/8" (2.4m) + Klem Arde',
+      'Sistem Pembumian (Grounding & Bonding <= 5 Ohm) batang elektroda tembaga murni',
+      groundRodQty,
+      'pcs',
+      DEFAULT_GROUND_ROD_PRICE_IDR,
+    ),
+  );
+
+  items.push(
+    makeItem(
+      'BOS-CBL-GND',
+      'Electrical BOS & Protection',
+      'Kabel Pembumian BC/NYAF Hijau-Kuning 16 mm2',
+      'Kabel grounding & equipotential bonding frame PV, combiner, inverter ke ground rod',
+      groundCableMeters,
+      'meter',
+      DEFAULT_GROUND_CABLE_PER_M_IDR,
+    ),
+  );
+
+  items.push(
+    makeItem(
+      'BOS-GND-PIT',
+      'Electrical BOS & Protection',
+      'Bak Kontrol Beton + Busbar Pembumian',
+      'Earth pit beton inspeksi sambungan arde & terminasi grounding <= 5 Ohm',
+      groundPitQty,
+      'set',
+      DEFAULT_GROUND_PIT_PRICE_IDR,
+    ),
+  );
+
+  // 7. Paket Monitoring & Sensor (aktif jika opsi dipilih atau skala komersial/utilitas default)
+  const shouldIncludeMonitoring =
+    input.includeMonitoring !== undefined
+      ? input.includeMonitoring
+      : isCommercialScale || isUtilityScale;
+
+  if (shouldIncludeMonitoring) {
+    items.push(
+      makeItem(
+        'BOS-MON-LOGGER',
+        'Electrical BOS & Protection',
+        'Paket Monitoring Data Logger & Smart Meter',
+        'Gateway komunikasi RS485/WiFi/Ethernet + Smart Energy Meter & CT sensor produksi real-time',
+        Math.max(1, inverterCount),
+        'set',
+        DEFAULT_MONITORING_LOGGER_PRICE_IDR,
+      ),
+    );
+
+    if (isUtilityScale) {
+      items.push(
+        makeItem(
+          'BOS-MON-PYRANO',
+          'Electrical BOS & Protection',
+          'Sensor Pyranometer & Stasiun Cuaca PLTS',
+          'Paket sensor iradiasi surya POA, suhu modul, dan anemometer skala utilitas (Modbus RTU)',
+          1,
+          'set',
+          DEFAULT_PYRANOMETER_PRICE_IDR,
+        ),
+      );
+    }
   }
 
   return items;

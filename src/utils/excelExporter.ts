@@ -516,6 +516,32 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
     },
     {
       kind: 'data',
+      label: 'Rasio Inverter terhadap PV',
+      value: summary.inverterToPvRatio ?? 0,
+      numFmt: '0.00',
+    },
+    {
+      kind: 'data',
+      label: 'Rating MCB DC Minimal (1.25 x Isc)',
+      value: `${summary.dcMcbRatingA ?? 0} A`,
+    },
+    {
+      kind: 'data',
+      label: 'Sistem Pembumian (Grounding)',
+      value: 'Ground Rod + Kabel BC/NYAF Hijau-Kuning + Bak Kontrol (<= 5 Ohm)',
+    },
+    {
+      kind: 'data',
+      label: 'Paket Monitoring & Sensor',
+      value: state.includeMonitoring
+        ? state.scenarioId === 'SCEN_UTILITY' ||
+          summary.installedPvWp >= 200000
+          ? 'Aktif (Data Logger, Smart Meter & Pyranometer)'
+          : 'Aktif (Data Logger & Smart Meter)'
+        : 'Tidak Disertakan',
+    },
+    {
+      kind: 'data',
       label: 'Status Audit Keamanan IEC / SNI',
       value: summary.auditStatus,
       bold: true,
@@ -1071,6 +1097,26 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Rentang optimal: 1.00 - 1.35 kali (clipping di atas 1.45)',
       ],
       numFmt: '0.00',
+    },
+    {
+      kind: 'data',
+      cols: [
+        'Rasio Inverter terhadap PV',
+        summary.inverterToPvRatio ?? 0,
+        'kali',
+        'Standar BPVP On-Grid: 0.90 - 1.25 kali',
+      ],
+      numFmt: '0.00',
+    },
+    {
+      kind: 'data',
+      cols: [
+        'Rating MCB DC Minimal (1.25 x Isc)',
+        summary.dcMcbRatingA ?? 0,
+        'A',
+        'Kapasitas minimal pemutus arus DC (IEC 62548 / BPVP)',
+      ],
+      numFmt: '#,##0',
     },
     {
       kind: 'data',

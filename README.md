@@ -2,7 +2,7 @@
 
 [![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
 [![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
-![Pre-Release](https://img.shields.io/badge/Pre--Release-v0.7.0--beta-141414?style=flat-square)
+![Official Release](https://img.shields.io/badge/Official_Release-v1.0.0-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -32,55 +32,69 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 ## Visual Preview (`docs/screenshots/`)
 
-### Guided Studio & Residential 3D CAD (`SCEN_HOUSE`, 4.40 kWp)
+### Official `v1.0.0` Engineering Highlights
+
+#### Auto-Generate SLD IEC 60617 & PUIL (`<= 4 String` Detail Mode, `SCEN_HOUSE`)
+![SLD House 4 String Detail](docs/screenshots/02_sld_house_4string_detail.png)
+
+#### Auto-Generate SLD IEC 60617 & PUIL (`> 4 String` Equivalent Group Mode, `SCEN_UTILITY`)
+![SLD Utility Group IEC](docs/screenshots/03_sld_utility_group_iec.png)
+
+#### Mode X-Ray Panel & Under-Array Series/Parallel Jumpers (`SCEN_HOUSE`)
+![X-Ray Panel House Jumpers](docs/screenshots/04_xray_panel_house_jumpers.png)
+
+#### CAD Arrow Pin Focus Beacon on Micro Hardware (`Mid-Clamp`)
+![CAD Arrow Pin Mid Clamp](docs/screenshots/05_pin_panah_cad_mid_clamp.png)
+
+#### 4-Category Education Panel + K3 & Two-Layer BPVP Accordion (`23` Topics)
+![Education 4 Categories Accordion](docs/screenshots/01_edukasi_4kategori_accordion.png)
+
+#### Utility Solar Plant (`SCEN_UTILITY`, 900 Panels, Grounding PE & Concrete Pedestal, `74-77` Draw Calls)
+![Utility X-Ray Grounding Pedestal](docs/screenshots/06_utility_xray_grounding_pedestal.png)
+
+#### Responsive Tablet (`768px`) & Clean 2-Row Mobile (`375px`) CAD HUD
+![Tablet 768px Layout](docs/screenshots/07_tablet_768_layout.png)
+![Mobile 375px Clean Toolbar](docs/screenshots/08_mobile_375_clean_toolbar.png)
+
+### Core Studio, Catalog & Night Simulation
+
+#### Guided Studio & Residential 3D CAD (`SCEN_HOUSE`, 4.40 kWp)
 ![Allvash Design Simulator Desktop Hero](docs/screenshots/01_hero_desktop_allvash_simulator.png)
 
-### Guided Wizard over Frosted Pre-Mounted 3D Canvas (`backdrop-blur-md`)
+#### Guided Wizard over Frosted Pre-Mounted 3D Canvas (`backdrop-blur-md`)
 ![Desktop Wizard Blurred 3D Background](docs/screenshots/11_wizard_3d_blurred_bg_desktop.png)
 
-### Mobile Guided Wizard (`375px`, Demand-Paused WebGL)
-![Mobile 375px Guided Wizard](docs/screenshots/02_mobile_375_wizard_smooth.png)
-
-### HOMER-Style 12-Variant PV Module Comparison (`410-700 Wp`)
+#### HOMER-Style 12-Variant PV Module Comparison (`410-700 Wp`)
 ![HOMER PV Catalog Comparison](docs/screenshots/03_homer_pv_catalog_comparison.png)
 
-### Grouped 34-Variant Inverter Selector (`On-Grid`, `Hybrid`, `Off-Grid`)
+#### Grouped 34-Variant Inverter Selector (`On-Grid`, `Hybrid`, `Off-Grid`)
 ![Grouped Inverter Catalog](docs/screenshots/04_inverter_catalog_grouped_34.png)
 
-### Inverter & Panel Room Close-Up (`BOS_ROOM`, Real-Time LCD & Physical Cabling)
+#### Inverter & Panel Room Close-Up (`BOS_ROOM`, Real-Time LCD & Physical Cabling)
 ![Inverter and Panel Room Close-up](docs/screenshots/05_ruang_inverter_panel_jernih.png)
 
-### Macro 3D Education Focus (`DC Combiner Box` 1000V DC & Focus Beacon)
-![Macro Education DC Combiner](docs/screenshots/06_macro_edukasi_dc_combiner.png)
-
-### Damped 24-Hour Night Simulation (`22:15 Malam`, Warm Interior & Garden Lighting)
+#### Damped 24-Hour Night Simulation (`22:15 Malam`, Warm Interior & Garden Lighting)
 ![Night Simulation 22:15](docs/screenshots/07_simulasi_malam_halus_2215.png)
-
-### Load KPI Subscripts & 6-Step Tour Spotlight (Desktop `1440px`)
-![Desktop Tour Step 2 Subscripts](docs/screenshots/12_desktop_tour_step2_energi_harian_subskrip.png)
-
-### Interactive 6-Step Tour & IEC/SNI Audit Strip (`8px` Symmetric Spotlight, Desktop `1440px`)
-![6-Step Onboarding Tour Desktop](docs/screenshots/08_desktop_tour_6_steps_audit.png)
-
-### Responsive 6-Step Tour: Equipment & Audit Strip (Mobile `375px`, Zero Overlap)
-![Mobile 375px Tour Step 3 Equipment](docs/screenshots/13_mobile_375_tour_step3_spotlight_perangkat.png)
-![6-Step Onboarding Tour Mobile 375px](docs/screenshots/10_mobile_375_tour_6_steps.png)
-
-### Utility Solar Plant (`Pembangkit PLTS`, 585 kWp / 900 Panels, 72 Draw Calls @ 60 FPS)
-![Utility PLTS 585 kWp](docs/screenshots/09_pembangkit_plts_utility_72dc_60fps.png)
 
 ---
 
-## Release Highlights (`v0.7.0-beta` Pre-Release)
+## Release Highlights (`v1.0.0` Official Release)
 
-- **Pre-Mounted 3D Canvas Behind Wizard & Smooth Unblur (`App.tsx`, `SolarCanvas.tsx`, `DesignWizard.tsx`):**
-  - Mounts the 3D `<Canvas>` in demand-paused mode (`frameloop="demand"`, `__SOLARSIM_CANVAS_PAUSED__ === true`) behind the frosted `backdrop-blur-md bg-white/75` Wizard so transitioning into the 3D Studio smoothly unblurs (`blur(12px) -> blur(0px) -> none`) without recreating `<canvas>` or showing a blank flash.
-- **GPU-Composited 6-Step Tour Spotlight & Mobile Header Clearance (`OnboardingTour.tsx`, `AlertStrip.tsx`):**
-  - Uses GPU-composited `transform: translate3d(...)` for symmetric `8px` spotlight padding across Steps 1-6 on Desktop (`1440px`) and Mobile (`375px`), plus `top-[142px]` mobile clearance on `AlertStrip` so `TopBar` never overlaps the audit banner.
-- **Clean Engineering Subscripts, Non-Interactive Topology Badge & Typography (`TopBar.tsx`, `EquipmentSelectors.tsx`, `LeftConfigDrawer.tsx`):**
-  - Replaces raw underscore KPI strings with semantic HTML `<sub>` notation (`E<sub>total</sub>`, `P<sub>peak</sub>`, `P<sub>surge</sub>` - zero `E_total`/`P_peak`/`P_surge` occurrences), enforces a non-clickable `cursor-default` topology status badge in `TopBar`, and standardizes equipment/location selectors on `Plus Jakarta Sans` + `tabular-nums`.
-- **Anti-Building-Penetration Camera, Damped 24h Lighting & Utility Performance (`CameraRig.tsx`, `solarLighting.ts`):**
-  - Keeps `resolveCameraBuildingCollision` active across all 5 scenarios, `THREE.MathUtils.damp` 24-hour solar/moon transitions, `SCEN_UTILITY` running at `72` draw calls (`< 80`), and `37/37` Vitest tests passing.
+- **Auto-Generate Single Line Diagram / SLD Standar IEC 60617 & PUIL (`SingleLineDiagramModal.tsx`):**
+  - Dynamically renders an engineering SLD directly from active `useSolarStore` state with **2 automatic layout modes**: `<= 4 String` (individual strings with `+`/`-` polarity, MC4 connectors, and dual-pole DC fuses) and `> 4 String` (IEC equivalent group notation `N String x M Seri`, cold `Voc`, total `Isc`, Combiner Box count, and per-MPPT allocation).
+  - Includes `SPD DC Type 2`, `MCB/Isolator DC 1.25x`, `Anti-Islanding IEC 62116`, Battery Breaker + `BMS CAN-Bus` communication line, AC MDP (`MCCB/MCB AC`, `SPD AC`, `kWh Exim/CT`), green-yellow **Equipotential Bonding PE path** to `Earth Pit <= 5 Ohm`, an engineering **Title Block (Kop Gambar)**, and **Download SVG / PNG** export.
+- **BPVP Electrical Validation Rules & TKDN Badges (`electricalValidator.ts`, `catalog.ts`, `EquipmentSelectors.tsx`):**
+  - Exposes `dcMcbRatingA` (`Math.ceil(1.25 * Isc)` / `MCB DC 1,25x`) and `inverterToPvRatio` in the `Audit & 24j` inspector, plus 4 non-breaking Indonesian engineering checks: `WARN_DC_CABLE_AMPACITY`, `WARN_ONGRID_RATIO` (`0.9-1.25x` ideal), `WARN_PWM_OVERSIZED` (`> 250 Wp` or `Vmp > 22 V`), and `INFO_TILT_LOW` (`< 10 deg` tropical self-cleaning).
+  - Displays `TKDN xx%` badges (`42.5%` - `52.1%`) and APAMSI local manufacturer metadata across 6 Indonesian PV modules.
+- **BOM Grounding `<= 5 Ohm` & Monitoring Package (`bomGenerator.ts`, `excelExporter.ts`, `LeftConfigDrawer.tsx`):**
+  - Adds PUIL grounding hardware (`BOS-GND-ROD`, `BOS-CBL-GND`, `BOS-GND-PIT`), MC4 pairs (`BOS-MC4-PAIR`), and an interactive **Paket Monitoring & Sensor** toggle (`includeMonitoring`, auto-enabled on `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) adding Data Logger / Smart Meter (`BOS-MON-LOGGER`) and Pyranometer (`BOS-MON-PYRANO`) with active 5-sheet Excel formulas.
+- **4-Category Education Panel + K3 & Two-Layer BPVP Accordion (`RightInspectorDrawer.tsx`, `educationContent.ts`, `ComponentDiagrams.tsx`):**
+  - Replaces the flat chip wall with **4 clean categories** (`Array & Struktur`, `Daya & Penyimpanan`, `Proteksi & Grounding`, `K3 & Lapangan`) covering **23 topics** (including 4 BPVP K3 & field topics: Class E/G helmet PPE, 4:1 ladder & body harness, Earth Tester & DC Clamp Meter, and K3/LOTO commissioning checklist) with a 2-layer main summary + expandable BPVP formula/material accordion.
+- **3D CAD Viewport v1.0.0 Upgrades (`PVArrayInstanced.tsx`, `mountingGeometries.ts`, `PowerCableFlow.tsx`, `ComponentFocusBeacon.tsx`):**
+  - **X-Ray Panel Mode (`X-Ray Panel`):** Switches PV glass to `0.28` opacity and hides backsheet geometry to reveal IP68 junction boxes, rails, clamps, under-array series jumper cables + MC4 connectors, and parallel string homeruns.
+  - **Green-Yellow 3D Grounding Path & Inspection Pit:** Routes IEC/PUIL green-yellow PE bonding cables from PV frames/rails through Combiner Box, Inverter, Battery chassis, and BOS MEB busbar to the copper ground rod / concrete inspection pit (plus 20 kV transformer bonding in `SCEN_UTILITY`).
+  - **BPVP Ground-Mount Concrete Foundation:** Multi-tier concrete pedestal (`48x48 cm` plinth, `42x42 cm` block), galvanized `24x24 cm` steel base plate, 2 gussets, and 4x M16 anchor bolts with washers and hex nuts.
+  - **CAD Arrow Pin (`ComponentFocusBeacon.tsx`):** Replaces flat focus rings with a depth-piercing (`depthTest: false`) anchor halo, pulsing cone arrowhead, and angled leader line (`0` draw calls when idle; `SCEN_UTILITY` verified at `74-77` draw calls `< 80`).
 
 ---
 
@@ -91,19 +105,19 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
   - **Perumahan (`SCEN_CLUSTER`):** 15 - 60 kWp 7-house microgrid cluster with road corridor, sidewalk PJU street lamps, and central Power House.
   - **Gedung Kantor (`SCEN_OFFICE`):** 20 - 150 kWp 3-story concrete flat-roof building with parapet walls, HVAC chillers, and ballasted tilt racks.
   - **Industri / Pabrik (`SCEN_INDUSTRY`):** 150 kWp - 1 MWp wide-span standing-seam roof with skylights, walkways, and MDP room.
-  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles, `InstancedMesh` optimization (`72` draw calls measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
+  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles on concrete pedestals, `InstancedMesh` optimization (`74-77` draw calls measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
 - **Real Indonesian Component Catalog (`src/data/catalog.ts`)**
-  - **12 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial).
+  - **12 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial, including 6 APAMSI/TKDN-certified Indonesian modules `42.5%` - `52.1%`).
   - **34 Inverters** (3 kW - 500 kW across 15 On-Grid, 12 Hybrid, and 7 Off-Grid topologies, 1-phase & 3-phase).
   - **6 Solar Charge Controllers** (MPPT & PWM).
   - **8 Battery Models** (2.4 kWh VRLA Gel up to 102.4 kWh LiFePO4 racks).
   - **44 Categorized Appliance Presets** (`src/data/appliances.ts`) across Residential, Office/Commercial, and Industrial categories, plus custom appliance entry.
-- **Pure TypeScript IEC/SNI Engine (`src/engine/`)**
-  - Cold `Voc` overvoltage checks (`15 C`), hot `Vmp` MPPT window checks, `1.25x Isc` overcurrent checks, Inverter Loading Ratio (`ILR`), DC/AC voltage drop calculation (`4/6/10/16 mm2`), structural mounting geometry (`4.2 m` rails, `Smax = 1.20 m` anchor spacing), and 24-hour solar irradiance simulation (`-6.2 deg` latitude).
-- **Interactive 19-Component Education & Macro 3D Focus**
-  - Custom monochrome+accent SVG technical diagrams (`src/components/ui/ComponentDiagrams.tsx`) for all 19 solar and BOS components, paired with macro 3D camera zoom (`CameraRig.tsx`) and `ComponentFocusBeacon.tsx`.
+- **Pure TypeScript IEC/SNI/PUIL Engine & Auto-Generate SLD (`src/engine/`, `SingleLineDiagramModal.tsx`)**
+  - Cold `Voc` overvoltage checks (`15 C`), hot `Vmp` MPPT window checks, `1.25x Isc` overcurrent & `dcMcbRatingA` sizing, Inverter Loading Ratio (`0.9-1.25x` On-Grid check), PWM oversizing check (`> 250 Wp`), low-tilt tropical self-cleaning info (`< 10 deg`), DC/AC cable ampacity & voltage drop calculation, structural mounting geometry (`4.2 m` rails, `Smax = 1.20 m` anchor spacing), 24-hour irradiance simulation (`-6.2 deg` latitude), and dynamic IEC 60617 / PUIL SLD generation with SVG/PNG export.
+- **Interactive 23-Topic Education (4 Categories + K3) & Macro 3D Focus**
+  - Custom monochrome+accent SVG technical diagrams (`src/components/ui/ComponentDiagrams.tsx`) organized into 4 categories (`Array & Struktur`, `Daya & Penyimpanan`, `Proteksi & Grounding`, `K3 & Lapangan`) with 2-layer BPVP technical accordions, paired with macro 3D camera zoom (`CameraRig.tsx`) and CAD Arrow Pin (`ComponentFocusBeacon.tsx`).
 - **Monochrome 5-Sheet Excel RAB Export (`src/utils/excelExporter.ts`)**
-  - Generates styled `.xlsx` workbooks (`xlsx-js-style`) with `Calibri 12` typography, active Excel formulas, inline editable unit prices (`customUnitPrices`), and `.solarproj.json` project save/load (`projectSerializer.ts`).
+  - Generates styled `.xlsx` workbooks (`xlsx-js-style`) with `Calibri 12` typography, active Excel formulas, grounding `<= 5 Ohm` & optional monitoring/sensor BOS items, inline editable unit prices (`customUnitPrices`), and `.solarproj.json` project save/load (`projectSerializer.ts`).
 
 ---
 
@@ -114,7 +128,7 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 | **UI & Styling** | React `18.3.1`, TypeScript `5.7.2`, Tailwind CSS `3.4.17`, Framer Motion `11.15.0`, Lucide Icons |
 | **3D WebGL Engine** | Three.js `0.170.0`, React Three Fiber `8.17.10`, `@react-three/drei`, `camera-controls` |
 | **State & Charts** | Zustand `5.0.2`, Recharts `2.15.0` |
-| **Reporting & Testing** | SheetJS (`xlsx` / `xlsx-js-style`), Vitest `2.1.8` (`37/37` unit tests) |
+| **Reporting & Testing** | SheetJS (`xlsx` / `xlsx-js-style`), Vitest `2.1.8` (`42/42` unit tests) |
 
 ---
 
@@ -125,7 +139,7 @@ solarsim-3d-cad/
 ├── docs/
 │   ├── archive/
 │   │   └── qa/                             # Archived historical QA reports & legacy snapshots
-│   ├── screenshots/                        # Latest verified visual previews (v0.7.0-beta)
+│   ├── screenshots/                        # Verified visual previews (v1.0.0 Official Release)
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
@@ -138,7 +152,7 @@ solarsim-3d-cad/
 │   ├── components/
 │   │   ├── canvas/                         # R3F viewport, camera, sun/moon lighting, cables & 5 scenes
 │   │   │   └── components3d/               # 19 procedural 3D CAD & InstancedMesh components
-│   │   └── ui/                             # Guided wizard, HOMER selectors, onboarding tour, CAD drawers & HUD
+│   │   └── ui/                             # Guided wizard, SLD IEC modal, HOMER selectors, 4-category education & HUD
 │   ├── data/                               # Catalog, 44 appliance presets & 5 scenario presets
 │   ├── engine/                             # Pure TS IEC/SNI sizing, irradiance, mounting & BOM engine
 │   ├── store/                              # Zustand global state & real-time simulation sync
@@ -176,7 +190,7 @@ solarsim-3d-cad/
    npm run dev:simulation
    ```
 
-4. **Run TypeScript check & unit tests (`37/37` tests):**
+4. **Run TypeScript check & unit tests (`42/42` tests):**
    ```bash
    npm run typecheck
    npm run test
@@ -200,5 +214,5 @@ solarsim-3d-cad/
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v0.7.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Official Release <code>v1.0.0</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

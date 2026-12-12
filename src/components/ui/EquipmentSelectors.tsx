@@ -128,6 +128,14 @@ export function PvModuleSelector({
               <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
                 {selectedPv.cellType}
               </span>
+              {typeof selectedPv.tkdnPct === 'number' && (
+                <span
+                  title={selectedPv.localManufacturer ?? 'Referensi TKDN Dalam Negeri'}
+                  className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#059669] tabular-nums dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                >
+                  TKDN {selectedPv.tkdnPct}%
+                </span>
+              )}
             </div>
             <p className="mt-1.5 truncate text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
               {selectedPv.brand} {selectedPv.model}
@@ -261,9 +269,23 @@ export function PvModuleSelector({
                   {compact ? (
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="min-w-0 truncate text-xs font-semibold">
-                          {pv.brand} {pv.model}
-                        </p>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <p className="min-w-0 truncate text-xs font-semibold">
+                            {pv.brand} {pv.model}
+                          </p>
+                          {typeof pv.tkdnPct === 'number' && (
+                            <span
+                              title={pv.localManufacturer ?? 'Referensi TKDN Dalam Negeri'}
+                              className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-bold tabular-nums ${
+                                active
+                                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 dark:border-emerald-700/40 dark:bg-emerald-100 dark:text-emerald-900'
+                                  : 'border-emerald-300 bg-emerald-50 text-[#059669] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              }`}
+                            >
+                              TKDN {pv.tkdnPct}%
+                            </span>
+                          )}
+                        </div>
                         {active && (
                           <Check
                             className="mt-0.5 h-3.5 w-3.5 shrink-0"
@@ -305,6 +327,18 @@ export function PvModuleSelector({
                           <span className="truncate text-xs font-semibold">
                             {pv.brand} {pv.model}
                           </span>
+                          {typeof pv.tkdnPct === 'number' && (
+                            <span
+                              title={pv.localManufacturer ?? 'Referensi TKDN Dalam Negeri'}
+                              className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-bold tabular-nums ${
+                                active
+                                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 dark:border-emerald-700/40 dark:bg-emerald-100 dark:text-emerald-900'
+                                  : 'border-emerald-300 bg-emerald-50 text-[#059669] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              }`}
+                            >
+                              TKDN {pv.tkdnPct}%
+                            </span>
+                          )}
                         </div>
                         <p
                           className={`mt-0.5 truncate text-[10px] ${

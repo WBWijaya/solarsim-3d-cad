@@ -129,6 +129,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 21.3,
       priceIdr: 1320000,
       glbModelPath: '/models/pv/pv_panel_450wp.glb',
+      tkdnPct: 42.5,
+      localManufacturer: 'PT Len Industri (Ref. APAMSI)',
     },
     {
       id: 'pv_longi_450',
@@ -152,6 +154,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 20.8,
       priceIdr: 1450000,
       glbModelPath: '/models/pv/pv_panel_450wp.glb',
+      tkdnPct: 45.2,
+      localManufacturer: 'PT Surya Utama Putra (Ref. APAMSI)',
     },
     {
       id: 'pv_jinko_450_topcon',
@@ -244,6 +248,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 28.6,
       priceIdr: 1750000,
       glbModelPath: '/models/pv/pv_panel_550wp.glb',
+      tkdnPct: 48.6,
+      localManufacturer: 'PT Sky Energy Indonesia (Ref. APAMSI)',
     },
     {
       id: 'pv_canadian_550',
@@ -267,6 +273,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 32.3,
       priceIdr: 1820000,
       glbModelPath: '/models/pv/pv_panel_550wp.glb',
+      tkdnPct: 50.4,
+      localManufacturer: 'PT Trina Mas Agra Indonesia (Ref. APAMSI)',
     },
     {
       id: 'pv_jinko_580',
@@ -290,6 +298,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 32.0,
       priceIdr: 1980000,
       glbModelPath: '/models/pv/pv_panel_580wp.glb',
+      tkdnPct: 44.8,
+      localManufacturer: 'PT Trina Mas Agra Indonesia (Ref. APAMSI)',
     },
     {
       id: 'pv_longi_600_perc_bifacial',
@@ -359,6 +369,8 @@ export const SOLAR_CATALOG: SolarCatalog = {
       weightKg: 38.7,
       priceIdr: 2350000,
       glbModelPath: '/models/pv/pv_panel_650wp.glb',
+      tkdnPct: 52.1,
+      localManufacturer: 'PT Trina Mas Agra Indonesia (Ref. APAMSI)',
     },
     {
       id: 'pv_trina_700',

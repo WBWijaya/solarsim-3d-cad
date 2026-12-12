@@ -2,6 +2,7 @@ import type {
   MountingAnchorPoint,
   MountingGeometryResult,
   PVModuleSpec,
+  ValidationIssue,
 } from '../types/solar';
 
 export const MID_CLAMP_GAP_M = 0.02;
@@ -9,6 +10,8 @@ export const RAIL_END_OVERHANG_EACH_SIDE_M = 0.05;
 export const STANDARD_RAIL_BAR_LENGTH_M = 4.2;
 export const MAX_ANCHOR_SPAN_M = 1.2;
 export const RAIL_END_INSET_EACH_SIDE_M = 0.1;
+export const MIN_TROPICAL_SELF_CLEANING_TILT_DEG = 10;
+export const RECOMMENDED_TROPICAL_TILT_MAX_DEG = 15;
 
 export interface MountingGeometryInput {
   rows: number;
@@ -124,5 +127,29 @@ export function calculateMountingGeometry(
     groundingLugs,
     mc4Pairs,
     anchorPoints,
+  };
+}
+
+/**
+ * Evaluasi sudut kemiringan efektif panel surya terhadap standar iklim tropis BPVP.
+ * Sudut < 10 derajat berisiko menimbulkan genangan air dan penumpukan debu.
+ */
+export function evaluatePvTiltIssue(pvTiltDeg: number): ValidationIssue | null {
+  if (
+    !Number.isFinite(pvTiltDeg) ||
+    pvTiltDeg >= MIN_TROPICAL_SELF_CLEANING_TILT_DEG
+  ) {
+    return null;
+  }
+
+  const roundedTilt = Math.round(pvTiltDeg * 10) / 10;
+  return {
+    id: 'issue-tilt-low',
+    severity: 'INFO',
+    code: 'INFO_TILT_LOW',
+    componentId: 'pv_module',
+    title: 'Kemiringan Panel Surya Kurang dari 10 Derajat',
+    message: `Sudut kemiringan efektif panel saat ini (${roundedTilt} derajat) berada di bawah 10 derajat. Di iklim tropis, kemiringan terlalu landai berisiko menimbulkan genangan air hujan dan penumpukan debu pada tepi bingkai panel.`,
+    recommendation: `Atur kemiringan panel minimal ${MIN_TROPICAL_SELF_CLEANING_TILT_DEG} - ${RECOMMENDED_TROPICAL_TILT_MAX_DEG} derajat agar air hujan dapat mengalir lancar dan membersihkan permukaan kaca secara alami (self-cleaning).`,
   };
 }

@@ -25,8 +25,8 @@ npm run dev:simulation
 | `Environments3D.tsx` | 5 architectural environments (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) with day/night window emission and PJU street lights |
 | `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), 3D Sun sphere + halo + solar arc, and directional shadow casting |
 | `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), anti-building-penetration collision (`resolveCameraBuildingCollision`), plus macro zoom (`getComponentFocusPose`) down to `0.32 m` |
-| `ComponentFocusBeacon.tsx` | Animated 3D target reticle and highlight ring when inspecting any of the 19 educational components |
-| `PowerCableFlow.tsx` | Physical 3D cable routing & semantic energy flow tubes (PV string conduits, drip loops, MC4 drops, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
+| `ComponentFocusBeacon.tsx` | Depth-piercing CAD Arrow Pin (`depthTest: false` anchor halo, pulsing cone arrowhead, and angled leader line) with `0` idle draw calls |
+| `PowerCableFlow.tsx` | Physical 3D cable routing & semantic energy flow tubes (PV string conduits, drip loops, under-array X-Ray series jumpers + MC4 & parallel homeruns, green-yellow PE grounding cable + earth pit box, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
 | `sceneLayout.ts` | Parametric placement coordinates, roof slope decoupling (`roofTiltDeg` vs `pvTiltDeg`), and BOS equipment room layout |
 | `textures.ts` | Procedural `CanvasTexture` generators for solar cells, galvanized steel, concrete, asphalt, and metallic equipment markings |
 
@@ -34,10 +34,10 @@ npm run dev:simulation
 
 ## Procedural CAD Components (`src/components/canvas/components3d/`)
 
-All 19 educational components are rendered procedurally in 3D with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
+All 19 physical 3D CAD components (plus 4 BPVP K3 & field education topics in the 4-category inspector) are rendered with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
 
-- `PVArrayInstanced.tsx` - Instanced PV module array, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
-- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners and clamps to keep `SCEN_UTILITY` draw calls under `80` (`72` measured draw calls).
+- `PVArrayInstanced.tsx` - Instanced PV module array with **X-Ray Panel** transparent cell mode (`0.28` opacity, hidden backsheet) revealing IP68 junction boxes and under-array wiring, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
+- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners, clamps, and the BPVP **Ground-Mount concrete pedestal foundation** (`48x48 cm` plinth, `42x42 cm` block, `24x24 cm` galvanized base plate, 2 gussets, and 4x M16 anchor bolts) keeping `SCEN_UTILITY` draw calls under `80` (`74` normal, `75` X-Ray, `77` X-Ray + CAD Arrow Pin measured).
 - `DCCombinerBox3D.tsx` - IP65 enclosure with hinged lid (exploded view), DC fuse holders, DC SPD Type 2, and DC MCB.
 - `SCCMppt3D.tsx` - MPPT / PWM Solar Charge Controller with heatsink fins and terminal busbars.
 - `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with removable front cover, internal PCB/toroid/capacitor detail, and status indicators.
@@ -54,10 +54,10 @@ All 19 educational components are rendered procedurally in 3D with named hierarc
 | `SCEN_CLUSTER` | Perumahan (15 - 60 kWp) | `PITCHED_TILE` | 7-house cluster along asphalt road and sidewalk corridor, 7 PJU street lamps, central Power House |
 | `SCEN_OFFICE` | Gedung Kantor (20 - 150 kWp) | `FLAT_CONCRETE` | 3-story office building, rooftop parapet, lobby atrium, HVAC chillers, ballasted tilt racks |
 | `SCEN_INDUSTRY` | Industri / Pabrik (150 kWp - 1 MWp) | `STANDING_SEAM` | Wide-span warehouse roof, skylights, maintenance walkway, standing seam clamps, MDP room |
-| `SCEN_UTILITY` | Pembangkit PLTS (> 1 MWp) | `GROUND_MOUNT` | Fenced solar farm, grounded galvanized steel piles, 20 kV transformer + SUTM gantry, optional single-axis tracker |
+| `SCEN_UTILITY` | Pembangkit PLTS (> 1 MWp) | `GROUND_MOUNT` | Fenced solar farm, concrete pedestal foundations with M16 anchor bolts, green-yellow PE grounding, 20 kV transformer + SUTM gantry, optional single-axis tracker |
 
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v0.7.0-beta</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Official Release <code>v1.0.0</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

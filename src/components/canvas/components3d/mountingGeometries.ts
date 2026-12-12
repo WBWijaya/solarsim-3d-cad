@@ -30,6 +30,45 @@ function mergePartGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometr
 }
 
 /**
+ * Menggabungkan beberapa BufferGeometry dengan warna vertex per bagian (vertexColors: true)
+ * agar komponen multi-material (mis. Pondasi Beton + Pelat Dasar Baja + Baut Angkur Stainless)
+ * tetap merender hanya dalam 1 draw call InstancedMesh.
+ */
+function mergeColoredPartGeometries(
+  parts: Array<{ geo: THREE.BufferGeometry; color: string }>,
+): THREE.BufferGeometry {
+  const normalized = parts.map(({ geo: raw, color }) => {
+    const g = raw.index ? raw.toNonIndexed() : raw.clone();
+    if (!g.getAttribute('normal')) {
+      g.computeVertexNormals();
+    }
+    if (g.getAttribute('uv')) {
+      g.deleteAttribute('uv');
+    }
+    const posAttr = g.getAttribute('position');
+    const c = new THREE.Color(color);
+    const colors = new Float32Array(posAttr.count * 3);
+    for (let i = 0; i < posAttr.count; i++) {
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    raw.dispose();
+    return g;
+  });
+
+  const merged = mergeGeometries(normalized, false);
+  normalized.forEach((g) => g.dispose());
+
+  if (!merged) {
+    return new THREE.BoxGeometry(0.4, 0.4, 0.3);
+  }
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/**
  * 1. L-FEET (Aluminium 6005-T5 berbentuk huruf L nyata + EPDM pad + kepala baut lag screw + baut T-bolt rel)
  * Koordinat lokal: alas menapak z = 0, naik hingga z = 0.082m.
  */
@@ -214,6 +253,69 @@ export function createGroundPileGeometry(): THREE.BufferGeometry {
 }
 
 /**
+ * 5B. PONDASI BETON GROUND-MOUNT BPVP (Blok Beton >= 42x42 cm + Plinth + Pelat Dasar Baja + 4 Baut Angkur M16)
+ * Koordinat lokal: alas menapak tanah z = 0, blok beton menonjol hingga z = 0.34m,
+ * pelat dasar baja galvanis (base plate) di z = 0.34..0.36m lengkap dengan gusset & 4 baut angkur stainless.
+ * Memakai vertexColors agar seluruh detail (beton + baja + baut) cukup 1 draw call InstancedMesh.
+ */
+export function createGroundFoundationPedestalGeometry(): THREE.BufferGeometry {
+  const parts: Array<{ geo: THREE.BufferGeometry; color: string }> = [];
+
+  // 1. Plinth dasar pondasi beton tertanam di permukaan kerikil (48x48 cm, z = 0..0.08m)
+  const lowerPlinth = new THREE.BoxGeometry(0.48, 0.48, 0.08);
+  lowerPlinth.translate(0, 0, 0.04);
+  parts.push({ geo: lowerPlinth, color: '#8d8d95' });
+
+  // 2. Blok pedestal beton utama proporsional BPVP (42x42 cm, z = 0.08..0.30m)
+  const mainBlock = new THREE.BoxGeometry(0.42, 0.42, 0.22);
+  mainBlock.translate(0, 0, 0.19);
+  parts.push({ geo: mainBlock, color: '#a8a8b0' });
+
+  // 3. Undakan chamfer / grouting crown atas beton (36x36 cm, z = 0.30..0.34m)
+  const crown = new THREE.BoxGeometry(0.36, 0.36, 0.04);
+  crown.translate(0, 0, 0.32);
+  parts.push({ geo: crown, color: '#b8b8c0' });
+
+  // 4. Pelat dasar baja galvanis (Steel Base Plate 24x24 cm, tebal 20mm, z = 0.34..0.36m)
+  const basePlate = new THREE.BoxGeometry(0.24, 0.24, 0.02);
+  basePlate.translate(0, 0, 0.35);
+  parts.push({ geo: basePlate, color: '#52525b' });
+
+  // 5. 2 Pelat pengaku vertikal (gusset stiffeners) mengapit pangkal H-Beam (z = 0.36..0.44m)
+  for (const gx of [-0.068, 0.068]) {
+    const gusset = new THREE.BoxGeometry(0.014, 0.11, 0.08);
+    gusset.translate(gx, 0, 0.4);
+    parts.push({ geo: gusset, color: '#64748b' });
+  }
+
+  // 6. 4 Baut angkur M16 (Anchor Bolts: washer + mur hex + ujung ulir menonjol di 4 sudut pelat dasar)
+  const boltOffsets: Array<[number, number]> = [
+    [-0.086, -0.086],
+    [0.086, -0.086],
+    [-0.086, 0.086],
+    [0.086, 0.086],
+  ];
+  for (const [bx, by] of boltOffsets) {
+    const washer = new THREE.CylinderGeometry(0.019, 0.019, 0.006, 8);
+    washer.rotateX(Math.PI / 2);
+    washer.translate(bx, by, 0.363);
+    parts.push({ geo: washer, color: '#d4d4d8' });
+
+    const hexNut = new THREE.CylinderGeometry(0.014, 0.014, 0.016, 6);
+    hexNut.rotateX(Math.PI / 2);
+    hexNut.translate(bx, by, 0.374);
+    parts.push({ geo: hexNut, color: '#e4e4e7' });
+
+    const studTop = new THREE.CylinderGeometry(0.0085, 0.0085, 0.022, 8);
+    studTop.rotateX(Math.PI / 2);
+    studTop.translate(bx, by, 0.391);
+    parts.push({ geo: studTop, color: '#cbd5e1' });
+  }
+
+  return mergeColoredPartGeometries(parts);
+}
+
+/**
  * 6. ALUMINUM RAIL 40x40 T-SLOT (Profil ekstrusi rel aluminium dengan alur T-slot atas & samping)
  * Memanjang di sumbu X sepanjang `railLengthM`, penampang 44mm x 44mm berpusat di (0, 0, 0).
  */
@@ -387,6 +489,7 @@ export function createPvHollowFrameGeometry(
   panelW: number,
   panelL: number,
   panelT: number,
+  includeBacksheet = true,
 ): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const rim = 0.022;
@@ -410,15 +513,25 @@ export function createPvHollowFrameGeometry(
   botBar.translate(0, -panelL / 2 + rim / 2, 0);
   parts.push(botBar);
 
-  // Pelat backsheet belakang (di sisi -Z, berjarak penuh ~panelT*0.75 di bawah muka kaca -> 0% z-fighting)
-  const backsheet = new THREE.BoxGeometry(innerW, Math.max(0.1, panelL - rim * 2), 0.004);
-  backsheet.translate(0, 0, -panelT / 2 + 0.005);
-  parts.push(backsheet);
+  // Pelat backsheet belakang (disembunyikan saat Mode X-Ray aktif agar rail, clamp & kabel di bawah panel terlihat)
+  if (includeBacksheet) {
+    const backsheet = new THREE.BoxGeometry(innerW, Math.max(0.1, panelL - rim * 2), 0.004);
+    backsheet.translate(0, 0, -panelT / 2 + 0.005);
+    parts.push(backsheet);
+  }
 
-  // Junction Box IP68 belakang modul PV (terlihat nyata dari bawah/belakang saat inspeksi atau ground mount!)
-  const jbox = new THREE.BoxGeometry(0.11, 0.13, 0.024);
-  jbox.translate(0, panelL * 0.28, -panelT / 2 - 0.01);
+  // Junction Box IP68 belakang modul PV + 2 gland keluar kabel (+) & (-)
+  const jboxY = panelL * 0.28;
+  const jboxZ = -panelT / 2 - 0.012;
+  const jbox = new THREE.BoxGeometry(0.11, 0.13, 0.026);
+  jbox.translate(0, jboxY, jboxZ);
   parts.push(jbox);
+
+  for (const gx of [-0.032, 0.032]) {
+    const gland = new THREE.CylinderGeometry(0.009, 0.009, 0.026, 8);
+    gland.translate(gx, jboxY - 0.074, jboxZ);
+    parts.push(gland);
+  }
 
   return mergePartGeometries(parts);
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -6,9 +6,11 @@ import {
   AlertTriangle,
   BookOpen,
   Box,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Compass,
   Info,
   Power,
   ShieldCheck,
@@ -28,7 +30,15 @@ import {
   YAxis,
 } from 'recharts';
 import { SOLAR_CATALOG } from '@/data/catalog';
+import type { ComponentEducationEntry } from '@/types/solar';
 import { ComponentDiagram } from './ComponentDiagrams';
+import {
+  EDUCATION_CATEGORIES,
+  EDUCATION_RICH_META,
+  K3_EDUCATION_ENTRIES,
+  getCategoryForEntry,
+  type EducationCategoryId,
+} from './educationContent';
 import {
   useSolarStore,
   type BreakerId,
@@ -218,6 +228,7 @@ export function RightInspectorDrawer({
   const [sheetExpanded, setSheetExpanded] = useState(false);
 
   const themeMode = useSolarStore((s) => s.themeMode);
+  const topology = useSolarStore((s) => s.topology);
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
   const explodedTargets = useSolarStore((s) => s.explodedTargets);
@@ -231,21 +242,66 @@ export function RightInspectorDrawer({
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
   const applyAutoSizing = useSolarStore((s) => s.applyAutoSizing);
 
-  const educationEntries = useMemo(
-    () => Object.values(SOLAR_CATALOG.education),
+  const allEducationMap = useMemo<Record<string, ComponentEducationEntry>>(
+    () => ({
+      ...SOLAR_CATALOG.education,
+      ...K3_EDUCATION_ENTRIES,
+    }),
     [],
   );
   const educationKeys = useMemo(
-    () => Object.keys(SOLAR_CATALOG.education),
-    [],
+    () => Object.keys(allEducationMap),
+    [allEducationMap],
   );
 
-  const resolvedEduKey = useMemo(
-    () => resolveEducationKey(selectedComponent3D, educationKeys),
-    [selectedComponent3D, educationKeys],
+  const [localEduId, setLocalEduId] = useState<string>(() =>
+    resolveEducationKey(selectedComponent3D, Object.keys(allEducationMap)),
   );
+
+  useEffect(() => {
+    if (selectedComponent3D) {
+      setLocalEduId(resolveEducationKey(selectedComponent3D, educationKeys));
+    }
+  }, [selectedComponent3D, educationKeys]);
+
   const activeEdu =
-    SOLAR_CATALOG.education[resolvedEduKey] ?? educationEntries[0];
+    allEducationMap[localEduId] ??
+    allEducationMap.pv_module ??
+    Object.values(allEducationMap)[0];
+  const activeCategoryId: EducationCategoryId = getCategoryForEntry(activeEdu.id);
+  const activeCategory =
+    EDUCATION_CATEGORIES.find((c) => c.id === activeCategoryId) ??
+    EDUCATION_CATEGORIES[0];
+  const activeCategoryEntries = useMemo(
+    () =>
+      activeCategory.entryIds
+        .map((id) => allEducationMap[id])
+        .filter((item): item is ComponentEducationEntry => Boolean(item)),
+    [activeCategory, allEducationMap],
+  );
+  const activeRichMeta =
+    EDUCATION_RICH_META[activeEdu.id] ?? EDUCATION_RICH_META.pv_module;
+
+  const handleSelectEduEntry = (entryId: string) => {
+    setLocalEduId(entryId);
+    const meta = EDUCATION_RICH_META[entryId];
+    if (meta?.has3DPose) {
+      setSelectedComponent3D(entryId);
+    } else {
+      setSelectedComponent3D(null);
+    }
+  };
+
+  const handleSelectEduCategory = (catId: EducationCategoryId) => {
+    const cat = EDUCATION_CATEGORIES.find((c) => c.id === catId);
+    if (!cat || cat.entryIds.length === 0) return;
+    if (cat.entryIds.includes(activeEdu.id)) return;
+    const firstId = cat.entryIds[0];
+    setLocalEduId(firstId);
+    if (!EDUCATION_RICH_META[firstId]?.has3DPose) {
+      setSelectedComponent3D(null);
+    }
+  };
 
   const allExploded = EXPLODE_TARGETS.every((item) =>
     Boolean(explodedTargets[item.id]),
@@ -382,7 +438,7 @@ export function RightInspectorDrawer({
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3"
           >
             <AnimatePresence mode="wait">
-              {/* TAB 1: EDITORIAL SPEC SHEET EDUKASI */}
+              {/* TAB 1: PANEL EDUKASI 2 LAPIS & 4 KATEGORI BPVP */}
               {activeTab === 'education' && activeEdu && (
                 <motion.div
                   key="tab-education"
@@ -390,56 +446,82 @@ export function RightInspectorDrawer({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.15 }}
-                  className="space-y-4"
+                  className="space-y-3.5"
                 >
-                  {/* Quick Selector 19 Komponen */}
-                  <div>
-                    <label
-                      htmlFor="edu-component-select"
-                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  {/* 4 Kategori Rapi + Pemilih Item Terkategori */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Ensiklopedia & Materi BPVP
+                      </span>
+                      <span className="font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                        {educationKeys.length} Topik
+                      </span>
+                    </div>
+
+                    <div
+                      role="tablist"
+                      aria-label="Kategori edukasi komponen"
+                      className="grid grid-cols-2 gap-1"
                     >
-                      Ensiklopedia ({educationEntries.length} Komponen)
-                    </label>
+                      {EDUCATION_CATEGORIES.map((cat) => {
+                        const isCatActive = cat.id === activeCategoryId;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={isCatActive}
+                            onClick={() => handleSelectEduCategory(cat.id)}
+                            className={`flex items-center justify-between rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                              isCatActive
+                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700'
+                            }`}
+                          >
+                            <span className="truncate">{cat.label}</span>
+                            <span
+                              className={`ml-1 rounded px-1 py-0.5 font-mono text-[9.5px] tabular-nums ${
+                                isCatActive
+                                  ? 'bg-white/20 text-white dark:bg-zinc-900/20 dark:text-zinc-950'
+                                  : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                              }`}
+                            >
+                              {cat.entryIds.length}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     <select
                       id="edu-component-select"
-                      value={resolvedEduKey}
-                      onChange={(e) => setSelectedComponent3D(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
+                      aria-label={`Pilih topik dalam kategori ${activeCategory.label}`}
+                      value={activeEdu.id}
+                      onChange={(e) => handleSelectEduEntry(e.target.value)}
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs font-medium text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
                     >
-                      {educationEntries.map((entry) => (
+                      {activeCategoryEntries.map((entry) => (
                         <option key={entry.id} value={entry.id}>
                           {entry.name}
                         </option>
                       ))}
                     </select>
-
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {educationEntries.map((entry) => {
-                        const isSelected = entry.id === resolvedEduKey;
-                        return (
-                          <button
-                            key={entry.id}
-                            type="button"
-                            onClick={() => setSelectedComponent3D(entry.id)}
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                              isSelected
-                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                                : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                            }`}
-                          >
-                            {entry.name}
-                          </button>
-                        );
-                      })}
-                    </div>
                   </div>
 
-                  {/* Editorial Spec Sheet Header */}
+                  {/* LAPIS UTAMA: Fungsi Inti, 3 Angka Kunci, Diagram, Fokus Kamera 3D */}
                   <article className="space-y-3 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
                     <div>
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        {activeEdu.category}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          {activeCategory.label}
+                        </p>
+                        {!activeRichMeta.has3DPose && (
+                          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#D97706] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            Panduan Lapangan
+                          </span>
+                        )}
+                      </div>
                       <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#111113] dark:text-[#FAFAFA]">
                         {activeEdu.name}
                       </h2>
@@ -448,58 +530,109 @@ export function RightInspectorDrawer({
                       </p>
                     </div>
 
-                    <ComponentDiagram componentId={activeEdu.id} title={activeEdu.name} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedComponent3D(null);
-                        window.requestAnimationFrame(() => {
-                          setSelectedComponent3D(activeEdu.id);
-                        });
-                      }}
-                      className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
-                    >
-                      Fokus Kamera 3D ke Komponen Ini
-                    </button>
-                    {/* Tabel Spesifikasi Ringkas */}
-                    <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-900/60">
-                      <dl className="divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
-                        <div className="px-3 py-2">
-                          <dt className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                            Spesifikasi Kunci
-                          </dt>
-                          <dd className="mt-0.5 font-mono text-[11px] font-medium text-[#111113] tabular-nums dark:text-zinc-100">
-                            {activeEdu.keySpecsSummary}
-                          </dd>
+                    {/* 3 Angka Kunci */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {activeRichMeta.keyFigures.map((fig) => (
+                        <div
+                          key={fig.label}
+                          className="rounded-lg border border-zinc-200 bg-zinc-50/90 px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/70"
+                        >
+                          <p className="truncate text-[9.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                            {fig.label}
+                          </p>
+                          <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                            {fig.value}
+                          </p>
                         </div>
-                        <div className="px-3 py-2">
-                          <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                            <ShieldCheck
-                              className="h-3 w-3"
-                              aria-hidden="true"
-                            />
-                            Standar IEC / SNI Terkait
-                          </dt>
-                          <dd className="mt-1 flex flex-wrap gap-1">
-                            {activeEdu.relatedStandards.map((std) => (
-                              <span
-                                key={std}
-                                className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
-                              >
-                                {std}
-                              </span>
-                            ))}
-                          </dd>
-                        </div>
-                      </dl>
+                      ))}
                     </div>
 
-                    {/* Accordion Rapi (Cara Kerja, Tips, K3) */}
+                    {/* Diagram Komponen */}
+                    <ComponentDiagram componentId={activeEdu.id} title={activeEdu.name} />
+
+                    {/* Tombol Fokus Kamera 3D (hanya jika memiliki pose 3D) */}
+                    {activeRichMeta.has3DPose && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedComponent3D(null);
+                          window.requestAnimationFrame(() => {
+                            setSelectedComponent3D(activeEdu.id);
+                          });
+                        }}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                      >
+                        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Fokus Kamera 3D ke Komponen Ini</span>
+                      </button>
+                    )}
+
+                    {/* LAPIS DETAIL: Accordion Buka-Tutup (Rumus BPVP, Cara Kerja, Tips, K3) */}
                     <div className="border-t border-zinc-200 dark:border-zinc-800">
-                      <SpecAccordion title="Cara Kerja" defaultOpen>
-                        <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                          {activeEdu.howItWorks}
-                        </p>
+                      <SpecAccordion title="Rumus & Materi Teknis BPVP">
+                        <div className="space-y-2.5">
+                          {activeRichMeta.bpvpTopics.map((topic) => (
+                            <div
+                              key={topic.title}
+                              className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
+                            >
+                              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#111113] dark:text-[#FAFAFA]">
+                                <Calculator
+                                  className="h-3 w-3 shrink-0 text-[#D97706] dark:text-amber-400"
+                                  aria-hidden="true"
+                                />
+                                <span>{topic.title}</span>
+                              </p>
+                              {topic.formula && (
+                                <p className="mt-1.5 rounded border border-zinc-200 bg-white px-2 py-1 font-mono text-[10px] leading-snug text-zinc-900 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+                                  {topic.formula}
+                                </p>
+                              )}
+                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                                {topic.explanation}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </SpecAccordion>
+
+                      <SpecAccordion title="Cara Kerja & Spesifikasi">
+                        <div className="space-y-2.5">
+                          <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+                            {activeEdu.howItWorks}
+                          </p>
+                          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-900/60">
+                            <dl className="divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
+                              <div className="px-2.5 py-2">
+                                <dt className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                  Ringkasan Spesifikasi
+                                </dt>
+                                <dd className="mt-0.5 font-mono text-[10.5px] font-medium text-[#111113] tabular-nums dark:text-zinc-100">
+                                  {activeEdu.keySpecsSummary}
+                                </dd>
+                              </div>
+                              <div className="px-2.5 py-2">
+                                <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                  <ShieldCheck
+                                    className="h-3 w-3"
+                                    aria-hidden="true"
+                                  />
+                                  Standar IEC / SNI Terkait
+                                </dt>
+                                <dd className="mt-1 flex flex-wrap gap-1">
+                                  {activeEdu.relatedStandards.map((std) => (
+                                    <span
+                                      key={std}
+                                      className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
+                                    >
+                                      {std}
+                                    </span>
+                                  ))}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+                        </div>
                       </SpecAccordion>
 
                       <SpecAccordion title="Tips Pemasangan Lapangan">
@@ -714,6 +847,44 @@ export function RightInspectorDrawer({
                       <p className="font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
                         {electricalSummary.ilrRatio.toFixed(2)}x
                       </p>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        MCB DC (1,25x Isc)
+                      </p>
+                      <p className="font-mono text-xs font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                        {(
+                          electricalSummary.dcMcbRatingA ??
+                          Math.ceil(electricalSummary.iscTotalA * 1.25)
+                        )}{' '}
+                        A
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
+                      <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        Rasio Inv / PV
+                      </p>
+                      {(() => {
+                        const invPvRatio =
+                          electricalSummary.inverterToPvRatio ??
+                          (electricalSummary.ilrRatio > 0
+                            ? 1 / electricalSummary.ilrRatio
+                            : 0);
+                        const warnOnGridRatio =
+                          topology === 'ON_GRID' &&
+                          (invPvRatio < 0.9 || invPvRatio > 1.25);
+                        return (
+                          <p
+                            className={`font-mono text-xs font-bold tabular-nums ${
+                              warnOnGridRatio
+                                ? 'text-[#D97706]'
+                                : 'text-[#059669] dark:text-emerald-400'
+                            }`}
+                          >
+                            {invPvRatio.toFixed(2)}x
+                          </p>
+                        );
+                      })()}
                     </div>
                     <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-900">
                       <p className="text-[10px] text-zinc-500 dark:text-zinc-400">

@@ -182,6 +182,7 @@ export function resolveEducationKey(
 ): string {
   if (!rawId) return 'pv_module';
   if (availableKeys.includes(rawId)) return rawId;
+  if (rawId.startsWith('k3_')) return rawId;
 
   const normalized = rawId.toLowerCase();
   const aliasMap: Array<[string, string]> = [

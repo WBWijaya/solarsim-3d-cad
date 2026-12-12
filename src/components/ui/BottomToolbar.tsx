@@ -8,7 +8,9 @@ import {
   Pause,
   Play,
   RotateCw,
+  ScanEye,
   Sun,
+  Workflow,
 } from 'lucide-react';
 import { useSolarStore } from '@/store/useSolarStore';
 import {
@@ -23,11 +25,17 @@ declare global {
   }
 }
 
-export function BottomToolbar() {
+export interface BottomToolbarProps {
+  onOpenSld?: () => void;
+}
+
+export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
   const cameraPreset = useSolarStore((s) => s.cameraPreset);
   const setCameraPreset = useSolarStore((s) => s.setCameraPreset);
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
   const toggleLayerVisibility = useSolarStore((s) => s.toggleLayerVisibility);
+  const showXrayPv = useSolarStore((s) => s.showXrayPv);
+  const toggleXrayPv = useSolarStore((s) => s.toggleXrayPv);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const setTimeOfDayHours = useSolarStore((s) => s.setTimeOfDayHours);
 
@@ -331,6 +339,35 @@ export function BottomToolbar() {
             )}
           </AnimatePresence>
         </div>
+
+        {/* Tombol X-Ray Panel PV */}
+        <button
+          type="button"
+          onClick={toggleXrayPv}
+          aria-pressed={showXrayPv}
+          title="Mode X-Ray Panel PV (tembus pandang ke rail, klem & kabel bawah panel)"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+            showXrayPv
+              ? 'border-[#D97706] bg-amber-50 text-[#B45309] dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-300'
+              : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white'
+          }`}
+        >
+          <ScanEye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>X-Ray Panel</span>
+        </button>
+
+        {/* Tombol Single Line Diagram (SLD IEC 60617) */}
+        {onOpenSld && (
+          <button
+            type="button"
+            onClick={onOpenSld}
+            title="Buka Single Line Diagram (SLD) Standar IEC 60617 & PUIL"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white dark:focus-visible:ring-zinc-100"
+          >
+            <Workflow className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>SLD</span>
+          </button>
+        )}
 
         <div className="hidden h-5 w-px bg-zinc-200 sm:block dark:bg-zinc-800" />
 

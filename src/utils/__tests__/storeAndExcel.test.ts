@@ -631,7 +631,18 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
       useSolarStore.getState().setScenario(id);
       const state = useSolarStore.getState();
       expect(state.electricalSummary.auditStatus).toBe('LOLOS');
-      expect(state.validationIssues).toHaveLength(0);
+      const nonInfoIssues = state.validationIssues.filter(
+        (issue) => issue.severity !== 'INFO',
+      );
+      expect(nonInfoIssues).toHaveLength(0);
+      if (id === 'SCEN_INDUSTRY') {
+        // Atap standing seam pabrik 8 deg (< 10 deg) memicu INFO_TILT_LOW non-blocking
+        expect(state.validationIssues.map((i) => i.code)).toEqual([
+          'INFO_TILT_LOW',
+        ]);
+      } else {
+        expect(state.validationIssues).toHaveLength(0);
+      }
     }
 
     // Pemicu masalah voltase/kabel menghasilkan judul & pesan manusiawi tanpa kode backend
@@ -737,5 +748,167 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     expect(
       getProjectFilename('SCEN_OFFICE', 'Kantor_Cabang__Bandung', testDate),
     ).toBe('Kantor Cabang Bandung 2026-12-12.solarproj.json');
+  });
+
+  it('v1.0.0: menyinkronkan dcMcbRatingA, inverterToPvRatio, INFO_TILT_LOW, BOM Grounding (<= 5 Ohm) & MC4 ke Excel RAB tanpa em dash', () => {
+    useSolarStore.getState().setScenario('SCEN_HOUSE');
+    const houseState = useSolarStore.getState();
+
+    expect(houseState.electricalSummary.dcMcbRatingA).toBeGreaterThan(0);
+    expect(houseState.electricalSummary.inverterToPvRatio).toBeGreaterThan(0);
+
+    // Item BOM Grounding & Bonding <= 5 Ohm wajib tersedia
+    const gndRod = houseState.bomItems.find((i) => i.sku === 'BOS-GND-ROD');
+    const gndCable = houseState.bomItems.find((i) => i.sku === 'BOS-CBL-GND');
+    const gndPit = houseState.bomItems.find((i) => i.sku === 'BOS-GND-PIT');
+    expect(gndRod).toBeDefined();
+    expect(gndRod?.name).toContain('Ground Rod Tembaga');
+    expect(gndCable).toBeDefined();
+    expect(gndCable?.name).toContain('Hijau-Kuning');
+    expect(gndPit).toBeDefined();
+    expect(gndPit?.name).toContain('Bak Kontrol Beton');
+
+    // MC4 Male/Female Pair sinkron dengan jumlah string paralel (+ 2 cadangan)
+    useSolarStore.getState().setArrayLayout(3, 6, 3);
+    const updated = useSolarStore.getState();
+    const mc4Item = updated.bomItems.find((i) => i.sku === 'BOS-MC4-PAIR');
+    expect(mc4Item).toBeDefined();
+    expect(mc4Item?.quantity).toBe(3 * 2 + 2);
+
+    // Cek info kemiringan < 10 derajat dari store -> engine -> validationIssues
+    useSolarStore.getState().setScenario('SCEN_OFFICE');
+    useSolarStore.getState().setPvTiltDeg(5);
+    expect(
+      useSolarStore
+        .getState()
+        .validationIssues.some((i) => i.code === 'INFO_TILT_LOW'),
+    ).toBe(true);
+    useSolarStore.getState().setPvTiltDeg(12);
+    expect(
+      useSolarStore
+        .getState()
+        .validationIssues.some((i) => i.code === 'INFO_TILT_LOW'),
+    ).toBe(false);
+
+    // Verifikasi Excel 5-sheet memuat Grounding, MC4, rumus SUM akurat, dan bebas em dash (U+2014)
+    const wb = buildSolarWorkbook(updated);
+    const bomSheet = wb.Sheets[EXCEL_SHEET_NAMES.BOM];
+    const grandTotalRow = updated.bomItems.length + 2;
+    expect(bomSheet[`H${grandTotalRow}`].f).toBe(
+      `SUM(H2:H${updated.bomItems.length + 1})`,
+    );
+    expect(bomSheet[`H${grandTotalRow}`].v).toBe(
+      updated.electricalSummary.totalCapexIdr,
+    );
+
+    const bomRowsText = XLSX.utils
+      .sheet_to_json<string[]>(bomSheet, { header: 1 })
+      .flat()
+      .join(' ');
+    expect(bomRowsText).toContain('BOS-GND-ROD');
+    expect(bomRowsText).toContain('BOS-CBL-GND');
+    expect(bomRowsText).toContain('BOS-GND-PIT');
+    expect(bomRowsText).toContain('BOS-MC4-PAIR');
+
+    for (const sheetName of wb.SheetNames) {
+      const sheetText = XLSX.utils
+        .sheet_to_json<string[]>(wb.Sheets[sheetName], { header: 1 })
+        .flat()
+        .join(' ');
+      expect(sheetText).not.toContain('\u2014');
+    }
+  });
+
+  it('v1.0.0: mendukung showXrayPv, includeMonitoring (termasuk Pyranometer utilitas), dan kompatibilitas .solarproj.json lama', () => {
+    // 1. State showXrayPv toggle
+    useSolarStore.getState().setScenario('SCEN_HOUSE');
+    expect(useSolarStore.getState().showXrayPv).toBe(false);
+    useSolarStore.getState().toggleXrayPv();
+    expect(useSolarStore.getState().showXrayPv).toBe(true);
+    useSolarStore.getState().toggleXrayPv();
+    expect(useSolarStore.getState().showXrayPv).toBe(false);
+
+    // 2. includeMonitoring default false di SCEN_HOUSE, dapat diaktifkan oleh user
+    const houseBase = useSolarStore.getState();
+    expect(houseBase.includeMonitoring).toBe(false);
+    expect(
+      houseBase.bomItems.some((i) => i.sku === 'BOS-MON-LOGGER'),
+    ).toBe(false);
+    const baseCapex = houseBase.electricalSummary.totalCapexIdr;
+
+    useSolarStore.getState().setIncludeMonitoring(true);
+    const houseMon = useSolarStore.getState();
+    expect(houseMon.includeMonitoring).toBe(true);
+    expect(houseMon.bomItems.some((i) => i.sku === 'BOS-MON-LOGGER')).toBe(
+      true,
+    );
+    expect(houseMon.bomItems.some((i) => i.sku === 'BOS-MON-PYRANO')).toBe(
+      false,
+    );
+    expect(houseMon.electricalSummary.totalCapexIdr).toBeGreaterThan(baseCapex);
+
+    useSolarStore.getState().setIncludeMonitoring(false);
+    expect(useSolarStore.getState().includeMonitoring).toBe(false);
+    expect(useSolarStore.getState().electricalSummary.totalCapexIdr).toBe(
+      baseCapex,
+    );
+
+    // 3. SCEN_UTILITY otomatis menyertakan Data Logger + Pyranometer dan bisa diubah user
+    useSolarStore.getState().setScenario('SCEN_UTILITY');
+    const utilState = useSolarStore.getState();
+    expect(utilState.includeMonitoring).toBe(true);
+    expect(utilState.bomItems.some((i) => i.sku === 'BOS-MON-LOGGER')).toBe(
+      true,
+    );
+    expect(utilState.bomItems.some((i) => i.sku === 'BOS-MON-PYRANO')).toBe(
+      true,
+    );
+
+    const utilWb = buildSolarWorkbook(utilState);
+    const summaryText = XLSX.utils
+      .sheet_to_json<string[]>(utilWb.Sheets[EXCEL_SHEET_NAMES.SUMMARY], {
+        header: 1,
+      })
+      .flat()
+      .join(' ');
+    expect(summaryText).toContain('Pyranometer');
+    expect(summaryText).toContain('Rating MCB DC Minimal');
+
+    useSolarStore.getState().setIncludeMonitoring(false);
+    expect(
+      useSolarStore
+        .getState()
+        .bomItems.some((i) => i.sku === 'BOS-MON-LOGGER'),
+    ).toBe(false);
+    expect(
+      useSolarStore
+        .getState()
+        .bomItems.some((i) => i.sku === 'BOS-MON-PYRANO'),
+    ).toBe(false);
+
+    // 4. Kompatibilitas .solarproj.json lama tanpa field includeMonitoring / showXrayPv
+    useSolarStore.getState().setScenario('SCEN_HOUSE');
+    const legacyRaw = JSON.parse(
+      serializeProject(useSolarStore.getState(), 'Proyek Lama V0'),
+    ) as {
+      format: string;
+      version: number;
+      exportedAt: string;
+      projectName: string;
+      data: Record<string, unknown>;
+    };
+    delete legacyRaw.data.includeMonitoring;
+    delete legacyRaw.data.showXrayPv;
+
+    const parsedLegacy = parseProjectJson(JSON.stringify(legacyRaw));
+    expect(parsedLegacy.ok).toBe(true);
+    if (!parsedLegacy.ok) return;
+
+    useSolarStore.getState().setScenario('SCEN_UTILITY');
+    useSolarStore.getState().loadProjectData(parsedLegacy.project.data);
+    const loadedLegacy = useSolarStore.getState();
+    expect(loadedLegacy.scenarioId).toBe('SCEN_HOUSE');
+    expect(loadedLegacy.includeMonitoring).toBe(false);
+    expect(loadedLegacy.electricalSummary.totalPanels).toBe(8);
   });
 });

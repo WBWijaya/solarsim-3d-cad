@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Compass,
   FileSpreadsheet,
+  Gauge,
   Info,
   Lock,
   Minus,
@@ -193,6 +194,7 @@ export function LeftConfigDrawer({
   const stringsInParallel = useSolarStore((s) => s.stringsInParallel);
   const dcCableSizeMm2 = useSolarStore((s) => s.dcCableSizeMm2);
   const dcCableLengthM = useSolarStore((s) => s.dcCableLengthM);
+  const includeMonitoring = useSolarStore((s) => s.includeMonitoring);
 
   const electricalSummary = useSolarStore((s) => s.electricalSummary);
   const bomItems = useSolarStore((s) => s.bomItems);
@@ -221,6 +223,7 @@ export function LeftConfigDrawer({
   const setArrayDimensions = useSolarStore((s) => s.setArrayDimensions);
   const setStringsInParallel = useSolarStore((s) => s.setStringsInParallel);
   const setDcCable = useSolarStore((s) => s.setDcCable);
+  const setIncludeMonitoring = useSolarStore((s) => s.setIncludeMonitoring);
   const setBomUnitPrice = useSolarStore((s) => s.setBomUnitPrice);
   const resetCustomPrices = useSolarStore((s) => s.resetCustomPrices);
   const applyAutoSizing = useSolarStore((s) => s.applyAutoSizing);
@@ -1504,6 +1507,48 @@ export function LeftConfigDrawer({
                       }
                       className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
                     />
+                  </div>
+
+                  {/* Toggle Paket Monitoring & Sensor */}
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
+                          <Gauge
+                            className="h-3.5 w-3.5 shrink-0 text-[#0284C7]"
+                            aria-hidden="true"
+                          />
+                          <span>Paket Monitoring &amp; Sensor</span>
+                        </p>
+                        <p className="mt-0.5 text-[10.5px] leading-snug text-zinc-500 dark:text-zinc-400">
+                          Data Logger, Smart Meter &amp; CT Sensor
+                          {scenarioId === 'SCEN_UTILITY' ||
+                          electricalSummary.installedPvWp >= 200000
+                            ? ' + Pyranometer & Stasiun Cuaca'
+                            : ''}
+                          .
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={includeMonitoring}
+                        aria-label="Aktifkan Paket Monitoring dan Sensor"
+                        onClick={() => setIncludeMonitoring(!includeMonitoring)}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
+                          includeMonitoring
+                            ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                            : 'border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            includeMonitoring ? 'bg-emerald-400' : 'bg-zinc-400'
+                          }`}
+                        />
+                        <span>{includeMonitoring ? 'ON' : 'OFF'}</span>
+                      </button>
+                    </div>
                   </div>
                 </motion.div>
               )}

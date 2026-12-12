@@ -6,12 +6,27 @@ import type {
   SystemTopology,
   ValidationIssue,
 } from '../types/solar';
+import { evaluatePvTiltIssue } from './mountingGeometry';
 
 export const COPPER_RESISTIVITY_OHM_MM2_PER_M = 0.0175;
 export const DC_VDROP_LIMIT_PCT = 1.5;
 export const AC_VDROP_LIMIT_PCT = 3.0;
 export const ILR_CLIPPING_LIMIT = 1.45;
 export const BATTERY_OVERSIZE_YIELD_RATIO = 1.5;
+export const ONGRID_INV_TO_PV_IDEAL_MIN = 0.9;
+export const ONGRID_INV_TO_PV_IDEAL_MAX = 1.25;
+export const ONGRID_INV_TO_PV_WARN_MIN = 0.8;
+export const ONGRID_INV_TO_PV_WARN_MAX = 1.4;
+export const PWM_MAX_RECOMMENDED_PV_W = 250;
+export const PWM_MAX_RECOMMENDED_VMP_V = 22;
+
+/** Kuat Hantar Arus (KHA) kabel surya DC tembaga PV1-F pada suhu lingkungan tropis (A) */
+export const DC_CABLE_AMPACITY_A: Record<4 | 6 | 10 | 16, number> = {
+  4: 41,
+  6: 53,
+  10: 74,
+  16: 98,
+};
 
 const STANDARD_DC_CABLE_SIZES: ReadonlyArray<4 | 6 | 10 | 16> = [4, 6, 10, 16];
 const STANDARD_AC_CABLE_SIZES = [
@@ -43,6 +58,8 @@ export interface ElectricalValidationInput {
   irradianceWm2?: number;
   /** Profil beban untuk validasi overload & lonjakan (surge) inverter */
   loadSummary?: LoadCalculationResult;
+  /** Sudut kemiringan efektif panel surya (derajat) untuk cek self-cleaning tropis (< 10 derajat) */
+  pvTiltDeg?: number;
 }
 
 export interface ElectricalValidationOutput {
@@ -58,7 +75,9 @@ export interface ElectricalValidationOutput {
   iscTotalA: number;
   impPerMpptA: number;
   impTotalA: number;
+  dcMcbRatingA: number;
   ilrRatio: number;
+  inverterToPvRatio: number;
   dcVoltageDropPct: number;
   acVoltageDropPct: number;
   recommendedDcCableMm2: 4 | 6 | 10 | 16;
@@ -225,18 +244,23 @@ export function validateElectricalDesign(
     pvModule.vmpV *
     (1 + (pvModule.tempCoeffPmax / 100) * (tCellHotC - 25));
 
-  // 3. Arus hubung singkat (Isc x 1.25) dan Imp
+  // 3. Arus hubung singkat (Isc x 1.25), rating MCB DC, dan Imp
   const totalMppts = Math.max(1, inverter.mpptCount * inverterCount);
   const stringsPerMppt = Math.max(1, Math.ceil(stringsInParallel / totalMppts));
   const iscPerMpptA = stringsPerMppt * pvModule.iscA * 1.25;
   const iscTotalA = stringsInParallel * pvModule.iscA * 1.25;
   const impPerMpptA = stringsPerMppt * pvModule.impA;
   const impTotalA = stringsInParallel * pvModule.impA;
+  const dcProtectionCurrentA =
+    stringsPerMppt > 2 ? pvModule.iscA * 1.25 : iscPerMpptA;
+  const dcMcbRatingA = Math.ceil(dcProtectionCurrentA);
 
-  // 4. Rasio DC/AC (ILR)
+  // 4. Rasio DC/AC (ILR) & rasio daya nominal inverter terhadap kapasitas array PV
   const totalRatedAcW = inverter.ratedAcPowerW * inverterCount;
   const totalMaxSurgeW = inverter.maxSurgePowerW * inverterCount;
   const ilrRatio = totalRatedAcW > 0 ? installedPvWp / totalRatedAcW : 0;
+  const inverterToPvRatio =
+    installedPvWp > 0 ? totalRatedAcW / installedPvWp : 0;
 
   // 5. Rugi tegangan kabel DC (pada central inverter dengan >2 string/MPPT via combiner box, kabel PV1-F membawa arus per string)
   const dcStringCableCurrentA =
@@ -385,6 +409,74 @@ export function validateElectricalDesign(
       recommendation:
         'Naikkan kapasitas inverter ke kelas daya berikutnya atau kurangi jumlah panel agar rasio daya berada di kisaran ideal 1.00 - 1.35 kali.',
     });
+  } else if (topology === 'ON_GRID' && installedPvWp > 0) {
+    // Cek rasio daya inverter terhadap array PV On-Grid (standar BPVP 0.9 - 1.25x)
+    if (inverterToPvRatio < ONGRID_INV_TO_PV_WARN_MIN) {
+      issues.push({
+        id: 'issue-ongrid-ratio-low',
+        severity: 'WARNING',
+        code: 'WARN_ONGRID_RATIO',
+        componentId: 'inverter',
+        title: 'Kapasitas Inverter On-Grid Terlalu Kecil Dibanding Array Panel',
+        message: `Rasio daya nominal inverter terhadap kapasitas array panel hanya ${round2(inverterToPvRatio)} kali, di bawah rentang rekomendasi BPVP (${ONGRID_INV_TO_PV_IDEAL_MIN} - ${ONGRID_INV_TO_PV_IDEAL_MAX} kali). Inverter akan sering bekerja mendekati batas maksimumnya saat penyinaran terik.`,
+        recommendation: `Naikkan kapasitas inverter atau sesuaikan jumlah panel surya agar rasio daya inverter terhadap panel berada di kisaran ${ONGRID_INV_TO_PV_IDEAL_MIN} - ${ONGRID_INV_TO_PV_IDEAL_MAX} kali.`,
+      });
+    } else if (inverterToPvRatio > ONGRID_INV_TO_PV_WARN_MAX) {
+      issues.push({
+        id: 'issue-ongrid-ratio-high',
+        severity: 'WARNING',
+        code: 'WARN_ONGRID_RATIO',
+        componentId: 'inverter',
+        title: 'Kapasitas Inverter On-Grid Terlalu Besar Dibanding Array Panel',
+        message: `Rasio daya nominal inverter terhadap kapasitas array panel mencapai ${round2(inverterToPvRatio)} kali, jauh di atas rentang rekomendasi BPVP (${ONGRID_INV_TO_PV_IDEAL_MIN} - ${ONGRID_INV_TO_PV_IDEAL_MAX} kali). Inverter yang terlalu besar cenderung bekerja pada efisiensi lebih rendah dan biaya investasi tidak optimal.`,
+        recommendation: `Pilih inverter berkapasitas lebih kecil atau tambahkan panel surya agar rasio daya inverter terhadap panel mendekati ${ONGRID_INV_TO_PV_IDEAL_MIN} - ${ONGRID_INV_TO_PV_IDEAL_MAX} kali.`,
+      });
+    }
+  }
+
+  // Cek KHA kabel DC terhadap rating MCB/proteksi DC (1.25 x Isc sesuai IEC/BPVP)
+  const selectedDcCableAmpacityA = DC_CABLE_AMPACITY_A[input.dcCableSizeMm2];
+  if (dcMcbRatingA > selectedDcCableAmpacityA) {
+    const minSafeCableMm2 =
+      STANDARD_DC_CABLE_SIZES.find(
+        (size) => DC_CABLE_AMPACITY_A[size] >= dcMcbRatingA,
+      ) ?? 16;
+    issues.push({
+      id: 'issue-dc-cable-ampacity',
+      severity: 'WARNING',
+      code: 'WARN_DC_CABLE_AMPACITY',
+      componentId: 'dc_combiner_box',
+      title: 'Kapasitas Kabel DC Tidak Mencukupi Rating MCB DC',
+      message: `Rating minimal MCB/proteksi DC (1,25 x Isc) pada jalur ini mencapai ${dcMcbRatingA} A, melebihi kuat hantar arus (KHA) kabel DC ${input.dcCableSizeMm2} mm2 (${selectedDcCableAmpacityA} A). Kabel berisiko mengalami panas berlebih sebelum MCB memutus arus.`,
+      recommendation: `Perbesar penampang kabel DC minimal menjadi ${minSafeCableMm2} mm2 agar KHA kabel melebihi rating MCB DC ${dcMcbRatingA} A, atau pisahkan rangkaian ke lebih banyak kanal MPPT / combiner.`,
+    });
+  }
+
+  // Cek SCC tipe PWM pada daya PV > 250 Wp atau modul > 36 sel (Vmp > 22 V)
+  if (
+    scc &&
+    scc.type === 'PWM' &&
+    (installedPvWp > PWM_MAX_RECOMMENDED_PV_W ||
+      pvModule.vmpV > PWM_MAX_RECOMMENDED_VMP_V)
+  ) {
+    issues.push({
+      id: 'issue-pwm-oversized',
+      severity: 'WARNING',
+      code: 'WARN_PWM_OVERSIZED',
+      componentId: 'scc_mppt',
+      title: 'SCC Tipe PWM Tidak Disarankan untuk Daya atau Tegangan Panel Ini',
+      message: `SCC PWM (${scc.brand} ${scc.model}) digunakan pada kapasitas array ${round2(installedPvWp)} Wp dengan tegangan kerja modul ${pvModule.vmpV} V. Sesuai standar BPVP, PWM hanya disarankan untuk daya PV hingga ${PWM_MAX_RECOMMENDED_PV_W} Wp bermodul 36 sel (Vmp <= ${PWM_MAX_RECOMMENDED_VMP_V} V); di atas batas ini PWM memangkas tegangan dan membuang 20% - 35% energi surya.`,
+      recommendation:
+        'Ganti SCC tipe PWM dengan SCC tipe MPPT agar efisiensi konversi energi panel surya tetap optimal.',
+    });
+  }
+
+  // Cek kemiringan efektif panel surya (< 10 derajat berisiko genangan air & debu di iklim tropis)
+  if (input.pvTiltDeg !== undefined) {
+    const tiltIssue = evaluatePvTiltIssue(input.pvTiltDeg);
+    if (tiltIssue) {
+      issues.push(tiltIssue);
+    }
   }
 
   // Cek Voltage Drop DC (WARNING)
@@ -457,7 +549,9 @@ export function validateElectricalDesign(
     iscTotalA: round2(iscTotalA),
     impPerMpptA: round2(impPerMpptA),
     impTotalA: round2(impTotalA),
+    dcMcbRatingA,
     ilrRatio: round2(ilrRatio),
+    inverterToPvRatio: round2(inverterToPvRatio),
     dcVoltageDropPct: round2(dcVoltageDropPct),
     acVoltageDropPct: round2(acVoltageDropPct),
     recommendedDcCableMm2,

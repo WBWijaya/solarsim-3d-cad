@@ -128,6 +128,7 @@ export interface SolarProjectData {
   acCableSizeMm2: number;
   acCableLengthM: number;
   customUnitPrices: Record<string, number>;
+  includeMonitoring?: boolean;
 
   activeTool: ActiveTool;
   cameraPreset: CameraPreset;
@@ -138,10 +139,12 @@ export interface SolarProjectData {
 }
 
 export interface SolarSimulatorState extends SolarProjectData {
-  // Status batas atap & preferensi Studio CAD V2
+  // Status batas atap & preferensi Studio CAD V2 + v1.0.0
   roofLimitClamped: boolean;
   hasCompletedWizard: boolean;
   themeMode: ThemeMode;
+  showXrayPv: boolean;
+  includeMonitoring: boolean;
 
   // Hasil kalkulasi otomatis (Derived / Recomputed)
   electricalSummary: ElectricalSummaryResult;
@@ -205,6 +208,8 @@ export interface SolarSimulatorState extends SolarProjectData {
   setHasCompletedWizard: (completed: boolean) => void;
   setThemeMode: (mode: ThemeMode) => void;
   toggleThemeMode: () => void;
+  toggleXrayPv: () => void;
+  setIncludeMonitoring: (v: boolean) => void;
 
   applyAutoSizing: () => void;
   loadProjectData: (data: Partial<SolarProjectData>) => void;
@@ -242,6 +247,14 @@ function cloneAppliances(items: LoadApplianceItem[]): LoadApplianceItem[] {
 export function getDefaultPvTiltDeg(scenarioId: ScenarioId): number {
   const limit = SCENARIO_ROOF_LIMITS[scenarioId] ?? SCENARIO_ROOF_LIMITS.SCEN_HOUSE;
   return limit.roofSlopeDeg === 0 ? 10 : 0;
+}
+
+export function getDefaultIncludeMonitoring(scenarioId: ScenarioId): boolean {
+  return (
+    scenarioId === 'SCEN_OFFICE' ||
+    scenarioId === 'SCEN_INDUSTRY' ||
+    scenarioId === 'SCEN_UTILITY'
+  );
 }
 
 export function getEffectivePvTiltDeg(
@@ -335,6 +348,7 @@ function createScenarioData(scenarioId: ScenarioId): SolarProjectData {
     acCableSizeMm2: acSpec.sizeMm2,
     acCableLengthM: acSpec.lengthM,
     customUnitPrices: {},
+    includeMonitoring: getDefaultIncludeMonitoring(preset.id),
 
     activeTool: 'ORBIT',
     cameraPreset: 'ISO',
@@ -402,13 +416,16 @@ function computeDerived(data: SolarProjectData): {
     : combinedPvTilt;
 
   const result = runFullSolarSimulation({
+    scenarioId: data.scenarioId,
     topology: data.topology,
     roofType: data.roofType,
     roofTiltDeg: effectiveTiltDeg,
+    pvTiltDeg: effectiveTiltDeg,
     roofAzimuthDeg: data.roofAzimuthDeg,
     locationPsh: data.locationPsh,
     shadingFactor: clamp(data.shadingFactor, 0, 1),
     dcBreakerClosed: data.breakersClosed.dc_mcb_main,
+    includeMonitoring: data.includeMonitoring,
 
     loadInputMode: data.loadInputMode,
     appliances: data.appliances,
@@ -497,6 +514,7 @@ function extractProjectData(state: SolarSimulatorState): SolarProjectData {
     acCableSizeMm2: state.acCableSizeMm2,
     acCableLengthM: state.acCableLengthM,
     customUnitPrices: state.customUnitPrices,
+    includeMonitoring: state.includeMonitoring,
 
     activeTool: state.activeTool,
     cameraPreset: state.cameraPreset,
@@ -563,6 +581,8 @@ export const useSolarStore = create<SolarSimulatorState>((set, get) => {
     roofLimitClamped: false,
     hasCompletedWizard: false,
     themeMode: 'light',
+    showXrayPv: false,
+    includeMonitoring: initialProjectData.includeMonitoring ?? false,
     ...initialDerived,
 
     setScenario: (id) => {
@@ -570,6 +590,8 @@ export const useSolarStore = create<SolarSimulatorState>((set, get) => {
       const derived = computeDerived(nextData);
       set({
         ...nextData,
+        includeMonitoring:
+          nextData.includeMonitoring ?? getDefaultIncludeMonitoring(id),
         roofLimitClamped: false,
         ...derived,
       });
@@ -848,6 +870,14 @@ export const useSolarStore = create<SolarSimulatorState>((set, get) => {
         themeMode: state.themeMode === 'light' ? 'dark' : 'light',
       })),
 
+    toggleXrayPv: () =>
+      set((state) => ({
+        showXrayPv: !state.showXrayPv,
+      })),
+
+    setIncludeMonitoring: (v) =>
+      applyMutation({ includeMonitoring: Boolean(v) }),
+
     applyAutoSizing: () => {
       const state = get();
       const pv = resolvePvModule(state.selectedPvId);
@@ -1084,6 +1114,10 @@ export const useSolarStore = create<SolarSimulatorState>((set, get) => {
         customUnitPrices: data.customUnitPrices
           ? { ...data.customUnitPrices }
           : base.customUnitPrices,
+        includeMonitoring:
+          typeof data.includeMonitoring === 'boolean'
+            ? data.includeMonitoring
+            : base.includeMonitoring,
         appliances: data.appliances
           ? cloneAppliances(data.appliances)
           : base.appliances,
@@ -1105,6 +1139,9 @@ export const useSolarStore = create<SolarSimulatorState>((set, get) => {
       const derived = computeDerived(merged);
       set({
         ...merged,
+        includeMonitoring:
+          merged.includeMonitoring ??
+          getDefaultIncludeMonitoring(targetScenario),
         roofLimitClamped,
         ...derived,
       });

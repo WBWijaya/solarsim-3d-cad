@@ -9,6 +9,7 @@ import type {
   PVModuleSpec,
   RoofType,
   SCCSpec,
+  ScenarioId,
   SystemTopology,
   ValidationIssue,
 } from '../types/solar';
@@ -31,9 +32,11 @@ export * from './solarIrradiance';
 export * from './bomGenerator';
 
 export interface FullSolarSimulationInput {
+  scenarioId?: ScenarioId;
   topology: SystemTopology;
   roofType: RoofType;
   roofTiltDeg: number;
+  pvTiltDeg?: number;
   roofAzimuthDeg: number;
   locationPsh?: number;
   latitudeDeg?: number;
@@ -41,6 +44,7 @@ export interface FullSolarSimulationInput {
   shadingFactor?: number;
   hourlyShadingFactors?: number[];
   dcBreakerClosed?: boolean;
+  includeMonitoring?: boolean;
 
   // Beban listrik
   loadInputMode: 'QUICK' | 'CUSTOM_APPLIANCES';
@@ -149,6 +153,7 @@ export function runFullSolarSimulation(
     tMinC: input.tMinC,
     tAmbMaxC: input.tAmbMaxC,
     loadSummary,
+    pvTiltDeg: input.pvTiltDeg ?? input.roofTiltDeg,
   });
 
   // 5. Simulasi 24 jam
@@ -189,6 +194,10 @@ export function runFullSolarSimulation(
     dcCableSizeMm2: input.dcCableSizeMm2,
     dcCableLengthM: input.dcCableLengthM,
     acCableLengthM: input.acCableLengthM,
+    dcMcbRatingA: validation.dcMcbRatingA,
+    inverterToPvRatio: validation.inverterToPvRatio,
+    includeMonitoring: input.includeMonitoring,
+    scenarioId: input.scenarioId,
   });
 
   const totalCapexIdr = calculateTotalCapexIdr(bomItems);
@@ -227,6 +236,8 @@ export function runFullSolarSimulation(
     iscTotalA: validation.iscTotalA,
     impTotalA: validation.impTotalA,
     ilrRatio: validation.ilrRatio,
+    dcMcbRatingA: validation.dcMcbRatingA,
+    inverterToPvRatio: validation.inverterToPvRatio,
     dcVoltageDropPct: validation.dcVoltageDropPct,
     acVoltageDropPct: validation.acVoltageDropPct,
     recommendedDcCableMm2: validation.recommendedDcCableMm2,

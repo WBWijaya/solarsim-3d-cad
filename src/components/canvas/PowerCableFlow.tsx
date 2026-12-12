@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -14,6 +14,50 @@ type Vec3 = [number, number, number];
 
 const MID_CLAMP_GAP_M = 0.02;
 const ROW_GAP_M = 0.3;
+const DEG2RAD = Math.PI / 180;
+
+let cachedGroundingTex: THREE.CanvasTexture | null = null;
+
+/**
+ * Tekstur prosedural kabel grounding standar IEC/PUIL belang Hijau-Kuning (singleton cached).
+ * Pola strip longitudinal sepanjang keliling tabung (vUv.y) sehingga tetap tajam dan konsisten
+ * pada segmen pendek maupun panjang dalam 1 draw call merged BufferGeometry.
+ */
+function getGroundingStripeTexture(): THREE.CanvasTexture | null {
+  if (cachedGroundingTex) return cachedGroundingTex;
+  if (typeof document === 'undefined') return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  // Dasar hijau IEC 60446
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(0, 0, 128, 128);
+
+  // 2 jalur strip kuning cerah melingkar sepanjang sumbu V (50% hijau / 50% kuning)
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 12, 128, 36);
+  ctx.fillRect(0, 76, 128, 36);
+
+  // Aksen tepi transisi tipis agar terbaca kontras dari kamera jauh
+  ctx.fillStyle = '#166534';
+  ctx.fillRect(0, 10, 128, 2);
+  ctx.fillRect(0, 48, 128, 2);
+  ctx.fillRect(0, 74, 128, 2);
+  ctx.fillRect(0, 112, 128, 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  cachedGroundingTex = tex;
+  return tex;
+}
 
 const POWER_FLOW_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
@@ -210,6 +254,99 @@ function createFittingBox(pos: Vec3, size: Vec3): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(size[0], size[1], size[2]);
   g.translate(pos[0], pos[1], pos[2]);
   return g;
+}
+
+/**
+ * Buat bak kontrol pembumian beton berlubang di tengah (4 sisi dinding cor beton)
+ * agar batang Ground Rod tembaga & klem pengikat terlihat jelas dari atas.
+ */
+function appendConcreteGroundingPit(target: THREE.BufferGeometry[], center: Vec3) {
+  const outer = 0.38;
+  const wallT = 0.055;
+  const wallH = 0.11;
+  const cy = center[1] + wallH / 2;
+
+  const north = new THREE.BoxGeometry(outer, wallH, wallT);
+  north.translate(center[0], cy, center[2] - (outer / 2 - wallT / 2));
+  target.push(north);
+
+  const south = new THREE.BoxGeometry(outer, wallH, wallT);
+  south.translate(center[0], cy, center[2] + (outer / 2 - wallT / 2));
+  target.push(south);
+
+  const innerSpan = outer - wallT * 2;
+  const west = new THREE.BoxGeometry(wallT, wallH, innerSpan);
+  west.translate(center[0] - (outer / 2 - wallT / 2), cy, center[2]);
+  target.push(west);
+
+  const east = new THREE.BoxGeometry(wallT, wallH, innerSpan);
+  east.translate(center[0] + (outer / 2 - wallT / 2), cy, center[2]);
+  target.push(east);
+}
+
+/**
+ * Buat batang Ground Rod tembaga 5/8" + klem cincin kuningan di pusat bak kontrol pembumian.
+ */
+function appendCopperGroundRod(target: THREE.BufferGeometry[], center: Vec3) {
+  const rod = new THREE.CylinderGeometry(0.014, 0.014, 0.22, 10);
+  rod.translate(center[0], center[1] + 0.08, center[2]);
+  target.push(rod);
+
+  const clamp = new THREE.BoxGeometry(0.055, 0.042, 0.048);
+  clamp.translate(center[0], center[1] + 0.13, center[2]);
+  target.push(clamp);
+}
+
+/**
+ * Bangun 1 unit geometri kabel jumper seri antar-modul PV (Merah + | Konektor MC4 | Hitam -)
+ * dengan vertexColors agar seluruh jumper seri di bawah array (hingga 2500 panel) cukup 1 draw call InstancedMesh.
+ */
+function createModuleJumperUnitGeometry(pitchX: number): THREE.BufferGeometry {
+  const halfSpan = Math.max(0.18, pitchX / 2);
+  const redPts: Vec3[] = [
+    [-halfSpan + 0.032, 0, 0],
+    [-halfSpan + 0.032, -0.095, -0.008],
+    [-0.045, -0.14, -0.012],
+    [-0.025, -0.14, -0.012],
+  ];
+  const blackPts: Vec3[] = [
+    [0.025, -0.14, -0.012],
+    [0.045, -0.14, -0.012],
+    [halfSpan - 0.032, -0.095, -0.008],
+    [halfSpan - 0.032, 0, 0],
+  ];
+
+  const coloredParts: Array<{ geo: THREE.BufferGeometry; color: string }> = [
+    { geo: createFilletedTube(redPts, 0.0075, 0.025, 5), color: '#ef4444' },
+    { geo: createFilletedTube(blackPts, 0.0075, 0.025, 5), color: '#18181b' },
+  ];
+
+  // Bodi konektor MC4 penghubung seri di tengah bentang antar-modul
+  const mc4Body = new THREE.CylinderGeometry(0.013, 0.013, 0.064, 8);
+  mc4Body.rotateZ(Math.PI / 2);
+  mc4Body.translate(0, -0.14, -0.012);
+  coloredParts.push({ geo: mc4Body, color: '#3f3f46' });
+
+  const normalized = coloredParts.map(({ geo: raw, color }) => {
+    const g = raw.index ? raw.toNonIndexed() : raw.clone();
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if (g.getAttribute('uv')) g.deleteAttribute('uv');
+    const count = g.getAttribute('position').count;
+    const c = new THREE.Color(color);
+    const colArr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      colArr[i * 3] = c.r;
+      colArr[i * 3 + 1] = c.g;
+      colArr[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    raw.dispose();
+    return g;
+  });
+
+  const merged = mergeGeometries(normalized, false);
+  normalized.forEach((g) => g.dispose());
+  return merged ?? new THREE.BoxGeometry(0.05, 0.02, 0.02);
 }
 
 function clampVal(v: number, min: number, max: number): number {
@@ -694,6 +831,523 @@ function buildAcBuildingRoutes(params: {
   return { acConduitPaths, acLoadFlowPaths, acGridFlowPaths, fittings };
 }
 
+/**
+ * Hitung jalur kabel pembumian 3D (Grounding & Bonding Hijau-Kuning <= 5 Ohm) untuk seluruh 5 skenario:
+ * Frame/Rail Array PV -> Terminal PE DC Combiner Box -> Bodi Inverter -> (Sasis Baterai) -> Busbar Grounding BOS -> Ground Rod / Bak Kontrol Pembumian.
+ */
+function buildGroundingRoutes(params: {
+  scenarioId: string;
+  layout: ScenarioSceneLayout;
+  roofType: string;
+  roofAzimuthDeg: number;
+  rows: number;
+  cols: number;
+  panelW: number;
+  panelL: number;
+  hasBattery: boolean;
+}): {
+  groundingPaths: Vec3[][];
+  concretePitParts: THREE.BufferGeometry[];
+  copperParts: THREE.BufferGeometry[];
+} {
+  const { scenarioId, layout, roofType, roofAzimuthDeg, rows, cols, panelW, panelL, hasBattery } =
+    params;
+
+  const bosW = (local: Vec3): Vec3 => bosLocalToWorld(layout, local);
+  const arrW = (local: Vec3): Vec3 => arrayLocalToWorld(layout, roofAzimuthDeg, local);
+
+  const rowLengthM = cols * panelW + Math.max(0, cols - 1) * MID_CLAMP_GAP_M;
+  const totalArrayHeightM = rows * panelL + Math.max(0, rows - 1) * ROW_GAP_M;
+  const isGroundMount = roofType === 'GROUND_MOUNT';
+  const isFlatConcrete = roofType === 'FLAT_CONCRETE';
+  const anchorTopZ = isGroundMount ? 1.05 : isFlatConcrete ? 0.16 : 0.082;
+  const railBondZ = anchorTopZ + 0.024;
+  const roofSurfaceZ = 0.044;
+
+  const frontRowY = -totalArrayHeightM / 2 + panelL * 0.25;
+  const backRowY = totalArrayHeightM / 2 - panelL * 0.25;
+
+  const groundingPaths: Vec3[][] = [];
+  const concretePitParts: THREE.BufferGeometry[] = [];
+  const copperParts: THREE.BufferGeometry[] = [];
+
+  // Titik terminal PE di dinding BOS (busbar tembaga duduk rapi di depan isolator braket dinding)
+  const combPePort = bosW([-1.47, 1.425, 0.085]);
+  const invPeLug = bosW([0.27, 1.24, 0.1]);
+  const busbarTop = bosW([1.66, 0.26, 0.082]);
+  const busbarCenter = bosW([1.66, 0.24, 0.072]);
+  const downGndTopBos = bosW([-1.79, 2.24, 0.072]);
+  const downGndCombEntry = bosW([-1.79, 1.21, 0.078]);
+
+  // Busbar tembaga utama (MEB) pada dinding kanan bawah BOS & lug PE bodi inverter
+  copperParts.push(createFittingBox(busbarCenter, [0.21, 0.042, 0.018]));
+  copperParts.push(createFittingBox(invPeLug, [0.036, 0.036, 0.028]));
+
+  // 1. Bonding Frame/Rail Array PV -> Down-Conductor Grounding -> Terminal PE DC Combiner Box
+  if (scenarioId === 'SCEN_HOUSE') {
+    const rightX = Math.min(4.78, rowLengthM / 2 + 0.04);
+    const pBackRail = arrW([rightX - 0.08, backRowY, railBondZ]);
+    const pFrontRail = arrW([rightX - 0.08, frontRowY, railBondZ]);
+    const pRoofGndEdge = arrW([rightX + 0.1, frontRowY, roofSurfaceZ]);
+    const pRoofGndMid = arrW([rightX + 0.1, 0.1, roofSurfaceZ]);
+    const roofRightEdge: Vec3 = [5.03, 7.62, 0.43];
+    const wallDropBosY: Vec3 = [5.03, 2.24, 0.43];
+
+    copperParts.push(createFittingBox(pFrontRail, [0.045, 0.045, 0.035]));
+    copperParts.push(createFittingBox(pBackRail, [0.045, 0.045, 0.035]));
+
+    groundingPaths.push([
+      pBackRail,
+      pFrontRail,
+      pRoofGndEdge,
+      pRoofGndMid,
+      roofRightEdge,
+      [5.03, 7.28, 0.43],
+      wallDropBosY,
+      downGndTopBos,
+      downGndCombEntry,
+      bosW([-1.47, 1.21, 0.085]),
+      combPePort,
+    ]);
+  } else if (scenarioId === 'SCEN_CLUSTER') {
+    const xPick = clampVal(-1.78, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
+    const pBackRail = arrW([xPick, backRowY, railBondZ]);
+    const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
+    const pTrunk = arrW([xPick + 0.06, frontRowY - 0.16, roofSurfaceZ]);
+    const eaveGnd: Vec3 = [-1.79, 3.4, 4.82];
+    const bosTopGnd: Vec3 = [-1.79, 2.74, 5.24];
+
+    copperParts.push(createFittingBox(pFrontRail, [0.048, 0.048, 0.036]));
+
+    groundingPaths.push([
+      pBackRail,
+      pFrontRail,
+      pTrunk,
+      eaveGnd,
+      bosTopGnd,
+      downGndTopBos,
+      downGndCombEntry,
+      bosW([-1.47, 1.21, 0.085]),
+      combPePort,
+    ]);
+  } else if (scenarioId === 'SCEN_OFFICE') {
+    const xPick = clampVal(-1.78, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
+    const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
+    const pBackRail = arrW([xPick, backRowY, railBondZ]);
+    const pDeckDrop: Vec3 = [pBackRail[0] + 0.07, 10.57, pBackRail[2] - 0.24];
+    const deckCorner: Vec3 = [-1.79, 10.57, pDeckDrop[2] - 0.25];
+    const bosFootGnd = bosW([-1.79, 0.09, 0.078]);
+
+    copperParts.push(createFittingBox(pBackRail, [0.048, 0.048, 0.036]));
+
+    groundingPaths.push([
+      pFrontRail,
+      pBackRail,
+      pDeckDrop,
+      deckCorner,
+      bosFootGnd,
+      downGndCombEntry,
+      bosW([-1.47, 1.21, 0.085]),
+      combPePort,
+    ]);
+  } else if (scenarioId === 'SCEN_INDUSTRY') {
+    const xPick = clampVal(10.56, -rowLengthM / 2 + 0.3, rowLengthM / 2 - 0.3);
+    const pBackRail = arrW([xPick, backRowY, railBondZ]);
+    const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
+    const pRoofTrunk = arrW([xPick + 0.06, frontRowY - 0.2, roofSurfaceZ]);
+    const eaveGnd: Vec3 = [10.56, 8.16, 17.7];
+    const ladderMid: Vec3 = [10.56, 2.24, 17.74];
+
+    copperParts.push(createFittingBox(pFrontRail, [0.052, 0.052, 0.04]));
+
+    groundingPaths.push([
+      pBackRail,
+      pFrontRail,
+      pRoofTrunk,
+      eaveGnd,
+      ladderMid,
+      downGndTopBos,
+      downGndCombEntry,
+      bosW([-1.47, 1.21, 0.085]),
+      combPePort,
+    ]);
+  } else {
+    // SCEN_UTILITY: Bonding struktur ground-mount -> tepi cable tray utama -> kaki kiri BOS -> Combiner PE
+    const xPick = clampVal(14.1, -rowLengthM / 2 + 0.5, rowLengthM / 2 - 0.5);
+    const pBackRail = arrW([xPick, backRowY, railBondZ]);
+    const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
+    const pPileBase: Vec3 = [pFrontRail[0] + 0.08, 0.34, pFrontRail[2]];
+    const pMainTray: Vec3 = [pPileBase[0], 0.34, 38.62];
+    const pTrayEast: Vec3 = [25.2, 0.34, 38.62];
+    const bosFootGnd = bosW([-1.79, 0.34, 0.078]);
+
+    copperParts.push(createFittingBox(pFrontRail, [0.06, 0.06, 0.045]));
+
+    groundingPaths.push([
+      pBackRail,
+      pFrontRail,
+      pPileBase,
+      pMainTray,
+      pTrayEast,
+      bosFootGnd,
+      downGndCombEntry,
+      bosW([-1.47, 1.21, 0.085]),
+      combPePort,
+    ]);
+  }
+
+  // 2. DC Combiner Box (SPD PE) -> Jalur Tray Bawah -> Bodi Inverter (PE Lug) -> Busbar Grounding BOS
+  groundingPaths.push([
+    combPePort,
+    bosW([-1.47, 0.985, 0.078]),
+    bosW([0.27, 0.985, 0.078]),
+    invPeLug,
+  ]);
+  groundingPaths.push([
+    bosW([0.27, 0.985, 0.078]),
+    bosW([1.66, 0.985, 0.072]),
+    busbarTop,
+  ]);
+
+  // Cabang bonding sasis rak baterai bila memakai baterai
+  if (hasBattery) {
+    groundingPaths.push([
+      bosW([0.27, 0.985, 0.078]),
+      bosW([0.27, 0.44, 0.078]),
+      bosW([0.27, 0.44, 0.18]),
+    ]);
+  }
+
+  // 3. Busbar Grounding BOS -> Ground Rod Tembaga / Bak Kontrol Pembumian (sesuai layout skenario)
+  let pitLocal: Vec3 = [2.52, 0.0, 0.42];
+  if (scenarioId === 'SCEN_HOUSE') {
+    pitLocal = [1.72, 0.0, 1.32];
+  } else if (scenarioId === 'SCEN_UTILITY') {
+    pitLocal = [2.85, 0.0, 0.42];
+  }
+  const pitWorld = bosW(pitLocal);
+  const pitClampWorld: Vec3 = [pitWorld[0], pitWorld[1] + 0.125, pitWorld[2]];
+
+  appendConcreteGroundingPit(concretePitParts, pitWorld);
+  appendCopperGroundRod(copperParts, pitWorld);
+
+  if (scenarioId === 'SCEN_HOUSE') {
+    groundingPaths.push([
+      busbarTop,
+      bosW([1.66, 0.115, 0.078]),
+      bosW([1.72, 0.115, 1.12]),
+      [pitWorld[0], pitWorld[1] + 0.125, pitWorld[2] - 0.12],
+      pitClampWorld,
+    ]);
+  } else {
+    groundingPaths.push([
+      busbarTop,
+      bosW([1.66, 0.125, 0.078]),
+      bosW([pitLocal[0] - 0.14, 0.125, 0.078]),
+      [pitWorld[0] - 0.12, pitWorld[1] + 0.125, pitWorld[2]],
+      pitClampWorld,
+    ]);
+  }
+
+  // Sambungan lanjutan khusus skenario dak kantor (menuju riser PE gedung) & utility (bonding tangki trafo 20 kV)
+  if (scenarioId === 'SCEN_OFFICE') {
+    groundingPaths.push([
+      pitClampWorld,
+      [pitWorld[0] + 0.25, 10.58, pitWorld[2]],
+      [4.96, 10.58, pitWorld[2]],
+      [4.96, 10.85, pitWorld[2]],
+    ]);
+  } else if (scenarioId === 'SCEN_UTILITY') {
+    groundingPaths.push([
+      pitClampWorld,
+      [pitWorld[0] + 0.28, 0.12, pitWorld[2]],
+      [33.76, 0.12, 38.9],
+      [33.76, 0.34, 38.9],
+    ]);
+  }
+
+  return { groundingPaths, concretePitParts, copperParts };
+}
+
+/**
+ * Hitung jalur homerun string paralel (Merah + & Hitam -) di bawah setiap baris array PV
+ * saat Mode X-Ray aktif, menghubungkan ujung baris string kembali ke trunk feeder.
+ * Digabungkan ke pvRedParts / pvBlackParts sehingga 0 tambahan draw call dan ikut beranimasi GLSL!
+ */
+function buildUnderArrayParallelHomeruns(params: {
+  scenarioId: string;
+  layout: ScenarioSceneLayout;
+  roofType: string;
+  roofAzimuthDeg: number;
+  pvTiltDeg: number;
+  trackerEnabled: boolean;
+  timeOfDayHours: number;
+  isExploded: boolean;
+  rows: number;
+  cols: number;
+  panelW: number;
+  panelL: number;
+  panelT: number;
+}): {
+  redHomeruns: Vec3[][];
+  blackHomeruns: Vec3[][];
+} {
+  const {
+    scenarioId,
+    layout,
+    roofType,
+    roofAzimuthDeg,
+    pvTiltDeg,
+    trackerEnabled,
+    timeOfDayHours,
+    isExploded,
+    rows,
+    cols,
+    panelW,
+    panelL,
+    panelT,
+  } = params;
+
+  const arrW = (local: Vec3): Vec3 => arrayLocalToWorld(layout, roofAzimuthDeg, local);
+
+  const rowLengthM = cols * panelW + Math.max(0, cols - 1) * MID_CLAMP_GAP_M;
+  const rowPitchY = panelL + ROW_GAP_M;
+  const totalArrayHeightM = rows * panelL + Math.max(0, rows - 1) * ROW_GAP_M;
+  const railOffsetY = panelL * 0.25;
+  const railH = 0.044;
+  const isGroundMount = roofType === 'GROUND_MOUNT';
+  const isFlatConcrete = roofType === 'FLAT_CONCRETE';
+  const isTrackerActive = isGroundMount && scenarioId === 'SCEN_UTILITY' && trackerEnabled;
+  const anchorTopZ = isGroundMount ? 1.05 : isFlatConcrete ? 0.16 : 0.082;
+  const baseRailTopZ = anchorTopZ + railH;
+  const explodeLiftPanel = isExploded ? 0.28 : 0;
+  const trackerRad =
+    Math.max(-1, Math.min(1, (12 - timeOfDayHours) / 6)) * (36 * DEG2RAD);
+  const tiltRad = isTrackerActive
+    ? trackerRad
+    : Math.max(0, Math.min(30, pvTiltDeg)) * DEG2RAD;
+  const cosT = Math.cos(tiltRad);
+  const sinT = Math.sin(tiltRad);
+
+  const redHomeruns: Vec3[][] = [];
+  const blackHomeruns: Vec3[][] = [];
+
+  const xLeftPanel = -rowLengthM / 2 + panelW / 2;
+  const xRightPanel = rowLengthM / 2 - panelW / 2;
+  const xBusTrunk = Math.min(rowLengthM / 2 + 0.04, xRightPanel + panelW * 0.45);
+  const jboxLocalY = panelL * 0.28 - 0.075;
+  const jboxLocalZ = -panelT / 2 - 0.016;
+
+  // Batasi jumlah baris homerun untuk safety pada array raksasa (<= 40 baris)
+  const maxRows = Math.min(rows, 40);
+  const trunkPointsRed: Vec3[] = [];
+  const trunkPointsBlack: Vec3[] = [];
+
+  for (let r = 0; r < maxRows; r++) {
+    const rowCenterY = totalArrayHeightM / 2 - panelL / 2 - r * rowPitchY;
+    let centerY: number;
+    let centerZ: number;
+    if (isTrackerActive) {
+      centerY = rowCenterY;
+      centerZ = 1.425 + panelT / 2 + explodeLiftPanel;
+    } else {
+      const yFront = rowCenterY - railOffsetY;
+      const zPivot = baseRailTopZ + explodeLiftPanel;
+      centerY = yFront + railOffsetY * cosT - (panelT / 2) * sinT;
+      centerZ = zPivot + railOffsetY * sinT + (panelT / 2) * cosT;
+    }
+
+    // Posisi gland bawah J-Box lokal panel dikonversi ke ruang lokal array
+    const jbY = centerY + jboxLocalY * cosT - jboxLocalZ * sinT;
+    const jbZ = centerZ + jboxLocalY * sinT + jboxLocalZ * cosT;
+
+    // Kabel homerun balik Hitam (-) dari ujung kiri string menyusuri rel bawah menuju trunk kanan
+    const runBackY = jbY - 0.18 * cosT;
+    const runBackZ = jbZ - 0.18 * sinT - 0.012;
+    const pLeftNeg = arrW([xLeftPanel - 0.032, jbY, jbZ]);
+    const pLeftDrop = arrW([xLeftPanel - 0.032, runBackY, runBackZ]);
+    const pRightNegTrunk = arrW([xBusTrunk + 0.02, runBackY, runBackZ]);
+    blackHomeruns.push([pLeftNeg, pLeftDrop, pRightNegTrunk]);
+    trunkPointsBlack.push(pRightNegTrunk);
+
+    // Kabel keluar Positif Merah (+) dari ujung kanan string menuju trunk kanan
+    const pRightPos = arrW([xRightPanel + 0.032, jbY, jbZ]);
+    const pRightPosTrunk = arrW([xBusTrunk - 0.02, jbY, jbZ - 0.01]);
+    redHomeruns.push([pRightPos, pRightPosTrunk]);
+    trunkPointsRed.push(pRightPosTrunk);
+  }
+
+  // Bus paralel vertikal pengumpul seluruh baris string menuju baris paling depan/feeder
+  if (trunkPointsRed.length >= 2) {
+    redHomeruns.push(trunkPointsRed);
+  }
+  if (trunkPointsBlack.length >= 2) {
+    blackHomeruns.push(trunkPointsBlack);
+  }
+
+  return { redHomeruns, blackHomeruns };
+}
+
+/**
+ * InstancedMesh efisien untuk kabel jumper seri antar-modul PV + konektor MC4 di bawah array.
+ * Hanya dirender saat Mode X-Ray Panel PV aktif (0 draw call saat mode normal, 1 draw call saat X-Ray).
+ */
+function UnderArraySeriesJumpersInstanced({
+  scenarioId,
+  layout,
+  roofType,
+  roofAzimuthDeg,
+  pvTiltDeg,
+  trackerEnabled,
+  timeOfDayHours,
+  isExploded,
+  rows,
+  cols,
+  panelW,
+  panelL,
+  panelT,
+  onSelect,
+}: {
+  scenarioId: string;
+  layout: ScenarioSceneLayout;
+  roofType: string;
+  roofAzimuthDeg: number;
+  pvTiltDeg: number;
+  trackerEnabled: boolean;
+  timeOfDayHours: number;
+  isExploded: boolean;
+  rows: number;
+  cols: number;
+  panelW: number;
+  panelL: number;
+  panelT: number;
+  onSelect: (id: string) => void;
+}) {
+  const meshRef = useRef<THREE.InstancedMesh | null>(null);
+  const pitchX = panelW + MID_CLAMP_GAP_M;
+  const jumperCount = Math.min(Math.max(0, rows * (cols - 1)), 2500);
+
+  const jumperGeo = useMemo(() => createModuleJumperUnitGeometry(pitchX), [pitchX]);
+  const jumperMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.45,
+        metalness: 0.15,
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      jumperGeo.dispose();
+    };
+  }, [jumperGeo]);
+
+  useEffect(() => {
+    return () => {
+      jumperMat.dispose();
+    };
+  }, [jumperMat]);
+
+  useLayoutEffect(() => {
+    if (!meshRef.current || jumperCount === 0) return;
+    const dummy = new THREE.Object3D();
+    const rowLengthM = cols * panelW + (cols - 1) * MID_CLAMP_GAP_M;
+    const rowPitchY = panelL + ROW_GAP_M;
+    const totalArrayHeightM = rows * panelL + (rows - 1) * ROW_GAP_M;
+    const railOffsetY = panelL * 0.25;
+    const railH = 0.044;
+    const isGroundMount = roofType === 'GROUND_MOUNT';
+    const isFlatConcrete = roofType === 'FLAT_CONCRETE';
+    const isTrackerActive = isGroundMount && scenarioId === 'SCEN_UTILITY' && trackerEnabled;
+    const anchorTopZ = isGroundMount ? 1.05 : isFlatConcrete ? 0.16 : 0.082;
+    const baseRailTopZ = anchorTopZ + railH;
+    const explodeLiftPanel = isExploded ? 0.28 : 0;
+    const trackerRad =
+      Math.max(-1, Math.min(1, (12 - timeOfDayHours) / 6)) * (36 * DEG2RAD);
+    const tiltRad = isTrackerActive
+      ? trackerRad
+      : Math.max(0, Math.min(30, pvTiltDeg)) * DEG2RAD;
+    const cosT = Math.cos(tiltRad);
+    const sinT = Math.sin(tiltRad);
+
+    const jboxLocalY = panelL * 0.28 - 0.075;
+    const jboxLocalZ = -panelT / 2 - 0.014;
+
+    let idx = 0;
+    for (let r = 0; r < rows && idx < jumperCount; r++) {
+      const rowCenterY = totalArrayHeightM / 2 - panelL / 2 - r * rowPitchY;
+      let centerY: number;
+      let centerZ: number;
+      if (isTrackerActive) {
+        centerY = rowCenterY;
+        centerZ = 1.425 + panelT / 2 + explodeLiftPanel;
+      } else {
+        const yFront = rowCenterY - railOffsetY;
+        const zPivot = baseRailTopZ + explodeLiftPanel;
+        centerY = yFront + railOffsetY * cosT - (panelT / 2) * sinT;
+        centerZ = zPivot + railOffsetY * sinT + (panelT / 2) * cosT;
+      }
+
+      const jbY = centerY + jboxLocalY * cosT - jboxLocalZ * sinT;
+      const jbZ = centerZ + jboxLocalY * sinT + jboxLocalZ * cosT;
+
+      for (let c = 0; c < cols - 1 && idx < jumperCount; c++) {
+        const xMid =
+          -rowLengthM / 2 + (c + 1) * panelW + c * MID_CLAMP_GAP_M + MID_CLAMP_GAP_M / 2;
+        dummy.position.set(xMid, jbY, jbZ);
+        dummy.rotation.set(tiltRad, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        meshRef.current.setMatrixAt(idx, dummy.matrix);
+        idx++;
+      }
+    }
+    meshRef.current.count = idx;
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  }, [
+    scenarioId,
+    jumperCount,
+    rows,
+    cols,
+    panelW,
+    panelL,
+    panelT,
+    roofType,
+    pvTiltDeg,
+    trackerEnabled,
+    timeOfDayHours,
+    isExploded,
+  ]);
+
+  if (jumperCount === 0) return null;
+
+  const azimuthYaw = roofAzimuthDeg * DEG2RAD;
+
+  return (
+    <group
+      name="XRay_UnderArray_Series_Jumpers_Root"
+      position={layout.arrayOrigin}
+      rotation={[0, azimuthYaw, 0]}
+    >
+      <group rotation={[-Math.PI / 2 + layout.roofSlopeRad, 0, 0]}>
+        <instancedMesh
+          key={`xray-jumpers-${jumperCount}-${pitchX.toFixed(2)}`}
+          ref={meshRef}
+          name="Instanced_XRay_Series_Jumpers"
+          args={[jumperGeo, jumperMat, jumperCount]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect('mc4_connector');
+          }}
+        />
+      </group>
+    </group>
+  );
+}
+
 interface MergedShaderCableProps {
   name: string;
   geometry: THREE.BufferGeometry | null;
@@ -832,26 +1486,36 @@ export function PowerCableFlow() {
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
   const roofType = useSolarStore((s) => s.roofType);
+  const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
   const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
+  const trackerEnabled = useSolarStore((s) => s.trackerEnabled);
   const selectedPvId = useSolarStore((s) => s.selectedPvId);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
   const electricalSummary = useSolarStore((s) => s.electricalSummary);
   const breakersClosed = useSolarStore((s) => s.breakersClosed);
+  const explodedTargets = useSolarStore((s) => s.explodedTargets);
   const validationIssues = useSolarStore((s) => s.validationIssues);
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
   const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
   const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
   const toggleBreaker = useSolarStore((s) => s.toggleBreaker);
+  const showXrayPv = useSolarStore((s) =>
+    Boolean((s as { showXrayPv?: boolean }).showXrayPv),
+  );
 
   const layout = useMemo(() => getScenarioLayout(scenarioId), [scenarioId]);
   const pvSpec = useMemo(() => resolvePvModule(selectedPvId), [selectedPvId]);
+  const groundingTex = useMemo(() => getGroundingStripeTexture(), []);
 
   const rows = electricalSummary.mounting.rows;
   const cols = electricalSummary.mounting.cols;
   const hasBattery = Boolean(selectedBatteryId && batteryUnitCount > 0);
   const visibleStacks = Math.min(4, Math.max(1, batteryUnitCount));
+  const isMountingExploded = Boolean(explodedTargets.l_feet_1);
+  const trackerXrayHourKey =
+    showXrayPv && trackerEnabled ? Math.round(timeOfDayHours * 4) : 0;
 
   // Bangun seluruh geometri kabel & conduit 3D secara tergabung (hemat draw calls, 0 clipping!)
   const wiringGeometries = useMemo(() => {
@@ -865,6 +1529,8 @@ export function PowerCableFlow() {
     const battBlackParts: THREE.BufferGeometry[] = [];
     const acLoadParts: THREE.BufferGeometry[] = [];
     const acGridParts: THREE.BufferGeometry[] = [];
+    const groundingParts: THREE.BufferGeometry[] = [];
+    const copperParts: THREE.BufferGeometry[] = [];
 
     // 1. Jalur PV Array -> Conduit Atap/Trench -> Down-Conduit -> Port MC4 Bawah DC Combiner
     const pvFeeder = buildPvFeederRoutes({
@@ -1075,6 +1741,49 @@ export function PowerCableFlow() {
       acGridParts.push(createFilletedTube(pts, 0.0075, 0.055, 6));
     }
 
+    // 5. Jalur Kabel Grounding 3D Hijau-Kuning (Array PV -> Combiner -> Inverter -> Ground Rod / Bak Kontrol)
+    const groundingRoutes = buildGroundingRoutes({
+      scenarioId,
+      layout,
+      roofType,
+      roofAzimuthDeg,
+      rows,
+      cols,
+      panelW: pvSpec.dimensionsM.width,
+      panelL: pvSpec.dimensionsM.length,
+      hasBattery,
+    });
+    for (const pts of groundingRoutes.groundingPaths) {
+      groundingParts.push(createFilletedTube(pts, 0.009, 0.045, 7));
+    }
+    conduitParts.push(...groundingRoutes.concretePitParts);
+    copperParts.push(...groundingRoutes.copperParts);
+
+    // 6. Jalur Homerun String Paralel di Bawah Panel PV (hanya saat Mode X-Ray aktif, 0 tambahan draw call!)
+    if (showXrayPv) {
+      const homeruns = buildUnderArrayParallelHomeruns({
+        scenarioId,
+        layout,
+        roofType,
+        roofAzimuthDeg,
+        pvTiltDeg,
+        trackerEnabled,
+        timeOfDayHours,
+        isExploded: isMountingExploded,
+        rows,
+        cols,
+        panelW: pvSpec.dimensionsM.width,
+        panelL: pvSpec.dimensionsM.length,
+        panelT: pvSpec.dimensionsM.thickness,
+      });
+      for (const pts of homeruns.redHomeruns) {
+        pvRedParts.push(createFilletedTube(pts, 0.0075, 0.035, 5));
+      }
+      for (const pts of homeruns.blackHomeruns) {
+        pvBlackParts.push(createFilletedTube(pts, 0.0075, 0.035, 5));
+      }
+    }
+
     return {
       conduitGeo: mergeBufferList(conduitParts, false),
       clampsGeo: mergeBufferList(clampParts, false),
@@ -1084,6 +1793,8 @@ export function PowerCableFlow() {
       battBlackGeo: mergeBufferList(battBlackParts, true),
       acLoadGeo: mergeBufferList(acLoadParts, true),
       acGridGeo: mergeBufferList(acGridParts, true),
+      groundingGeo: mergeBufferList(groundingParts, true),
+      copperGeo: mergeBufferList(copperParts, false),
       battBreakerWorldPos: bosW(battBreakerPosLocal),
     };
   }, [
@@ -1091,13 +1802,19 @@ export function PowerCableFlow() {
     layout,
     roofType,
     roofAzimuthDeg,
+    pvTiltDeg,
+    trackerEnabled,
+    trackerXrayHourKey,
+    isMountingExploded,
     rows,
     cols,
     pvSpec.dimensionsM.width,
     pvSpec.dimensionsM.length,
+    pvSpec.dimensionsM.thickness,
     topology,
     hasBattery,
     visibleStacks,
+    showXrayPv,
   ]);
 
   useEffect(() => {
@@ -1110,6 +1827,8 @@ export function PowerCableFlow() {
       wiringGeometries.battBlackGeo?.dispose();
       wiringGeometries.acLoadGeo?.dispose();
       wiringGeometries.acGridGeo?.dispose();
+      wiringGeometries.groundingGeo?.dispose();
+      wiringGeometries.copperGeo?.dispose();
     };
   }, [wiringGeometries]);
 
@@ -1270,6 +1989,61 @@ export function PowerCableFlow() {
           direction={gridDirection}
           isError={hasCriticalAcError}
           componentId="kwh_exim"
+          onSelect={setSelectedComponent3D}
+        />
+      )}
+
+      {/* 8. Jalur Kabel Grounding 3D Hijau-Kuning (Array PV -> Combiner -> Inverter -> Ground Rod - 1 draw call) */}
+      {wiringGeometries.groundingGeo && (
+        <mesh
+          name="Grounding_PE_Cable_GreenYellow"
+          geometry={wiringGeometries.groundingGeo}
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedComponent3D('dc_spd');
+          }}
+        >
+          <meshStandardMaterial
+            color={groundingTex ? '#ffffff' : '#22c55e'}
+            map={groundingTex ?? undefined}
+            roughness={0.42}
+            metalness={0.12}
+          />
+        </mesh>
+      )}
+
+      {/* 9. Batang Ground Rod Tembaga, Busbar MEB & Bonding Lug (1 draw call) */}
+      {wiringGeometries.copperGeo && (
+        <mesh
+          name="Grounding_Copper_Rod_And_Busbar"
+          geometry={wiringGeometries.copperGeo}
+          castShadow
+          receiveShadow
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedComponent3D('dc_spd');
+          }}
+        >
+          <meshStandardMaterial color="#c26d2d" metalness={0.86} roughness={0.26} />
+        </mesh>
+      )}
+
+      {/* 10. Mode X-Ray Panel PV: Kabel Jumper Seri Antar-Modul + Konektor MC4 di Bawah Array (1 draw call saat aktif) */}
+      {showXrayPv && (
+        <UnderArraySeriesJumpersInstanced
+          scenarioId={scenarioId}
+          layout={layout}
+          roofType={roofType}
+          roofAzimuthDeg={roofAzimuthDeg}
+          pvTiltDeg={pvTiltDeg}
+          trackerEnabled={trackerEnabled}
+          timeOfDayHours={timeOfDayHours}
+          isExploded={isMountingExploded}
+          rows={rows}
+          cols={cols}
+          panelW={pvSpec.dimensionsM.width}
+          panelL={pvSpec.dimensionsM.length}
+          panelT={pvSpec.dimensionsM.thickness}
           onSelect={setSelectedComponent3D}
         />
       )}

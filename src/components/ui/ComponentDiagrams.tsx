@@ -39,17 +39,17 @@ const DIAGRAMS: Record<string, DiagramMeta> = {
           <line key={`b-${x}`} x1={x} y1="22" x2={x} y2="98" className="stroke-amber-500/45" strokeWidth="0.5" />
         ))}
         {/* Potongan lapisan kanan */}
-        <g transform="translate(148, 22)">
-          <rect x="0" y="0" width="54" height="10" className="fill-sky-500/20 stroke-sky-600 dark:stroke-sky-400" strokeWidth="1" />
-          <rect x="0" y="12" width="54" height="8" className={`${FILL_MID} ${STROKE_SUB}`} strokeWidth="1" />
-          <rect x="0" y="22" width="54" height="10" className="fill-amber-500/25 stroke-amber-600 dark:stroke-amber-400" strokeWidth="1" />
-          <rect x="0" y="34" width="54" height="8" className={`${FILL_MID} ${STROKE_SUB}`} strokeWidth="1" />
-          <rect x="0" y="44" width="54" height="10" className={`${FILL_SOFT} ${STROKE_MAIN}`} strokeWidth="1" />
-          <text x="60" y="8" className={TEXT_LABEL}>Kaca Tempered</text>
-          <text x="60" y="19" className={TEXT_LABEL}>EVA Atas</text>
-          <text x="60" y="30" className={TEXT_BOLD}>Sel Silikon</text>
-          <text x="60" y="41" className={TEXT_LABEL}>EVA Bawah</text>
-          <text x="60" y="52" className={TEXT_LABEL}>Backsheet</text>
+        <g transform="translate(134, 22)">
+          <rect x="0" y="0" width="42" height="10" className="fill-sky-500/20 stroke-sky-600 dark:stroke-sky-400" strokeWidth="1" />
+          <rect x="0" y="12" width="42" height="8" className={`${FILL_MID} ${STROKE_SUB}`} strokeWidth="1" />
+          <rect x="0" y="22" width="42" height="10" className="fill-amber-500/25 stroke-amber-600 dark:stroke-amber-400" strokeWidth="1" />
+          <rect x="0" y="34" width="42" height="8" className={`${FILL_MID} ${STROKE_SUB}`} strokeWidth="1" />
+          <rect x="0" y="44" width="42" height="10" className={`${FILL_SOFT} ${STROKE_MAIN}`} strokeWidth="1" />
+          <text x="48" y="8" className={TEXT_LABEL}>Kaca Tempered</text>
+          <text x="48" y="19" className={TEXT_LABEL}>EVA Atas</text>
+          <text x="48" y="30" className={TEXT_BOLD}>Sel Silikon</text>
+          <text x="48" y="41" className={TEXT_LABEL}>EVA Bawah</text>
+          <text x="48" y="52" className={TEXT_LABEL}>Backsheet</text>
         </g>
         <text x="22" y="114" className={TEXT_LABEL}>Frame Aluminium Anodized 35mm</text>
       </>
@@ -203,7 +203,7 @@ const DIAGRAMS: Record<string, DiagramMeta> = {
       <>
         {/* Garis permukaan tanah y=0 */}
         <line x1="16" y1="86" x2="244" y2="86" className="stroke-emerald-600 dark:stroke-emerald-400" strokeWidth="1.8" />
-        <text x="18" y="100" className={TEXT_LABEL}>Tanah (y = 0 m)</text>
+        <text x="14" y="114" className={TEXT_LABEL}>Tanah (y=0m)</text>
         {/* Pondasi pedestal beton */}
         <rect x="86" y="74" width="38" height="32" rx="2" className={`${FILL_MID} ${STROKE_MAIN}`} strokeWidth="1.5" />
         {/* Tiang H-Beam galvanis */}
@@ -554,6 +554,138 @@ const DIAGRAMS: Record<string, DiagramMeta> = {
         <text x="144" y="54" className={TEXT_LABEL}>Ukur Ekspor PLTS</text>
         <text x="144" y="68" className={TEXT_LABEL}>&amp; Impor PLN</text>
         <text x="144" y="84" className={TEXT_LABEL}>(Atau Zero-Export)</text>
+      </>
+    ),
+  },
+
+  k3_apd_helm: {
+    caption: 'APD Kelistrikan PLTS: Helm Kelas E/G, Sarung Tangan 1 kV & Sepatu EH',
+    render: () => (
+      <>
+        {/* Helm Kelas E/G */}
+        <path
+          d="M 30 62 C 30 34, 86 34, 86 62 L 94 65 L 24 65 Z"
+          className="fill-amber-500/25 stroke-amber-600 dark:stroke-amber-400"
+          strokeWidth="1.8"
+        />
+        <line x1="46" y1="40" x2="70" y2="40" className={STROKE_MAIN} strokeWidth="2" />
+        <text x="34" y="78" className={TEXT_BOLD}>Helm E/G</text>
+        {/* Sarung tangan isolasi 1000V */}
+        <path
+          d="M 110 38 L 120 38 L 120 26 L 126 26 L 126 38 L 132 38 L 132 28 L 138 28 L 138 56 L 110 56 Z"
+          className="fill-red-500/20 stroke-red-600 dark:stroke-red-400"
+          strokeWidth="1.5"
+        />
+        <rect x="110" y="56" width="28" height="14" rx="2" className={`${FILL_MID} ${STROKE_MAIN}`} strokeWidth="1.2" />
+        <text x="104" y="84" className={TEXT_LABEL}>Gloves 1000V</text>
+        {/* Keterangan rating */}
+        <text x="156" y="34" className={TEXT_BOLD}>Kelas E: 20 kV</text>
+        <text x="156" y="48" className={TEXT_LABEL}>Kelas G: 2.2 kV</text>
+        <text x="156" y="64" className={TEXT_LABEL}>Class 0: 1.000V DC</text>
+        <text x="156" y="80" className={TEXT_LABEL}>Sepatu Sol EH</text>
+      </>
+    ),
+  },
+
+  k3_tangga_harness: {
+    caption: 'Rasio Tangga 4:1 (~75 deg) + Overhang 1 m & Full Body Harness',
+    render: () => (
+      <>
+        {/* Dinding & tepi atap */}
+        <path d="M 106 38 L 106 102 L 24 102" fill="none" className={STROKE_MAIN} strokeWidth="2" />
+        <line x1="106" y1="38" x2="152" y2="38" className={STROKE_MAIN} strokeWidth="2" />
+        {/* Tangga miring 4:1 menjulur +1m di atas atap */}
+        <line x1="78" y1="102" x2="112" y2="18" className="stroke-amber-600 dark:stroke-amber-400" strokeWidth="2.6" />
+        <line x1="88" y1="102" x2="122" y2="18" className="stroke-amber-600 dark:stroke-amber-400" strokeWidth="2.6" />
+        {[30, 44, 58, 72, 86].map((y, idx) => (
+          <line
+            key={y}
+            x1={106 - idx * 6.5}
+            y1={y}
+            x2={116 - idx * 6.5}
+            y2={y}
+            className="stroke-amber-600 dark:stroke-amber-400"
+            strokeWidth="1.6"
+          />
+        ))}
+        {/* Dimensi 4:1 */}
+        <line x1="78" y1="108" x2="106" y2="108" className="stroke-sky-600 dark:stroke-sky-400" strokeWidth="1.2" />
+        <text x="78" y="117" className={TEXT_BOLD}>1x (Jarak)</text>
+        <text x="112" y="72" className={TEXT_LABEL}>4x (Tinggi)</text>
+        {/* Callouts kanan */}
+        <text x="158" y="34" className={TEXT_BOLD}>Overhang +1 m</text>
+        <text x="158" y="52" className={TEXT_LABEL}>Sudut ~75 deg</text>
+        <text x="158" y="70" className={TEXT_LABEL}>Body Harness</text>
+        <text x="158" y="82" className={TEXT_LABEL}>Wajib &gt;= 1.8 m</text>
+      </>
+    ),
+  },
+
+  k3_alat_ukur: {
+    caption: 'Uji Pembumian 3-Pole (<= 5 Ohm) & Tang Ampere DC True-RMS',
+    render: () => (
+      <>
+        {/* Earth Tester unit */}
+        <rect x="20" y="24" width="60" height="66" rx="4" className={`${FILL_SOFT} ${STROKE_MAIN}`} strokeWidth="1.8" />
+        <rect x="28" y="32" width="44" height="20" rx="2" className="fill-emerald-950/90 stroke-zinc-600" strokeWidth="1" />
+        <text x="32" y="45" className="fill-emerald-300 font-mono text-[8.5px] font-bold">2.4 Ohm</text>
+        <text x="30" y="66" className={TEXT_LABEL}>E   P   C</text>
+        <circle cx="34" cy="78" r="3" className="fill-emerald-500" />
+        <circle cx="50" cy="78" r="3" className="fill-amber-500" />
+        <circle cx="66" cy="78" r="3" className="fill-red-500" />
+        {/* Garis ke 3 pasak tanah */}
+        <line x1="20" y1="100" x2="238" y2="100" className="stroke-emerald-600 dark:stroke-emerald-400" strokeWidth="1.5" />
+        <line x1="34" y1="81" x2="34" y2="92" className="stroke-emerald-600" strokeWidth="1.2" />
+        <line x1="50" y1="81" x2="128" y2="92" className="stroke-amber-600" strokeWidth="1.2" strokeDasharray="3 2" />
+        <line x1="66" y1="81" x2="188" y2="92" className="stroke-red-500" strokeWidth="1.2" strokeDasharray="3 2" />
+        {/* Pasak P & C */}
+        <line x1="128" y1="90" x2="128" y2="109" className={STROKE_MAIN} strokeWidth="2" />
+        <line x1="188" y1="90" x2="188" y2="109" className={STROKE_MAIN} strokeWidth="2" />
+        <text x="122" y="86" className={TEXT_BOLD}>P (10m)</text>
+        <text x="182" y="86" className={TEXT_BOLD}>C (20m)</text>
+        {/* Clamp meter info */}
+        <text x="108" y="34" className={TEXT_BOLD}>Earth Tester &lt;= 5 Ohm</text>
+        <text x="108" y="50" className={TEXT_LABEL}>Clamp Meter DC 1000V</text>
+        <text x="108" y="64" className={TEXT_LABEL}>Megger Isolasi 1000V</text>
+      </>
+    ),
+  },
+
+  k3_checklist_instalasi: {
+    caption: 'Alur Kerja K3 & Komisioning Aman Standar BPVP / IEC 62446-1',
+    render: () => (
+      <>
+        {[
+          { x: 20, label: '1. APD & LOTO', sub: 'Kunci MCB', color: 'stroke-red-500' },
+          { x: 82, label: '2. Uji Earth', sub: '<= 5 Ohm', color: 'stroke-emerald-600' },
+          { x: 144, label: '3. Cek Voc +/-', sub: 'Polaritas', color: 'stroke-amber-600' },
+          { x: 204, label: '4. Energize', sub: 'Bat-DC-AC', color: 'stroke-sky-600' },
+        ].map((step, i) => (
+          <g key={step.label}>
+            <rect
+              x={step.x}
+              y="34"
+              width="52"
+              height="48"
+              rx="4"
+              className={`fill-white dark:fill-zinc-900 ${step.color}`}
+              strokeWidth="1.6"
+            />
+            <text x={step.x + 5} y="53" className={TEXT_BOLD}>{step.label}</text>
+            <text x={step.x + 6} y="69" className={TEXT_LABEL}>{step.sub}</text>
+            {i < 3 && (
+              <line
+                x1={step.x + 52}
+                y1="58"
+                x2={step.x + 62}
+                y2="58"
+                className={STROKE_MAIN}
+                strokeWidth="1.8"
+              />
+            )}
+          </g>
+        ))}
+        <text x="22" y="102" className={TEXT_LABEL}>Verifikasi torsi klem (10-15 Nm), MC4 &amp; Anti-Islanding</text>
       </>
     ),
   },

@@ -862,3 +862,161 @@ describe('AGENT-02 Core Engine - Sinkronisasi Mounting Geometry, BOM & Simulasi 
     }
   });
 });
+
+describe('AGENT-02 Core Engine - Standar BPVP Ternate v1.0.0 (MCB DC, Rasio On-Grid, PWM & Kemiringan)', () => {
+  const SCC_PWM_30A: SCCSpec = {
+    id: 'scc-pwm-30a',
+    brand: 'EPEVER',
+    model: 'VS3024AU PWM 30A',
+    type: 'PWM',
+    maxChargeCurrentA: 30,
+    maxPvVocV: 50,
+    supportedBatteryV: [12, 24],
+    efficiencyPct: 78,
+    priceIdr: 450000,
+    glbModelPath: '/models/bos/dc_combiner_box.glb',
+  };
+
+  it('19. Menghitung dcMcbRatingA (1.25 x Isc) dan memicu WARN_DC_CABLE_AMPACITY bila KHA kabel DC tidak mencukupi', () => {
+    // 1 string PV 550W (Isc 13.98 A) -> ceil(13.98 * 1.25) = 18 A, kabel 4mm2 (KHA 41 A) aman
+    const safeRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 6,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 4,
+      dcCableLengthM: 10,
+    });
+    expect(safeRes.dcMcbRatingA).toBe(18);
+    expect(
+      safeRes.issues.some((i) => i.code === 'WARN_DC_CABLE_AMPACITY'),
+    ).toBe(false);
+
+    // 2 string/MPPT PV 650W (Isc 18.44 A) -> ceil(2 * 18.44 * 1.25) = 47 A > KHA 4mm2 (41 A)
+    const undersizedCableRes = validateElectricalDesign({
+      pvModule: PV_650W,
+      inverter: INV_ONGRID_30KW,
+      topology: 'ON_GRID',
+      totalPanels: 64,
+      stringsInParallel: 8,
+      dcCableSizeMm2: 4,
+      dcCableLengthM: 12,
+    });
+    expect(undersizedCableRes.dcMcbRatingA).toBe(47);
+    const ampacityIssue = undersizedCableRes.issues.find(
+      (i) => i.code === 'WARN_DC_CABLE_AMPACITY',
+    );
+    expect(ampacityIssue).toBeDefined();
+    expect(ampacityIssue?.severity).toBe('WARNING');
+    expect(ampacityIssue?.componentId).toBe('dc_combiner_box');
+  });
+
+  it('20. Memvalidasi inverterToPvRatio pada sistem On-Grid (rentang BPVP 0.9 - 1.25x) tanpa menggandakan WARN_CLIPPING', () => {
+    // Rasio ideal: 6x550Wp = 3300Wp, inverter 3000W -> 0.91 (lolos)
+    const idealRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 6,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 10,
+    });
+    expect(idealRes.inverterToPvRatio).toBeCloseTo(0.91, 2);
+    expect(idealRes.issues.some((i) => i.code === 'WARN_ONGRID_RATIO')).toBe(
+      false,
+    );
+
+    // Inverter terlalu besar: 3x550Wp = 1650Wp, inverter 3000W -> ratio 1.82 (> 1.40)
+    const highRatioRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 3,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 10,
+    });
+    expect(highRatioRes.inverterToPvRatio).toBeCloseTo(1.82, 2);
+    const highIssue = highRatioRes.issues.find(
+      (i) => i.code === 'WARN_ONGRID_RATIO',
+    );
+    expect(highIssue).toBeDefined();
+    expect(highIssue?.severity).toBe('WARNING');
+
+    // Inverter terlalu kecil (masih di bawah ILR_CLIPPING_LIMIT 1.45): 7x550Wp = 3850Wp -> ratio 0.78, ILR 1.28
+    const lowRatioRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 7,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 10,
+    });
+    expect(lowRatioRes.inverterToPvRatio).toBeCloseTo(0.78, 2);
+    expect(lowRatioRes.issues.some((i) => i.code === 'WARN_ONGRID_RATIO')).toBe(
+      true,
+    );
+    expect(lowRatioRes.issues.some((i) => i.code === 'WARN_CLIPPING')).toBe(
+      false,
+    );
+
+    // Saat ILR > 1.45 (9x550Wp = 4950Wp), hanya WARN_CLIPPING yang muncul tanpa duplikasi WARN_ONGRID_RATIO
+    const clippingRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 9,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 10,
+    });
+    expect(clippingRes.issues.some((i) => i.code === 'WARN_CLIPPING')).toBe(
+      true,
+    );
+    expect(clippingRes.issues.some((i) => i.code === 'WARN_ONGRID_RATIO')).toBe(
+      false,
+    );
+  });
+
+  it('21. Memicu WARN_PWM_OVERSIZED pada SCC PWM > 250 Wp / Vmp > 22 V serta INFO_TILT_LOW saat pvTiltDeg < 10 derajat', () => {
+    const pwmRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_OFFGRID_3KW,
+      scc: SCC_PWM_30A,
+      topology: 'OFF_GRID',
+      totalPanels: 1,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 8,
+      pvTiltDeg: 5,
+    });
+
+    const pwmIssue = pwmRes.issues.find((i) => i.code === 'WARN_PWM_OVERSIZED');
+    expect(pwmIssue).toBeDefined();
+    expect(pwmIssue?.severity).toBe('WARNING');
+    expect(pwmIssue?.componentId).toBe('scc_mppt');
+
+    const tiltIssue = pwmRes.issues.find((i) => i.code === 'INFO_TILT_LOW');
+    expect(tiltIssue).toBeDefined();
+    expect(tiltIssue?.severity).toBe('INFO');
+    expect(tiltIssue?.componentId).toBe('pv_module');
+
+    // Sudut >= 10 derajat tidak memicu INFO_TILT_LOW
+    const okTiltRes = validateElectricalDesign({
+      pvModule: PV_550W,
+      inverter: INV_ONGRID_3KW,
+      topology: 'ON_GRID',
+      totalPanels: 6,
+      stringsInParallel: 1,
+      dcCableSizeMm2: 6,
+      dcCableLengthM: 10,
+      pvTiltDeg: 12,
+    });
+    expect(okTiltRes.issues.some((i) => i.code === 'INFO_TILT_LOW')).toBe(
+      false,
+    );
+  });
+});

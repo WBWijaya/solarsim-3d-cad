@@ -26,6 +26,7 @@ import {
   RightInspectorDrawer,
   type RightTabId,
 } from '@/components/ui/RightInspectorDrawer';
+import { SingleLineDiagramModal } from '@/components/ui/SingleLineDiagramModal';
 import { TopBar } from '@/components/ui/TopBar';
 import { useSolarStore } from '@/store/useSolarStore';
 
@@ -126,6 +127,7 @@ export default function App() {
   const [leftStep, setLeftStep] = useState<LeftStepId>('location');
   const [rightOpen, setRightOpen] = useState(false);
   const [rightTab, setRightTab] = useState<RightTabId>('education');
+  const [sldOpen, setSldOpen] = useState(false);
 
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -405,7 +407,14 @@ export default function App() {
               isMobile={isMobile}
             />
 
-            {!(isMobile && rightOpen) && <BottomToolbar />}
+            {!(isMobile && rightOpen) && (
+              <BottomToolbar onOpenSld={() => setSldOpen(true)} />
+            )}
+
+            <SingleLineDiagramModal
+              open={sldOpen}
+              onClose={() => setSldOpen(false)}
+            />
 
             <OnboardingTour
               open={tourOpen}

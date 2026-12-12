@@ -9,6 +9,7 @@ import {
   createAluminumRailGeometry,
   createBallastGeometry,
   createEndClampGeometry,
+  createGroundFoundationPedestalGeometry,
   createGroundPileGeometry,
   createLFeetGeometry,
   createMidClampGeometry,
@@ -61,8 +62,8 @@ function AnchorInspectionSpecimen({
         return createBallastGeometry();
       case 'ground_pile': {
         const g = createGroundPileGeometry();
-        g.scale(1, 1, 0.95);
-        g.translate(0, 0, 0.475);
+        g.scale(1, 1, 0.72);
+        g.translate(0, 0, 0.35 + 0.36);
         return g;
       }
       case 'l_feet':
@@ -71,11 +72,17 @@ function AnchorInspectionSpecimen({
     }
   }, [anchorType]);
 
+  const groundPedestalGeo = useMemo(
+    () => (anchorType === 'ground_pile' ? createGroundFoundationPedestalGeometry() : null),
+    [anchorType],
+  );
+
   useEffect(() => {
     return () => {
       geo.dispose();
+      groundPedestalGeo?.dispose();
     };
-  }, [geo]);
+  }, [geo, groundPedestalGeo]);
 
   const isConcrete = anchorType === 'ballast_mount';
 
@@ -95,10 +102,14 @@ function AnchorInspectionSpecimen({
           roughness={isConcrete ? 0.85 : 0.24}
         />
       </mesh>
-      {anchorType === 'ground_pile' && (
-        <mesh position={[0, 0, 0.13]} castShadow receiveShadow>
-          <boxGeometry args={[0.32, 0.32, 0.26]} />
-          <meshStandardMaterial color="#a1a1aa" roughness={0.9} metalness={0.05} />
+      {anchorType === 'ground_pile' && groundPedestalGeo && (
+        <mesh geometry={groundPedestalGeo} castShadow receiveShadow>
+          <meshStandardMaterial
+            color="#ffffff"
+            vertexColors
+            roughness={0.74}
+            metalness={0.24}
+          />
         </mesh>
       )}
     </group>
@@ -119,6 +130,9 @@ export function PVArrayInstanced() {
   const validationIssues = useSolarStore((s) => s.validationIssues);
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
+  const showXrayPv = useSolarStore((s) =>
+    Boolean((s as { showXrayPv?: boolean }).showXrayPv),
+  );
 
   const pvSpec = useMemo(() => resolvePvModule(selectedPvId), [selectedPvId]);
   const layout = useMemo(() => getScenarioLayout(scenarioId), [scenarioId]);
@@ -198,8 +212,8 @@ export function PVArrayInstanced() {
   const geometries = useMemo(() => {
     // Bidang kaca sel PV tunggal (2 segitiga/panel, terpisah bersih di depan bingkai berlubang -> 0% z-fighting & lebih cepat)
     const pvCellGeo = new THREE.PlaneGeometry(panelW - 0.036, panelL - 0.036);
-    // Bingkai aluminium berlubang nyata + backsheet belakang + Junction Box IP68 (0% bidang tumpang tindih di balik sel)
-    const pvFrameGeo = createPvHollowFrameGeometry(panelW, panelL, panelT);
+    // Bingkai aluminium berlubang nyata + Junction Box IP68 (backsheet disembunyikan saat Mode X-Ray agar rail/kabel di bawah terlihat)
+    const pvFrameGeo = createPvHollowFrameGeometry(panelW, panelL, panelT, !showXrayPv);
     const railGeo = createAluminumRailGeometry(railLengthM);
 
     let anchorGeo: THREE.BufferGeometry;
@@ -215,7 +229,8 @@ export function PVArrayInstanced() {
       anchorGeo = createLFeetGeometry();
     }
 
-    const pedestalGeo = new THREE.BoxGeometry(0.32, 0.32, 0.26);
+    // Pondasi beton Ground-Mount proporsional BPVP (>= 42x42 cm) + pelat dasar baja + 4 baut angkur M16
+    const pedestalGeo = createGroundFoundationPedestalGeometry();
     const tiltLegGeo = new THREE.BoxGeometry(0.036, 0.036, 1.0);
     const midClampGeo = createMidClampGeometry();
     const endClampGeo = createEndClampGeometry();
@@ -230,7 +245,7 @@ export function PVArrayInstanced() {
       midClampGeo,
       endClampGeo,
     };
-  }, [panelW, panelL, panelT, railLengthM, roofType]);
+  }, [panelW, panelL, panelT, railLengthM, roofType, showXrayPv]);
 
   useEffect(() => {
     return () => {
@@ -280,9 +295,10 @@ export function PVArrayInstanced() {
       roughness: roofType === 'FLAT_CONCRETE' ? 0.88 : 0.25,
     });
     const pedestalMat = new THREE.MeshStandardMaterial({
-      color: '#a1a1aa',
-      metalness: 0.05,
-      roughness: 0.92,
+      color: '#ffffff',
+      vertexColors: true,
+      metalness: 0.24,
+      roughness: 0.74,
     });
     const tiltLegMat = new THREE.MeshStandardMaterial({
       color: '#a1a1aa',
@@ -304,6 +320,20 @@ export function PVArrayInstanced() {
       clampMat,
     };
   }, [cellTexture, roofType]);
+
+  useEffect(() => {
+    const mat = materials.pvCellMat;
+    if (showXrayPv) {
+      mat.transparent = true;
+      mat.opacity = 0.28;
+      mat.depthWrite = false;
+    } else {
+      mat.transparent = false;
+      mat.opacity = 1.0;
+      mat.depthWrite = true;
+    }
+    mat.needsUpdate = true;
+  }, [materials, showXrayPv]);
 
   useEffect(() => {
     return () => {
@@ -380,15 +410,19 @@ export function PVArrayInstanced() {
               pileHeight = anchorTopZ;
             }
 
-            dummy.position.set(pt.xLocalM, targetY, pileHeight / 2);
+            // Tiang H-Beam duduk persis di atas pelat dasar baja pondasi beton (z = 0.35m) hingga dasar rel
+            const pileBaseZ = 0.35;
+            const steelLen = Math.max(0.25, pileHeight - pileBaseZ);
+            dummy.position.set(pt.xLocalM, targetY, pileBaseZ + steelLen / 2);
             dummy.rotation.set(0, 0, 0);
-            dummy.scale.set(1, 1, pileHeight);
+            dummy.scale.set(1, 1, steelLen);
             dummy.updateMatrix();
             anchorsRef.current.setMatrixAt(aIdx, dummy.matrix);
             aIdx++;
 
             if (pedestalsRef.current && pIdx < pedestalCount) {
-              dummy.position.set(pt.xLocalM, targetY, 0.13);
+              // Origin geometri pondasi beton + base plate + 4 baut angkur tepat di permukaan tanah z = 0
+              dummy.position.set(pt.xLocalM, targetY, 0);
               dummy.rotation.set(0, 0, 0);
               dummy.scale.set(1, 1, 1);
               dummy.updateMatrix();
@@ -670,7 +704,7 @@ export function PVArrayInstanced() {
   useLayoutEffect(() => {
     lastUpdatedTrackerAngleRef.current = currentTrackerAngleRef.current;
     updateAllMatrices(currentTrackerAngleRef.current);
-  }, [updateAllMatrices]);
+  }, [updateAllMatrices, showXrayPv]);
 
   const arrayCenterVec = useMemo(
     () => new THREE.Vector3(...layout.arrayOrigin),
@@ -830,7 +864,8 @@ export function PVArrayInstanced() {
               ref={pvFramesRef}
               name="Instanced_Anodized_Aluminum_Frame"
               args={[geometries.pvFrameGeo, materials.pvFrameMat, panelCount]}
-              castShadow
+              geometry={geometries.pvFrameGeo}
+              castShadow={!showXrayPv}
               receiveShadow
               onClick={(e) => {
                 e.stopPropagation();
@@ -842,8 +877,9 @@ export function PVArrayInstanced() {
               ref={pvCellsRef}
               name="Instanced_HalfCut_Solar_Cells"
               args={[geometries.pvCellGeo, materials.pvCellMat, panelCount]}
-              castShadow
-              receiveShadow
+              castShadow={!showXrayPv}
+              receiveShadow={!showXrayPv}
+              renderOrder={showXrayPv ? 6 : 0}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedComponent3D('pv_module');
