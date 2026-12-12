@@ -1,4 +1,4 @@
-import { startTransition, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -41,6 +41,12 @@ function getPresetFilter(item: LoadApplianceItem): PresetFilter {
   return 'INDUSTRY';
 }
 
+function getPresetFilterForScenario(id: string): PresetFilter {
+  if (id === 'SCEN_OFFICE') return 'OFFICE';
+  if (id === 'SCEN_INDUSTRY' || id === 'SCEN_UTILITY') return 'INDUSTRY';
+  return 'HOUSE';
+}
+
 const STEP_LABELS: Array<{ step: WizardStep; title: string }> = [
   { step: 1, title: '1. Skenario' },
   { step: 2, title: '2. Beban' },
@@ -48,9 +54,16 @@ const STEP_LABELS: Array<{ step: WizardStep; title: string }> = [
 ];
 
 export function DesignWizard() {
+  const scenarioId = useSolarStore((s) => s.scenarioId);
   const [step, setStep] = useState<WizardStep>(1);
-  const [presetFilter, setPresetFilter] = useState<PresetFilter>('HOUSE');
+  const [presetFilter, setPresetFilter] = useState<PresetFilter>(() =>
+    getPresetFilterForScenario(scenarioId),
+  );
   const [autoSizedDone, setAutoSizedDone] = useState(false);
+
+  useEffect(() => {
+    setPresetFilter(getPresetFilterForScenario(scenarioId));
+  }, [scenarioId]);
 
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customName, setCustomName] = useState('');
@@ -62,7 +75,6 @@ export function DesignWizard() {
   const [customNightH, setCustomNightH] = useState('2');
   const [customError, setCustomError] = useState<string | null>(null);
 
-  const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
   const themeMode = useSolarStore((s) => s.themeMode);
   const loadInputMode = useSolarStore((s) => s.loadInputMode);

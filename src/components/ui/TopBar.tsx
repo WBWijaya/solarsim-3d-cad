@@ -180,7 +180,7 @@ export function TopBar({
   const MonitoringIcon = monitoringConfig.Icon;
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-col gap-1.5 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 sm:py-2.5">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-[35] flex flex-col gap-1.5 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-3 sm:py-2.5">
       <div className="pointer-events-auto cad-panel flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 sm:px-3">
         {/* Kiri: Toggle Drawer + Brand + Kapasitas */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">

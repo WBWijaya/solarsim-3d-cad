@@ -213,6 +213,12 @@ export function BatteryLiFePO43D({ position }: BatteryLiFePO43DProps) {
             setSelectedComponent3D('battery_lifepo4');
             toggleBreaker('battery_breaker');
           }}
+          onDoubleClick={(e) => {
+            if (!isCleanPointerClick(e)) return;
+            e.stopPropagation();
+            setSelectedComponent3D('battery_lifepo4');
+            dispatchFocusComponent3D('battery_lifepo4');
+          }}
         >
           <mesh>
             <boxGeometry args={[0.056, 0.076, 0.022]} />

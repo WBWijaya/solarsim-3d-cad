@@ -644,7 +644,14 @@ export function PVArrayInstanced() {
   useLayoutEffect(() => {
     lastUpdatedTrackerAngleRef.current = currentTrackerAngleRef.current;
     updateAllMatrices(currentTrackerAngleRef.current);
-  }, [updateAllMatrices, showXrayPv, isLargeScale]);
+  }, [
+    updateAllMatrices,
+    showXrayPv,
+    isLargeScale,
+    visibleLayers.layer_anchoring,
+    visibleLayers.layer_rails,
+    visibleLayers.layer_pv_modules,
+  ]);
 
   const arrayCenterVec = useMemo(
     () => new THREE.Vector3(...layout.arrayOrigin),
@@ -779,7 +786,7 @@ export function PVArrayInstanced() {
                 ref={tiltLegsRef}
                 name="Instanced_Adjustable_Tilt_Legs"
                 args={[geometries.tiltLegGeo, materials.tiltLegMat, tiltLegCount]}
-                castShadow
+                castShadow={!isLargeScale}
                 onClick={(e) => {
                   if (!isCleanPointerClick(e)) return;
                   e.stopPropagation();

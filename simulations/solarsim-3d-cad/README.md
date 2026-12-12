@@ -1,13 +1,13 @@
 # SolarSim 3D CAD - Standalone 3D Simulation Architecture
 
-Technical guide for the interactive **React Three Fiber + Three.js** 3D Solar PV CAD simulator inside `solarsim-3d-cad`.
+Technical guide for the interactive **React Three Fiber + Three.js** 3D Solar PV CAD simulator inside `solarsim-3d-cad` (`v1.0.0` Official Release).
 
 ## Direct Standalone Entry
 
 | Entry | Live URL | URL Path | Behavior |
 | :--- | :--- | :--- | :--- |
-| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`) over a pre-mounted demand-paused 3D scene (`frameloop="demand"`) with smooth unblur transition and 6-step onboarding tour before entering the full CAD HUD |
-| **Standalone 3D Viewport** | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace |
+| **Full Guided Studio** | [`solarlab3d.vercel.app/`](https://solarlab3d.vercel.app/) | `/` (`index.html` -> `src/main.tsx`) | Launches the 3-step Guided Design Wizard (`DesignWizard.tsx`) over a pre-mounted demand-paused 3D scene (`frameloop="demand"`) with smooth unblur transition and 6-step GPU-composited onboarding tour before entering the full CAD HUD |
+| **Standalone 3D Viewport** | [`solarlab3d.vercel.app/simulation.html`](https://solarlab3d.vercel.app/simulation.html) | `/simulation.html` (`simulation.html` -> `src/simulation-main.tsx`) | Bypasses the initial wizard modal (`setHasCompletedWizard(true)`) and opens directly into the 3D CAD workspace with `Monitoring & 24j` auto-open on desktop |
 
 Run standalone mode locally:
 
@@ -36,28 +36,28 @@ npm run dev:simulation
 
 All 19 physical 3D CAD components (plus 4 BPVP K3 & field education topics in the 4-category inspector) are rendered with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
 
-- `PVArrayInstanced.tsx` - Instanced PV module array with **X-Ray Panel** transparent cell mode (`0.28` opacity, hidden backsheet) revealing IP68 junction boxes and under-array wiring, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
-- `mountingGeometries.ts` - Compact LOD procedural CAD geometries for structural fasteners, clamps, and the BPVP **Ground-Mount concrete pedestal foundation** (`48x48 cm` plinth, `42x42 cm` block, `24x24 cm` galvanized base plate, 2 gussets, and 4x M16 anchor bolts), reducing `SCEN_UTILITY` triangles by **-66.6%** (`393,676` tris) and keeping draw calls at `73` (normal) and `74` (X-Ray) `< 80`.
+- `PVArrayInstanced.tsx` - Instanced PV module array with **X-Ray Panel** transparent cell mode (`0.28` opacity, hidden backsheet) revealing IP68 junction boxes and under-array wiring, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, layer-toggle matrix re-sync, selective tilt-leg shadow optimization, and single-axis solar tracker rotation in `SCEN_UTILITY`.
+- `mountingGeometries.ts` - Compact LOD procedural CAD geometries for structural fasteners, clamps, and the BPVP **Ground-Mount concrete pedestal foundation** (`48x48 cm` plinth, `42x42 cm` block, `24x24 cm` galvanized base plate, 2 gussets, and 4x M16 anchor bolts), reducing `SCEN_UTILITY` triangles by **-66.6%** (`393,676` tris) and keeping draw calls at `73` `< 80`.
 - `DCCombinerBox3D.tsx` - IP65 enclosure with hinged lid (exploded view), DC fuse holders, DC SPD Type 2, and DC MCB.
 - `SCCMppt3D.tsx` - MPPT / PWM Solar Charge Controller with heatsink fins and terminal busbars.
-- `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with removable front cover, internal PCB/toroid/capacitor detail, and status indicators.
-- `BatteryLiFePO43D.tsx` - Modular 48V LiFePO4 / VRLA battery rack with BMS faceplate and inter-module busbars.
+- `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with localized Indonesian exploded front cover (`Penutup Depan (+0.35m) - Klik ganda untuk tutup`), internal PCB/toroid/capacitor detail, and live LCD indicators.
+- `BatteryLiFePO43D.tsx` - Modular 48V LiFePO4 / VRLA battery rack with BMS faceplate, inter-module busbars, and clean double-click camera focus on `Front_Breaker_125A`.
 - `ACPanelAndKwh3D.tsx` - AC distribution panel (`MCCB`) and PLN Export-Import (`EXIM`) kWh meter.
 
 ---
 
-## 5 Simulation Scenarios
+## 5 Calibrated Simulation Scenarios (`v1.0.0`)
 
-| Scenario Key | Scale | Mounting Type | Key Architectural & Shading Features |
+| Scenario Key | Scale & Calibrated Preset | Mounting Type | Key Architectural & Load Features |
 | :--- | :--- | :--- | :--- |
-| `SCEN_HOUSE` | Residential (1.3 - 10 kWp) | `PITCHED_METAL` / `PITCHED_TILE` | 2-story tropical house, movable shade tree, `L-Feet` or `Tile Hook` mounting |
-| `SCEN_CLUSTER` | Perumahan (15 - 60 kWp) | `PITCHED_TILE` | 7-house cluster along asphalt road and sidewalk corridor, 7 PJU street lamps, central Power House |
-| `SCEN_OFFICE` | Gedung Kantor (20 - 150 kWp) | `FLAT_CONCRETE` | 3-story office building, rooftop parapet, lobby atrium, HVAC chillers, ballasted tilt racks |
-| `SCEN_INDUSTRY` | Industri / Pabrik (150 kWp - 1 MWp) | `STANDING_SEAM` | Wide-span warehouse roof, skylights, maintenance walkway, standing seam clamps, MDP room |
-| `SCEN_UTILITY` | Pembangkit PLTS (> 1 MWp) | `GROUND_MOUNT` | Fenced solar farm, concrete pedestal foundations with M16 anchor bolts, green-yellow PE grounding, 20 kV transformer + SUTM gantry, optional single-axis tracker |
+| `SCEN_HOUSE` | Rumah Tinggal (`4.40 kWp` Hybrid + `10.24 kWh`, `12.40 kWh/day`) | `PITCHED_METAL` / `PITCHED_TILE` | 2-story tropical house (PLN `R1/R2`), movable shade tree, `L-Feet` / `Tile Hook`, calibrated compressor/heating duty cycles |
+| `SCEN_CLUSTER` | Perumahan (`26.40 kWp` Hybrid + `46.08 kWh`, `72.89 kWh/day`) | `PITCHED_TILE` | 6-house microgrid cluster along asphalt road corridor, `10` PJU `40W` street lamps, central Power House |
+| `SCEN_OFFICE` | Gedung Kantor (`29.00 kWp` On-Grid, `159.31 kWh/day`) | `FLAT_CONCRETE` | 3-story office building (PLN `B2`), rooftop parapet, HVAC chillers, `10 deg` ballasted tilt racks, `86.8%` daytime work load |
+| `SCEN_INDUSTRY` | Industri / Pabrik (`92.80 kWp` On-Grid 3-Phase, `831.00 kWh/day`) | `STANDING_SEAM` | Wide-span warehouse roof (`8 deg`, PLN `I2/I3`), skylights, walkways, standing seam clamps, MDP room |
+| `SCEN_UTILITY` | Pembangkit PLTS (`585.00 kWp` Ground-Mount, `4,689.00 kWh/day`) | `GROUND_MOUNT` | Fenced solar farm (`15 deg`), concrete pedestal foundations, PE grounding, `20 kV` transformer + SUTM gantry, substation feeder + `20` area lights (`73` draw calls) |
 
 ---
 
 <p align="right">
-  <sub>Pre-Release <code>v1.0.0-rc.3</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Official Release <code>v1.0.0</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

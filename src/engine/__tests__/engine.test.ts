@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SOLAR_CATALOG } from '../../data/catalog';
+import { SCENARIO_PRESETS } from '../../data/scenarios';
 import type {
   BOSUnitPrices,
   BatterySpec,
@@ -7,6 +9,7 @@ import type {
   PVModuleSpec,
   RoofType,
   SCCSpec,
+  ScenarioId,
 } from '../../types/solar';
 import {
   calculateLoad,
@@ -1018,5 +1021,113 @@ describe('AGENT-02 Core Engine - Standar BPVP Ternate v1.0.0 (MCB DC, Rasio On-G
     expect(okTiltRes.issues.some((i) => i.code === 'INFO_TILT_LOW')).toBe(
       false,
     );
+  });
+});
+
+describe('AGENT-02 Core Engine - Kalibrasi Realita 5 Skenario PLTS Indonesia (v1.0.0)', () => {
+  it('22. Memastikan seluruh 5 skenario default lolos validasi IEC 62548 / SNI dengan proporsi beban & kemiringan realistis', () => {
+    const scenarioIds: ScenarioId[] = [
+      'SCEN_HOUSE',
+      'SCEN_CLUSTER',
+      'SCEN_OFFICE',
+      'SCEN_INDUSTRY',
+      'SCEN_UTILITY',
+    ];
+
+    const results = Object.fromEntries(
+      scenarioIds.map((id) => {
+        const preset = SCENARIO_PRESETS[id];
+        const pvModule = SOLAR_CATALOG.pvModules.find(
+          (p) => p.id === preset.defaultPvId,
+        )!;
+        const inverter = SOLAR_CATALOG.inverters.find(
+          (inv) => inv.id === preset.defaultInverterId,
+        )!;
+        const battery = preset.defaultBatteryId
+          ? (SOLAR_CATALOG.batteries.find(
+              (b) => b.id === preset.defaultBatteryId,
+            ) ?? null)
+          : null;
+
+        const sim = runFullSolarSimulation({
+          scenarioId: id,
+          topology: preset.defaultTopology,
+          roofType: preset.defaultRoofType,
+          roofTiltDeg: preset.defaultRoofTiltDeg,
+          pvTiltDeg: preset.defaultRoofTiltDeg,
+          roofAzimuthDeg: preset.defaultRoofAzimuthDeg,
+          locationPsh: 4.5,
+          loadInputMode: 'CUSTOM_APPLIANCES',
+          appliances: preset.defaultAppliances,
+          pvModule,
+          inverter,
+          battery,
+          batteryUnitCount: preset.defaultBatteryCount,
+          bosPrices: SOLAR_CATALOG.bosPrices,
+          arrayRows: preset.defaultRows,
+          arrayCols: preset.defaultCols,
+          stringsInParallel: preset.defaultStringsInParallel,
+          dcCableSizeMm2: preset.defaultDcCableSizeMm2,
+          dcCableLengthM: preset.defaultDcCableLengthM,
+        });
+
+        expect(sim.electricalSummary.auditStatus).toBe('LOLOS');
+        const blockingIssues = sim.validationIssues.filter(
+          (issue) => issue.severity !== 'INFO',
+        );
+        expect(blockingIssues).toHaveLength(0);
+
+        return [id, sim] as const;
+      }),
+    ) as Record<ScenarioId, ReturnType<typeof runFullSolarSimulation>>;
+
+    // SCEN_HOUSE: 4.40 kWp + 10.24 kWh baterai, konsumsi 10-13 kWh/hari
+    const house = results.SCEN_HOUSE.electricalSummary;
+    expect(house.installedPvKwp).toBeCloseTo(4.4, 2);
+    expect(house.totalBatteryKwh).toBeCloseTo(10.24, 2);
+    expect(house.loadSummary.totalDailyEnergyWh / 1000).toBeGreaterThanOrEqual(
+      10,
+    );
+    expect(house.loadSummary.totalDailyEnergyWh / 1000).toBeLessThanOrEqual(13);
+    expect(house.loadSummary.nightEnergyWh / 1000).toBeLessThan(
+      house.totalBatteryKwh,
+    );
+
+    // SCEN_CLUSTER: 26.40 kWp + 46.08 kWh baterai (3x15.36 kWh), klaster 6 rumah + PJU proporsional
+    const cluster = results.SCEN_CLUSTER.electricalSummary;
+    expect(cluster.installedPvKwp).toBeCloseTo(26.4, 2);
+    expect(cluster.totalBatteryKwh).toBeCloseTo(46.08, 2);
+    expect(
+      cluster.loadSummary.totalDailyEnergyWh / 1000,
+    ).toBeGreaterThanOrEqual(60);
+    expect(cluster.loadSummary.totalDailyEnergyWh / 1000).toBeLessThanOrEqual(
+      85,
+    );
+
+    // SCEN_OFFICE: 29.00 kWp On-Grid, ballast 10 deg, beban siang dominan (>80%)
+    const office = results.SCEN_OFFICE.electricalSummary;
+    expect(SCENARIO_PRESETS.SCEN_OFFICE.defaultRoofTiltDeg).toBe(10);
+    expect(office.installedPvKwp).toBeCloseTo(29.0, 2);
+    expect(
+      office.loadSummary.dayEnergyWh / office.loadSummary.totalDailyEnergyWh,
+    ).toBeGreaterThan(0.8);
+    expect(results.SCEN_OFFICE.validationIssues).toHaveLength(0);
+
+    // SCEN_INDUSTRY: 92.80 kWp On-Grid 3-fasa standing seam, bebas error/warning IEC
+    const industry = results.SCEN_INDUSTRY.electricalSummary;
+    expect(industry.installedPvKwp).toBeCloseTo(92.8, 2);
+    expect(results.SCEN_INDUSTRY.validationIssues.map((i) => i.code)).toEqual([
+      'INFO_TILT_LOW',
+    ]);
+
+    // SCEN_UTILITY: 585 kWp Ground-Mount, penerangan gardu bantu 16-24 lampu
+    const utility = results.SCEN_UTILITY.electricalSummary;
+    const utilityLight = SCENARIO_PRESETS.SCEN_UTILITY.defaultAppliances.find(
+      (a) => a.id === 'util_aux_lighting',
+    );
+    expect(utility.installedPvKwp).toBeCloseTo(585, 1);
+    expect(utilityLight?.quantity).toBeGreaterThanOrEqual(16);
+    expect(utilityLight?.quantity).toBeLessThanOrEqual(24);
+    expect(results.SCEN_UTILITY.validationIssues).toHaveLength(0);
   });
 });

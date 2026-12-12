@@ -365,7 +365,7 @@ export function HybridInverter3D({ position }: HybridInverter3DProps) {
           {isExploded && (
             <Html position={[0, 0.16, 0.04]} center zIndexRange={[10, 0]}>
               <div className="pointer-events-none whitespace-nowrap rounded border border-amber-400/70 bg-slate-950/90 px-2 py-0.5 font-mono text-[10px] text-amber-200 shadow">
-                Front Cover (+0.35m) - Double-click to close
+                Penutup Depan (+0.35m) - Klik ganda untuk tutup
               </div>
             </Html>
           )}

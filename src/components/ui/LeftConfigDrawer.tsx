@@ -65,6 +65,12 @@ function getPresetGroup(item: LoadApplianceItem): PresetGroup {
   return 'INDUSTRY';
 }
 
+function getPresetGroupForScenario(id: string): PresetGroup {
+  if (id === 'SCEN_OFFICE') return 'OFFICE';
+  if (id === 'SCEN_INDUSTRY' || id === 'SCEN_UTILITY') return 'INDUSTRY';
+  return 'HOUSE';
+}
+
 function SectionAccordion({
   title,
   summary,
@@ -198,9 +204,17 @@ export function LeftConfigDrawer({
       scrollBodyRef.current.scrollTop = 0;
     }
   }, [activeStep, open]);
-  const [presetGroup, setPresetGroup] = useState<PresetGroup>('HOUSE');
+  const scenarioId = useSolarStore((s) => s.scenarioId);
+  const [presetGroup, setPresetGroup] = useState<PresetGroup>(() =>
+    getPresetGroupForScenario(scenarioId),
+  );
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [autoSizedFeedback, setAutoSizedFeedback] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState(false);
+
+  useEffect(() => {
+    setPresetGroup(getPresetGroupForScenario(scenarioId));
+  }, [scenarioId]);
 
   const [customName, setCustomName] = useState('');
   const [customCategory, setCustomCategory] =
@@ -212,7 +226,6 @@ export function LeftConfigDrawer({
   const [customNightH, setCustomNightH] = useState('2');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
   const roofType = useSolarStore((s) => s.roofType);
   const roofTiltDeg = useSolarStore((s) => s.roofTiltDeg);
@@ -369,6 +382,8 @@ export function LeftConfigDrawer({
 
   const handleExportExcel = () => {
     downloadSolarExcel(useSolarStore.getState());
+    setExportFeedback(true);
+    window.setTimeout(() => setExportFeedback(false), 2200);
   };
 
   const { loadSummary, sizingRecommendation } = electricalSummary;
@@ -1680,7 +1695,11 @@ export function LeftConfigDrawer({
                     className="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                   >
                     <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                    <span>Export RAB (.xlsx)</span>
+                    <span>
+                      {exportFeedback
+                        ? 'RAB Excel Diunduh'
+                        : 'Export RAB (.xlsx)'}
+                    </span>
                   </button>
                 </motion.div>
               )}
