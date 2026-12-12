@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { resolvePvModule, useSolarStore } from '@/store/useSolarStore';
 import type { RoofType } from '@/types/solar';
 import { getSolarCellTexture, setMaxTextureAnisotropy } from '../textures';
-import { getComponentFocusPose, getScenarioLayout } from '../sceneLayout';
+import { getScenarioLayout } from '../sceneLayout';
 import {
   createAluminumRailGeometry,
   createBallastGeometry,
@@ -23,6 +23,14 @@ const ROW_GAP_M = 0.3;
 const RAIL_OVERHANG_M = 0.05;
 const DEG2RAD = Math.PI / 180;
 
+// Shared temp math objects untuk 0 alokasi GC pada pembaruan matriks & useFrame
+const SHARED_DUMMY = new THREE.Object3D();
+const SHARED_P_START = new THREE.Vector3();
+const SHARED_P_END = new THREE.Vector3();
+const SHARED_DIR = new THREE.Vector3();
+const SHARED_Z_AXIS = new THREE.Vector3(0, 0, 1);
+const SHARED_QUAT = new THREE.Quaternion();
+
 function getAnchorComponentId(roofType: RoofType): string {
   switch (roofType) {
     case 'PITCHED_TILE':
@@ -39,83 +47,6 @@ function getAnchorComponentId(roofType: RoofType): string {
   }
 }
 
-/**
- * Spesimen 1:1 komponen anchor edukasi (L-Feet / Tile Hook / Seam Clamp / Ballast / Ground Pile)
- * yang tampil persis di ujung rel depan hanya saat pengguna mengklik jenis anchor yang berbeda dari tipe atap aktif.
- */
-function AnchorInspectionSpecimen({
-  anchorType,
-  localPos,
-  onSelect,
-}: {
-  anchorType: 'l_feet' | 'tile_hook' | 'seam_clamp' | 'ballast_mount' | 'ground_pile';
-  localPos: [number, number, number];
-  onSelect: (id: string) => void;
-}) {
-  const geo = useMemo(() => {
-    switch (anchorType) {
-      case 'tile_hook':
-        return createTileHookGeometry();
-      case 'seam_clamp':
-        return createSeamClampGeometry();
-      case 'ballast_mount':
-        return createBallastGeometry();
-      case 'ground_pile': {
-        const g = createGroundPileGeometry();
-        g.scale(1, 1, 0.72);
-        g.translate(0, 0, 0.35 + 0.36);
-        return g;
-      }
-      case 'l_feet':
-      default:
-        return createLFeetGeometry();
-    }
-  }, [anchorType]);
-
-  const groundPedestalGeo = useMemo(
-    () => (anchorType === 'ground_pile' ? createGroundFoundationPedestalGeometry() : null),
-    [anchorType],
-  );
-
-  useEffect(() => {
-    return () => {
-      geo.dispose();
-      groundPedestalGeo?.dispose();
-    };
-  }, [geo, groundPedestalGeo]);
-
-  const isConcrete = anchorType === 'ballast_mount';
-
-  return (
-    <group
-      name={`Inspection_Specimen_${anchorType}`}
-      position={localPos}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(anchorType);
-      }}
-    >
-      <mesh geometry={geo} castShadow receiveShadow>
-        <meshStandardMaterial
-          color={isConcrete ? '#a1a1aa' : '#d4d4d8'}
-          metalness={isConcrete ? 0.1 : 0.86}
-          roughness={isConcrete ? 0.85 : 0.24}
-        />
-      </mesh>
-      {anchorType === 'ground_pile' && groundPedestalGeo && (
-        <mesh geometry={groundPedestalGeo} castShadow receiveShadow>
-          <meshStandardMaterial
-            color="#ffffff"
-            vertexColors
-            roughness={0.74}
-            metalness={0.24}
-          />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
 export function PVArrayInstanced() {
   const scenarioId = useSolarStore((s) => s.scenarioId);
   const roofType = useSolarStore((s) => s.roofType);
@@ -128,7 +59,6 @@ export function PVArrayInstanced() {
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
   const explodedTargets = useSolarStore((s) => s.explodedTargets);
   const validationIssues = useSolarStore((s) => s.validationIssues);
-  const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
   const showXrayPv = useSolarStore((s) =>
     Boolean((s as { showXrayPv?: boolean }).showXrayPv),
@@ -145,37 +75,7 @@ export function PVArrayInstanced() {
   const isGroundMount = roofType === 'GROUND_MOUNT';
   const isFlatConcrete = roofType === 'FLAT_CONCRETE';
   const isTrackerActive = isGroundMount && scenarioId === 'SCEN_UTILITY' && trackerEnabled;
-
-  // Cek apakah user sedang menginspeksi tipe anchor edukasi yang berbeda dari roofType saat ini
-  const specimenPose = useMemo(() => {
-    if (!selectedComponent3D) return null;
-    const pose = getComponentFocusPose({
-      componentId: selectedComponent3D,
-      scenarioId,
-      roofType,
-      pvTiltDeg,
-      roofAzimuthDeg,
-      mounting,
-      pvSpec,
-      isMountingExploded: isExploded,
-    });
-    if (pose?.isRoofAnchorSpecimen && pose.specimenAnchorType && pose.specimenLocalPos) {
-      return {
-        anchorType: pose.specimenAnchorType,
-        localPos: pose.specimenLocalPos,
-      };
-    }
-    return null;
-  }, [
-    selectedComponent3D,
-    scenarioId,
-    roofType,
-    pvTiltDeg,
-    roofAzimuthDeg,
-    mounting,
-    pvSpec,
-    isExploded,
-  ]);
+  const isLargeScale = scenarioId === 'SCEN_UTILITY' || totalPanels > 120;
 
   const hasPvWarning = validationIssues.some(
     (issue) =>
@@ -195,6 +95,7 @@ export function PVArrayInstanced() {
 
   const currentTrackerAngleRef = useRef(0);
   const lastUpdatedTrackerAngleRef = useRef(NaN);
+  const lastCamDistRef = useRef(-1);
 
   const panelW = pvSpec.dimensionsM.width;
   const panelL = pvSpec.dimensionsM.length;
@@ -208,12 +109,18 @@ export function PVArrayInstanced() {
     return getSolarCellTexture(isBifacial);
   }, [isBifacial, gl]);
 
-  // Geometri CAD prosedural detail per tipe komponen (masing-masing 1 BufferGeometry -> 1 draw call InstancedMesh)
+  // Geometri CAD prosedural detail per tipe komponen (LOD compact otomatis di skala utilitas 900 panel)
   const geometries = useMemo(() => {
     // Bidang kaca sel PV tunggal (2 segitiga/panel, terpisah bersih di depan bingkai berlubang -> 0% z-fighting & lebih cepat)
     const pvCellGeo = new THREE.PlaneGeometry(panelW - 0.036, panelL - 0.036);
     // Bingkai aluminium berlubang nyata + Junction Box IP68 (backsheet disembunyikan saat Mode X-Ray agar rail/kabel di bawah terlihat)
-    const pvFrameGeo = createPvHollowFrameGeometry(panelW, panelL, panelT, !showXrayPv);
+    const pvFrameGeo = createPvHollowFrameGeometry(
+      panelW,
+      panelL,
+      panelT,
+      !showXrayPv,
+      isLargeScale,
+    );
     const railGeo = createAluminumRailGeometry(railLengthM);
 
     let anchorGeo: THREE.BufferGeometry;
@@ -230,10 +137,10 @@ export function PVArrayInstanced() {
     }
 
     // Pondasi beton Ground-Mount proporsional BPVP (>= 42x42 cm) + pelat dasar baja + 4 baut angkur M16
-    const pedestalGeo = createGroundFoundationPedestalGeometry();
+    const pedestalGeo = createGroundFoundationPedestalGeometry(isLargeScale);
     const tiltLegGeo = new THREE.BoxGeometry(0.036, 0.036, 1.0);
-    const midClampGeo = createMidClampGeometry();
-    const endClampGeo = createEndClampGeometry();
+    const midClampGeo = createMidClampGeometry(isLargeScale);
+    const endClampGeo = createEndClampGeometry(isLargeScale);
 
     return {
       pvCellGeo,
@@ -245,7 +152,7 @@ export function PVArrayInstanced() {
       midClampGeo,
       endClampGeo,
     };
-  }, [panelW, panelL, panelT, railLengthM, roofType, showXrayPv]);
+  }, [panelW, panelL, panelT, railLengthM, roofType, showXrayPv, isLargeScale]);
 
   useEffect(() => {
     return () => {
@@ -261,18 +168,29 @@ export function PVArrayInstanced() {
   }, [geometries]);
 
   const materials = useMemo(() => {
-    const pvCellMat = new THREE.MeshPhysicalMaterial({
-      map: cellTexture,
-      roughness: 0.28,
-      metalness: 0.08,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.26,
-      reflectivity: 0.45,
-      envMapIntensity: 0.65,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
+    // Gunakan MeshStandardMaterial di skala utilitas (tanpa dual-lobe clearcoat mahal) agar fragment GPU ringan di 900 panel
+    const pvCellMat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial = isLargeScale
+      ? new THREE.MeshStandardMaterial({
+          map: cellTexture,
+          roughness: 0.36,
+          metalness: 0.14,
+          envMapIntensity: 0.52,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        })
+      : new THREE.MeshPhysicalMaterial({
+          map: cellTexture,
+          roughness: 0.28,
+          metalness: 0.08,
+          clearcoat: 0.36,
+          clearcoatRoughness: 0.26,
+          reflectivity: 0.45,
+          envMapIntensity: 0.65,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
     const pvFrameMat = new THREE.MeshStandardMaterial({
       color: '#cbd5e1',
       metalness: 0.72,
@@ -319,7 +237,7 @@ export function PVArrayInstanced() {
       tiltLegMat,
       clampMat,
     };
-  }, [cellTexture, roofType]);
+  }, [cellTexture, roofType, isLargeScale]);
 
   useEffect(() => {
     const mat = materials.pvCellMat;
@@ -365,7 +283,7 @@ export function PVArrayInstanced() {
 
   const updateAllMatrices = useCallback(
     (trackerRollRad: number) => {
-      const dummy = new THREE.Object3D();
+      const dummy = SHARED_DUMMY;
       const rowLengthM = cols * panelW + (cols - 1) * MID_CLAMP_GAP_M;
       const rowPitchY = panelL + ROW_GAP_M;
       const totalArrayHeightM = rows * panelL + (rows - 1) * ROW_GAP_M;
@@ -451,11 +369,11 @@ export function PVArrayInstanced() {
       // 2. Adjustable Tilt-Leg Brackets
       if (tiltLegsRef.current && showRoofTiltLegs) {
         let tIdx = 0;
-        const pStart = new THREE.Vector3();
-        const pEnd = new THREE.Vector3();
-        const dir = new THREE.Vector3();
-        const zAxis = new THREE.Vector3(0, 0, 1);
-        const quat = new THREE.Quaternion();
+        const pStart = SHARED_P_START;
+        const pEnd = SHARED_P_END;
+        const dir = SHARED_DIR;
+        const zAxis = SHARED_Z_AXIS;
+        const quat = SHARED_QUAT;
 
         for (let i = 0; i < mounting.anchorPoints.length && tIdx < tiltLegCount; i++) {
           const pt = mounting.anchorPoints[i];
@@ -704,7 +622,7 @@ export function PVArrayInstanced() {
   useLayoutEffect(() => {
     lastUpdatedTrackerAngleRef.current = currentTrackerAngleRef.current;
     updateAllMatrices(currentTrackerAngleRef.current);
-  }, [updateAllMatrices, showXrayPv]);
+  }, [updateAllMatrices, showXrayPv, isLargeScale]);
 
   const arrayCenterVec = useMemo(
     () => new THREE.Vector3(...layout.arrayOrigin),
@@ -714,13 +632,18 @@ export function PVArrayInstanced() {
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
 
-    // Distance-adaptive specular damping: redam kilau/clearcoat saat kamera zoom-out jauh agar 0% sparkle/glare
+    // Distance-adaptive specular damping: hanya update bila jarak kamera berubah signifikan (> 0.15m)
     const camDist = state.camera.position.distanceTo(arrayCenterVec);
-    const farFactor = THREE.MathUtils.clamp((camDist - 8) / 36, 0, 1);
-    materials.pvCellMat.roughness = THREE.MathUtils.lerp(0.26, 0.56, farFactor);
-    materials.pvCellMat.clearcoat = THREE.MathUtils.lerp(0.4, 0.06, farFactor);
-    materials.pvCellMat.clearcoatRoughness = THREE.MathUtils.lerp(0.24, 0.58, farFactor);
-    materials.pvCellMat.envMapIntensity = THREE.MathUtils.lerp(0.68, 0.3, farFactor);
+    if (Math.abs(camDist - lastCamDistRef.current) > 0.15) {
+      lastCamDistRef.current = camDist;
+      const farFactor = THREE.MathUtils.clamp((camDist - 8) / 36, 0, 1);
+      materials.pvCellMat.roughness = THREE.MathUtils.lerp(0.28, 0.56, farFactor);
+      materials.pvCellMat.envMapIntensity = THREE.MathUtils.lerp(0.62, 0.28, farFactor);
+      if (materials.pvCellMat instanceof THREE.MeshPhysicalMaterial) {
+        materials.pvCellMat.clearcoat = THREE.MathUtils.lerp(0.4, 0.06, farFactor);
+        materials.pvCellMat.clearcoatRoughness = THREE.MathUtils.lerp(0.24, 0.58, farFactor);
+      }
+    }
 
     if (isTrackerActive) {
       const hourNorm = Math.max(-1, Math.min(1, (12 - timeOfDayHours) / 6));
@@ -766,8 +689,8 @@ export function PVArrayInstanced() {
               ref={anchorsRef}
               name="Instanced_Anchors"
               args={[geometries.anchorGeo, materials.anchorMat, anchorCount]}
-              castShadow
-              receiveShadow
+              castShadow={!isLargeScale}
+              receiveShadow={!isLargeScale}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedComponent3D(anchorComponentId);
@@ -775,11 +698,11 @@ export function PVArrayInstanced() {
             />
             {isGroundMount && pedestalCount > 0 && (
               <instancedMesh
-                key={`pedestals-${pedestalCount}`}
+                key={`pedestals-${pedestalCount}-${isLargeScale ? 'lod' : 'hi'}`}
                 ref={pedestalsRef}
                 name="Instanced_Concrete_Pedestals"
                 args={[geometries.pedestalGeo, materials.pedestalMat, pedestalCount]}
-                castShadow
+                castShadow={!isLargeScale}
                 receiveShadow
                 onClick={(e) => {
                   e.stopPropagation();
@@ -788,15 +711,6 @@ export function PVArrayInstanced() {
               />
             )}
           </group>
-        )}
-
-        {/* Spesimen 1:1 Edukasi bila pengguna mengklik tipe anchor berbeda dari atap aktif */}
-        {specimenPose && (
-          <AnchorInspectionSpecimen
-            anchorType={specimenPose.anchorType}
-            localPos={specimenPose.localPos}
-            onSelect={setSelectedComponent3D}
-          />
         )}
 
         {/* Lapisan 2: Mounting Rails 40x40 T-Slot + Adjustable Tilt-Legs + Mid Clamps + End Clamps */}
@@ -808,8 +722,8 @@ export function PVArrayInstanced() {
                 ref={railsRef}
                 name="Instanced_Aluminum_Rail_40x40"
                 args={[geometries.railGeo, materials.railMat, railCount]}
-                castShadow
-                receiveShadow
+                castShadow={!isLargeScale}
+                receiveShadow={!isLargeScale}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedComponent3D('aluminum_rail');
@@ -835,6 +749,7 @@ export function PVArrayInstanced() {
                 ref={midClampsRef}
                 name="Instanced_Mid_Clamps"
                 args={[geometries.midClampGeo, materials.clampMat, midClampCount]}
+                geometry={geometries.midClampGeo}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedComponent3D('mid_clamp');
@@ -847,6 +762,7 @@ export function PVArrayInstanced() {
                 ref={endClampsRef}
                 name="Instanced_End_Clamps"
                 args={[geometries.endClampGeo, materials.clampMat, endClampCount]}
+                geometry={geometries.endClampGeo}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedComponent3D('end_clamp');
@@ -865,8 +781,8 @@ export function PVArrayInstanced() {
               name="Instanced_Anodized_Aluminum_Frame"
               args={[geometries.pvFrameGeo, materials.pvFrameMat, panelCount]}
               geometry={geometries.pvFrameGeo}
-              castShadow={!showXrayPv}
-              receiveShadow
+              castShadow={!showXrayPv && !isLargeScale}
+              receiveShadow={!isLargeScale}
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedComponent3D('pv_module');
@@ -877,6 +793,7 @@ export function PVArrayInstanced() {
               ref={pvCellsRef}
               name="Instanced_HalfCut_Solar_Cells"
               args={[geometries.pvCellGeo, materials.pvCellMat, panelCount]}
+              material={materials.pvCellMat}
               castShadow={!showXrayPv}
               receiveShadow={!showXrayPv}
               renderOrder={showXrayPv ? 6 : 0}

@@ -21,12 +21,12 @@ npm run dev:simulation
 
 | Module | Responsibility |
 | :--- | :--- |
-| `SolarCanvas.tsx` | Root R3F `<Canvas>`, adaptive DPR tiering, `frameloop="demand"` pre-mount pause behind Wizard, damped 24-hour trajectory (`THREE.MathUtils.damp`), performance telemetry (`window.__SOLARSIM_PERF__`), and scene orchestration |
-| `Environments3D.tsx` | 5 architectural environments (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) with day/night window emission and PJU street lights |
+| `SolarCanvas.tsx` | Root R3F `<Canvas>`, DPR `[1, 1.5]` performance clamping, `1024x1024` shadow map, `frameloop="demand"` pre-mount pause behind Wizard, damped 24-hour trajectory (`THREE.MathUtils.damp`), performance telemetry (`window.__SOLARSIM_PERF__`), and scene orchestration |
+| `Environments3D.tsx` | 5 architectural environments (`SCEN_HOUSE`, `SCEN_CLUSTER`, `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) with selective shadow casting, disabled `ContactShadows` on utility scale, day/night window emission, and PJU street lights |
 | `solarLighting.ts` | 24-hour sun/moon trajectory for Indonesia (`-6.2 deg` latitude), 3D Sun sphere + halo + solar arc, and directional shadow casting |
-| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), anti-building-penetration collision (`resolveCameraBuildingCollision`), plus macro zoom (`getComponentFocusPose`) down to `0.32 m` |
-| `ComponentFocusBeacon.tsx` | Depth-piercing CAD Arrow Pin (`depthTest: false` anchor halo, pulsing cone arrowhead, and angled leader line) with `0` idle draw calls |
-| `PowerCableFlow.tsx` | Physical 3D cable routing & semantic energy flow tubes (PV string conduits, drip loops, under-array X-Ray series jumpers + MC4 & parallel homeruns, green-yellow PE grounding cable + earth pit box, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
+| `CameraRig.tsx` | Smooth damped `camera-controls` choreography (`ISO`, `ROOF`, `BOS_ROOM`, `EXPLODED`, `TOP`), anti-building-penetration collision (`resolveCameraBuildingCollision`), plus `getComponentFocusPose` (returning `null` for components unmounted in the active scenario) |
+| `ComponentFocusBeacon.tsx` | Floating vertical 3D location pin + soft billboard halo (`depthTest: false`, `renderOrder` `998-1002`) with `0` idle draw calls |
+| `PowerCableFlow.tsx` | Layered anti-collision 3D cable routing & semantic energy flow tubes (`BatteryDcBreakerBox`, PV string conduits, under-array X-Ray series jumpers + MC4 & parallel homeruns, green-yellow PE grounding cable + earth pit box, battery jumpers, AC MCCB, PLN Exim, 20 kV SUTM gantry) |
 | `sceneLayout.ts` | Parametric placement coordinates, roof slope decoupling (`roofTiltDeg` vs `pvTiltDeg`), and BOS equipment room layout |
 | `textures.ts` | Procedural `CanvasTexture` generators for solar cells, galvanized steel, concrete, asphalt, and metallic equipment markings |
 
@@ -37,7 +37,7 @@ npm run dev:simulation
 All 19 physical 3D CAD components (plus 4 BPVP K3 & field education topics in the 4-category inspector) are rendered with named hierarchies, smooth exploded-view interpolation, and clickable 2-way HUD synchronization:
 
 - `PVArrayInstanced.tsx` - Instanced PV module array with **X-Ray Panel** transparent cell mode (`0.28` opacity, hidden backsheet) revealing IP68 junction boxes and under-array wiring, aluminum rails (`4.2 m`), mid/end clamps, mounting anchors (`L-Feet`, `Tile Hook`, `Standing Seam Clamp`, `Ballast Block`, `Ground Pile`), MC4 connectors, and single-axis solar tracker rotation in `SCEN_UTILITY`.
-- `mountingGeometries.ts` - Merged procedural CAD geometries for structural fasteners, clamps, and the BPVP **Ground-Mount concrete pedestal foundation** (`48x48 cm` plinth, `42x42 cm` block, `24x24 cm` galvanized base plate, 2 gussets, and 4x M16 anchor bolts) keeping `SCEN_UTILITY` draw calls under `80` (`74` normal, `75` X-Ray, `77` X-Ray + CAD Arrow Pin measured).
+- `mountingGeometries.ts` - Compact LOD procedural CAD geometries for structural fasteners, clamps, and the BPVP **Ground-Mount concrete pedestal foundation** (`48x48 cm` plinth, `42x42 cm` block, `24x24 cm` galvanized base plate, 2 gussets, and 4x M16 anchor bolts), reducing `SCEN_UTILITY` triangles by **-66.6%** (`393,676` tris) and keeping draw calls at `73` (normal) and `74` (X-Ray) `< 80`.
 - `DCCombinerBox3D.tsx` - IP65 enclosure with hinged lid (exploded view), DC fuse holders, DC SPD Type 2, and DC MCB.
 - `SCCMppt3D.tsx` - MPPT / PWM Solar Charge Controller with heatsink fins and terminal busbars.
 - `HybridInverter3D.tsx` - String / Hybrid / Off-Grid / Central inverter chassis with removable front cover, internal PCB/toroid/capacitor detail, and status indicators.
@@ -59,5 +59,5 @@ All 19 physical 3D CAD components (plus 4 BPVP K3 & field education topics in th
 ---
 
 <p align="right">
-  <sub>Official Release <code>v1.0.0</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v1.0.0-rc.2</code> · Live at <a href="https://solarlab3d.vercel.app/simulation.html">solarlab3d.vercel.app/simulation.html</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

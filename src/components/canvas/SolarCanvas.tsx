@@ -703,6 +703,22 @@ const SolarSceneContent = memo(function SolarSceneContent({
   });
 
   const shadowExtent = layout.shadowExtent;
+  const isUtilityScale = scenarioId === 'SCEN_UTILITY';
+
+  // Alokasikan ulang shadow map FBO saat beralih resolusi 2048 <-> 1024 agar hemat VRAM & GPU pass di SCEN_UTILITY
+  useEffect(() => {
+    const light = dirLightRef.current;
+    if (!light) return;
+    const size = isUtilityScale ? 1024 : 2048;
+    if (light.shadow.mapSize.width !== size || light.shadow.mapSize.height !== size) {
+      light.shadow.mapSize.set(size, size);
+      if (light.shadow.map) {
+        light.shadow.map.dispose();
+        light.shadow.map = null;
+      }
+      light.shadow.needsUpdate = true;
+    }
+  }, [isUtilityScale]);
   const sunRadius = Math.max(1.35, layout.sunArcRadius * 0.036);
   const haloScale = sunRadius * 5.2;
   const arcColor =
@@ -761,7 +777,7 @@ const SolarSceneContent = memo(function SolarSceneContent({
         intensity={initialLighting.directionalIntensity}
         color={initialLighting.directionalColor}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={isUtilityScale ? [1024, 1024] : [2048, 2048]}
         shadow-bias={-0.0003}
         shadow-normalBias={0.025}
         shadow-camera-near={1}
@@ -772,16 +788,18 @@ const SolarSceneContent = memo(function SolarSceneContent({
         shadow-camera-bottom={-shadowExtent}
       />
 
-      {/* Bayangan kontak lembut di tapak (resolution 256 ringan saat ganti skenario) */}
-      <ContactShadows
-        position={[0, -0.02, 0]}
-        opacity={THREE.MathUtils.lerp(0.18, isLight ? 0.3 : 0.44, 1 - uiNightGlow)}
-        scale={shadowExtent * 2}
-        resolution={256}
-        blur={1.9}
-        far={14}
-        frames={1}
-      />
+      {/* Bayangan kontak lembut di tapak (dinonaktifkan di SCEN_UTILITY agar tidak merender extra FBO 900 panel) */}
+      {!isUtilityScale && (
+        <ContactShadows
+          position={[0, -0.02, 0]}
+          opacity={THREE.MathUtils.lerp(0.18, isLight ? 0.3 : 0.44, 1 - uiNightGlow)}
+          scale={shadowExtent * 2}
+          resolution={256}
+          blur={1.9}
+          far={14}
+          frames={1}
+        />
+      )}
 
       {/* Objek Matahari 3D Bercahaya + Bulan + Lintasan Busur Matahari (posisi & opacity di-damp mulus) */}
       <group name="Solar_Celestial_Arc_And_Sun">
@@ -917,6 +935,7 @@ const SolarCanvasInner = function SolarCanvas({
   onScenarioSettled,
 }: SolarCanvasProps = {}) {
   const [dpr, setDpr] = useState<[number, number]>([1, 2]);
+  const scenarioId = useSolarStore((s) => s.scenarioId);
   const themeMode = useSolarStore((s) => s.themeMode);
   const hasCompletedWizard = useSolarStore((s) => s.hasCompletedWizard);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
@@ -972,7 +991,12 @@ const SolarCanvasInner = function SolarCanvas({
   const handleDecline = useCallback(() => setDpr([1, 1.25]), []);
   const handleIncline = useCallback(() => setDpr([1, 2]), []);
 
-  const effectiveDpr: [number, number] = isPaused ? [1, 1.25] : dpr;
+  // Di skenario utilitas skala besar (900 panel), batasi DPR maksimum ke 1.5 agar fill-rate GPU tetap ringan & halus
+  const effectiveDpr: [number, number] = isPaused
+    ? [1, 1.25]
+    : scenarioId === 'SCEN_UTILITY'
+      ? [1, Math.min(dpr[1], 1.5)]
+      : dpr;
 
   return (
     <div

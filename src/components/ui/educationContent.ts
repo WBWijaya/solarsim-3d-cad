@@ -18,9 +18,34 @@ export interface EducationKeyFigure {
   value: string;
 }
 
+export type FormulaPart =
+  | { kind: 'text'; value: string }
+  | { kind: 'var'; sym: string; sub?: string; sup?: string }
+  | { kind: 'frac'; num: FormulaPart[]; den: FormulaPart[] }
+  | { kind: 'op'; value: string }
+  | { kind: 'bracket'; open: string; close: string; inner: FormulaPart[] };
+
+export interface FormulaVariableDef {
+  sym: string;
+  sub?: string;
+  sup?: string;
+  meaning: string;
+  unit: string;
+}
+
+export interface StructuredFormula {
+  label?: string;
+  lhs: FormulaPart[];
+  op?: string;
+  rhs: FormulaPart[];
+  condition?: string;
+  unit?: string;
+  variables: FormulaVariableDef[];
+}
+
 export interface BPVPFormulaItem {
   title: string;
-  formula?: string;
+  formulas?: StructuredFormula[];
   explanation: string;
 }
 
@@ -30,6 +55,30 @@ export interface EducationRichMeta {
   keyFigures: [EducationKeyFigure, EducationKeyFigure, EducationKeyFigure];
   bpvpTopics: BPVPFormulaItem[];
 }
+
+const t = (value: string): FormulaPart => ({ kind: 'text', value });
+const v = (sym: string, sub?: string, sup?: string): FormulaPart => ({
+  kind: 'var',
+  sym,
+  sub,
+  sup,
+});
+const op = (value: string): FormulaPart => ({ kind: 'op', value });
+const frac = (num: FormulaPart[], den: FormulaPart[]): FormulaPart => ({
+  kind: 'frac',
+  num,
+  den,
+});
+const br = (
+  open: string,
+  close: string,
+  inner: FormulaPart[],
+): FormulaPart => ({
+  kind: 'bracket',
+  open,
+  close,
+  inner,
+});
 
 export const EDUCATION_CATEGORIES: EducationCategoryMeta[] = [
   {
@@ -122,7 +171,7 @@ export const K3_EDUCATION_ENTRIES: Record<string, ComponentEducationEntry> = {
       'Jauhkan tangga berbahan aluminium dari jaringan kabel listrik PLN terbuka; gunakan tangga fiberglass untuk area bertegangan.',
     ],
     keySpecsSummary:
-      'Rasio Tangga 4:1 (~75 deg) | Overhang Atap >= 1 m | Harness Wajib >= 1.8 m | Kapasitas Anchor >= 22 kN',
+      'Rasio Tangga 4:1 (~75,5 deg) | Overhang Atap >= 1 m | Harness Wajib >= 1.8 m | Kapasitas Anchor >= 22 kN',
     relatedStandards: ['Permenaker No. 9/2016', 'OSHA 1926.1053', 'EN 361'],
   },
 
@@ -176,24 +225,90 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'array_structure',
     has3DPose: true,
     keyFigures: [
-      { label: 'Kapasitas', value: '410-700 Wp' },
-      { label: 'Efisiensi', value: '21.0-22.5%' },
-      { label: 'Umur / Garansi', value: '25-30 Thn' },
+      { label: 'Kapasitas', value: '410 - 700 Wp' },
+      { label: 'Efisiensi', value: '21.0 - 22.5%' },
+      { label: 'Umur / Garansi', value: '25 - 30 Thn' },
     ],
     bpvpTopics: [
       {
         title: 'STC vs NMOT / NOCT & Efek Suhu Tropis',
-        formula:
-          'T_cell = T_amb + ((NOCT - 20) / 800) x G | Voc_dingin = Voc x [1 + bVoc x (T_min - 25)]',
+        formulas: [
+          {
+            label: 'Estimasi Suhu Sel Aktual (NMOT / NOCT)',
+            lhs: [v('T', 'sel')],
+            rhs: [
+              v('T', 'amb'),
+              op('+'),
+              frac([v('NOCT'), op('-'), t('20')], [t('800')]),
+              op('×'),
+              v('G'),
+            ],
+            unit: '°C',
+            variables: [
+              { sym: 'T', sub: 'sel', meaning: 'Suhu kerja aktual sel silikon PV', unit: '°C' },
+              { sym: 'T', sub: 'amb', meaning: 'Suhu udara lingkungan sekitar atap', unit: '°C' },
+              { sym: 'NOCT', meaning: 'Nominal Operating Cell Temperature (umumnya 45 °C pada datasheet)', unit: '°C' },
+              { sym: 'G', meaning: 'Iradiasi matahari aktual pada bidang panel', unit: 'W/m²' },
+            ],
+          },
+          {
+            label: 'Koreksi Tegangan Rangkaian Terbuka Suhu Dingin',
+            lhs: [v('V', 'oc,dingin')],
+            rhs: [
+              v('V', 'oc,STC'),
+              op('×'),
+              br('[', ']', [
+                t('1'),
+                op('+'),
+                v('β', 'Voc'),
+                op('×'),
+                br('(', ')', [v('T', 'min'), op('-'), t('25')]),
+              ]),
+            ],
+            unit: 'V',
+            variables: [
+              { sym: 'V', sub: 'oc,dingin', meaning: 'Tegangan string maksimal pada pagi dingin (harus < Max DC Voltage inverter)', unit: 'V' },
+              { sym: 'V', sub: 'oc,STC', meaning: 'Tegangan Voc total string pada kondisi standar 25 °C', unit: 'V' },
+              { sym: 'β', sub: 'Voc', meaning: 'Koefisien suhu tegangan Voc (bernilai negatif, sekitar -0,26% s.d. -0,30% per °C)', unit: '/°C' },
+              { sym: 'T', sub: 'min', meaning: 'Suhu lingkungan terendah lokasi (Indonesia sekitar 15 °C)', unit: '°C' },
+            ],
+          },
+        ],
         explanation:
-          'Datasheet menggunakan STC (1.000 W/m2, suhu sel 25 C, AM 1.5), sedangkan kondisi lapangan mengacu NMOT/NOCT (800 W/m2, suhu udara 20 C, angin 1 m/s). Di Indonesia, suhu sel siang hari mencapai 55-65 C sehingga tegangan Vmp turun, sementara saat pagi dingin 15 C tegangan Voc naik dan wajib aman di bawah Max DC Voltage inverter.',
+          'Datasheet panel selalu diukur pada kondisi laboratorium STC (1.000 W/m2, suhu sel 25 °C, spektrum AM 1.5), sedangkan kondisi lapangan lebih mendekati NMOT/NOCT (800 W/m2, suhu udara 20 °C, angin 1 m/s). Di Indonesia, suhu sel siang hari di atas atap mencapai 55-65 °C sehingga tegangan operasi Vmp turun, sementara saat pagi dingin 15 °C tegangan Voc melonjak dan wajib tetap aman di bawah batas Max DC Voltage inverter.',
       },
       {
-        title: 'Shading Parsial & Fungsi Bypass Diode',
-        formula:
-          'P_actual = P_stc x [1 + gPmax x (T_cell - 25)] x (G / 1000) x (1 - Shading)',
+        title: 'Shading Parsial, Daya Aktual & Fungsi Bypass Diode',
+        formulas: [
+          {
+            label: 'Daya Output Aktual Modul PV terhadap Suhu & Bayangan',
+            lhs: [v('P', 'aktual')],
+            rhs: [
+              v('P', 'STC'),
+              op('×'),
+              br('[', ']', [
+                t('1'),
+                op('+'),
+                v('γ', 'Pmax'),
+                op('×'),
+                br('(', ')', [v('T', 'sel'), op('-'), t('25')]),
+              ]),
+              op('×'),
+              frac([v('G')], [t('1000')]),
+              op('×'),
+              br('(', ')', [t('1'), op('-'), v('f', 'shading')]),
+            ],
+            unit: 'W',
+            variables: [
+              { sym: 'P', sub: 'aktual', meaning: 'Daya DC keluaran sesaat dari array PV', unit: 'W' },
+              { sym: 'P', sub: 'STC', meaning: 'Kapasitas puncak terpasang pada kondisi STC', unit: 'Wp' },
+              { sym: 'γ', sub: 'Pmax', meaning: 'Koefisien suhu daya Pmax (sekitar -0,34% s.d. -0,40% per °C)', unit: '/°C' },
+              { sym: 'f', sub: 'shading', meaning: 'Fraksi kehilangan daya akibat bayangan (0 sampai 1)', unit: 'rasio' },
+            ],
+          },
+        ],
         explanation:
-          'Bayangan pohon atau antena pada 1 sel saja dapat memutus arus seluruh string dan memicu titik panas (hot-spot). Modul modern dilengkapi 3 buah bypass diode di Junction Box dan arsitektur half-cut cell untuk membelokkan arus melewati sub-string yang terbayangi.',
+          'Bayangan pohon, antena, atau bangunan pada sebagian kecil sel saja dapat menghambat arus satu string penuh dan memicu titik panas (hot-spot) yang merusak enkapsulasi. Karena itu modul modern dilengkapi 3 buah bypass diode di dalam Junction Box dan arsitektur half-cut cell agar arus listrik dapat membelok melewati sub-string yang terbayangi tanpa mematikan seluruh panel.',
       },
     ],
   },
@@ -208,10 +323,30 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     ],
     bpvpTopics: [
       {
-        title: 'Penempatan Puncak Gelombang & Beban Angin',
-        formula: 'N_anchor = ceil(L_rel / 1.2 m) + 1 per jalur rel',
+        title: 'Penempatan Puncak Gelombang & Kebutuhan Anchor per Rel',
+        formulas: [
+          {
+            label: 'Jumlah Titik Dudukan L-Feet per Jalur Rel',
+            lhs: [v('N', 'anchor')],
+            rhs: [
+              t('ceil'),
+              br('(', ')', [
+                frac([v('L', 'rel'), op('-'), t('0,20')], [v('S', 'maks')]),
+              ]),
+              op('+'),
+              t('1'),
+            ],
+            unit: 'pcs / rel',
+            variables: [
+              { sym: 'N', sub: 'anchor', meaning: 'Jumlah minimal bracket L-Feet pada satu jalur rel', unit: 'pcs' },
+              { sym: 'L', sub: 'rel', meaning: 'Panjang total jalur rel aluminium dalam satu baris panel', unit: 'm' },
+              { sym: 'S', sub: 'maks', meaning: 'Jarak bentang maksimal antar anchor standar struktur (1,20 m)', unit: 'm' },
+              { sym: '0,20', meaning: 'Total inset 0,10 m di kedua ujung rel sebelum titik jangkar pertama/terakhir', unit: 'm' },
+            ],
+          },
+        ],
         explanation:
-          'Sesuai panduan BPVP, baut lag screw wajib menancap ke gording baja/kayu melalui puncak gelombang (crest) atap spandek agar tidak terendam aliran air hujan dan mencegah gaya cabut (uplift) angin.',
+          'Sesuai panduan teknis BPVP, sekrup baja tahan karat (lag screw) wajib menancap kuat ke gording baja atau rangka utama melalui puncak gelombang (crest) atap spandek, bukan di lembah aliran air. Bantalan karet EPDM di bawah kaki L-Feet berfungsi sebagai perapat kedap air untuk mencegah kebocoran atap sekaligus meredam korosi galvanik.',
       },
     ],
   },
@@ -221,14 +356,26 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     has3DPose: true,
     keyFigures: [
       { label: 'Material', value: 'SUS 304' },
-      { label: 'Celah Aman', value: '3-5 mm' },
+      { label: 'Celah Aman', value: '3 - 5 mm' },
       { label: 'Lubang Genteng', value: '0 Lubang' },
     ],
     bpvpTopics: [
       {
-        title: 'Distribusi Beban pada Kaso/Reng Genteng',
+        title: 'Distribusi Beban pada Kaso/Reng Genteng Keramik',
+        formulas: [
+          {
+            label: 'Celah Aman Bebas Tekan Genteng',
+            lhs: [v('δ', 'celah')],
+            op: '>=',
+            rhs: [t('3'), op('s.d.'), t('5')],
+            unit: 'mm',
+            variables: [
+              { sym: 'δ', sub: 'celah', meaning: 'Jarak bebas antara bagian bawah lengan kait SUS 304 dengan punggung genteng di bawahnya', unit: 'mm' },
+            ],
+          },
+        ],
         explanation:
-          'Lengan kait SUS304 meneruskan beban langsung ke kaso utama melalui minimal 2 sekrup struktur. Sisakan celah 3-5 mm di atas punggung genteng bawah agar defleksi angin tidak memecahkan genteng keramik.',
+          'Lengan kait berbahan baja tahan karat SUS 304 diselipkan di bawah lipatan genteng dan meneruskan beban mati serta beban angin panel langsung ke kaso kayu atau baja ringan melalui minimal 2 sekrup struktur. Wajib menyisakan celah 3-5 mm di atas punggung genteng bawah agar defleksi angin tidak menekan dan memecahkan genteng keramik.',
       },
     ],
   },
@@ -237,16 +384,27 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'array_structure',
     has3DPose: true,
     keyFigures: [
-      { label: 'Torsi Kunci', value: '12-15 Nm' },
+      { label: 'Torsi Kunci', value: '12 - 15 Nm' },
       { label: 'Penetrasi Atap', value: '0 Lubang' },
       { label: 'Material', value: 'AL 6005-T5' },
     ],
     bpvpTopics: [
       {
-        title: 'Kalibrasi Kunci Torsi Atap Klip-Lok',
-        formula: 'Torsi Set-Screw = 12-15 Nm (periksa ulang tiap 1 tahun)',
+        title: 'Kalibrasi Kunci Torsi Atap Klip-Lok / Standing Seam',
+        formulas: [
+          {
+            label: 'Rentang Torsi Pengencangan Set-Screw',
+            lhs: [v('τ', 'clamp')],
+            op: '=',
+            rhs: [t('12'), op('s.d.'), t('15')],
+            unit: 'N·m',
+            variables: [
+              { sym: 'τ', sub: 'clamp', meaning: 'Torsi penguncian baut tanam M8 pada penjepit standing seam', unit: 'N·m' },
+            ],
+          },
+        ],
         explanation:
-          'Penjepit non-penetrating mengandalkan gaya gesek dua rahang terhadap lipatan standing seam. Torsi kurang menyebabkan selip saat badai, sedangkan torsi berlebih dapat merusak lapisan galvalum.',
+          'Penjepit non-penetrating mengunci lipatan vertikal atap pabrik tanpa melubangi lembaran seng sama sekali. Karena mengandalkan gaya gesek murni terhadap bibir seam, pengencangan wajib memakai kunci torsi terkalibrasi (12-15 Nm): torsi yang terlalu lemah berisiko selip saat angin kencang, sedangkan torsi berlebih dapat merusak lapisan pelindung galvalum.',
       },
     ],
   },
@@ -255,16 +413,39 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'array_structure',
     has3DPose: true,
     keyFigures: [
-      { label: 'Sudut Tilt', value: '10-15 deg' },
-      { label: 'Beban Blok', value: '20-35 kg' },
+      { label: 'Sudut Tilt', value: '10 - 15 deg' },
+      { label: 'Beban Blok', value: '20 - 35 kg' },
       { label: 'Pelindung Dak', value: 'EPDM Pad' },
     ],
     bpvpTopics: [
       {
-        title: 'Sudut Self-Cleaning Tropis & Jarak Bayangan Antar Baris',
-        formula: 'D_row = H_panel x cos(tilt) + H_panel x sin(tilt) / tan(el_min)',
+        title: 'Sudut Self-Cleaning Tropis & Jarak Bebas Bayangan Antar Baris',
+        formulas: [
+          {
+            label: 'Jarak Pitch Minimum Antar Baris Array (Anti-Shading)',
+            lhs: [v('D', 'baris')],
+            rhs: [
+              v('L', 'panel'),
+              op('×'),
+              t('cos'),
+              br('(', ')', [v('θ', 'tilt')]),
+              op('+'),
+              frac(
+                [v('L', 'panel'), op('×'), t('sin'), br('(', ')', [v('θ', 'tilt')])],
+                [t('tan'), br('(', ')', [v('α', 'min')])],
+              ),
+            ],
+            unit: 'm',
+            variables: [
+              { sym: 'D', sub: 'baris', meaning: 'Jarak dari tepi depan baris pertama ke tepi depan baris berikutnya', unit: 'm' },
+              { sym: 'L', sub: 'panel', meaning: 'Panjang miring modul PV pada orientasi terpasang', unit: 'm' },
+              { sym: 'θ', sub: 'tilt', meaning: 'Sudut kemiringan bracket panel terhadap bidang dak datar', unit: 'derajat' },
+              { sym: 'α', sub: 'min', meaning: 'Sudut ketinggian matahari terendah jam desain (mis. jam 09:00 / 15:00)', unit: 'derajat' },
+            ],
+          },
+        ],
         explanation:
-          'Modul BPVP merekomendasikan sudut kemiringan minimal 10-15 derajat di iklim tropis untuk efek self-cleaning air hujan agar debu dan lumut tidak menumpuk di tepi bawah kaca.',
+          'Modul pelatihan BPVP merekomendasikan sudut kemiringan minimal 10-15 derajat di iklim tropis agar air hujan mampu membilas debu, polusi, dan kotoran burung (efek self-cleaning) sehingga hotspot di tepi bingkai bawah dapat dicegah. Pada dak beton datar, rangka segitiga ditahan oleh blok pemberat beton di atas bantalan karet EPDM tanpa mengebor membran kedap air.',
       },
     ],
   },
@@ -275,13 +456,25 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     keyFigures: [
       { label: 'Pedestal Beton', value: '>= 35x35 cm' },
       { label: 'Lapisan Seng', value: 'HDG >= 80 um' },
-      { label: 'Tinggi Bawah', value: '60-80 cm' },
+      { label: 'Tinggi Bawah', value: '60 - 80 cm' },
     ],
     bpvpTopics: [
       {
-        title: 'Pondasi Beton Base-Plate & Grounding Grid Lahan',
+        title: 'Pondasi Pedestal Beton Base-Plate & Jaringan Pembumian Lahan',
+        formulas: [
+          {
+            label: 'Tinggi Bebas Tepi Bawah Panel terhadap Tanah',
+            lhs: [v('H', 'clearance')],
+            op: '>=',
+            rhs: [t('0,60'), op('s.d.'), t('0,80')],
+            unit: 'm',
+            variables: [
+              { sym: 'H', sub: 'clearance', meaning: 'Jarak vertikal tepi bawah modul PV ke permukaan tanah untuk mencegah percikan lumpur dan pertumbuhan gulma menutupi sel', unit: 'm' },
+            ],
+          },
+        ],
         explanation:
-          'Pada instalasi ground-mount, blok pondasi beton (>= 35x35 cm menonjol di atas tanah) dilengkapi pelat dasar dan 4 baut angkur M16 untuk mencegah korosi pangkal tiang akibat genangan air, sekaligus dihubungkan ke jaringan pembumian <= 5 Ohm.',
+          'Pada PLTS lahan terbuka (ground-mount), setiap tiang H-Beam baja galvanis panas (Hot-Dip Galvanized minimal 80 mikron) bertumpu pada blok pondasi pedestal beton cor (>= 35x35 cm menonjol di atas tanah) lengkap dengan pelat dasar dan 4 baut angkur M16. Tujuannya agar pangkal baja tidak terendam genangan air dan korosi, sekaligus seluruh deretan meja struktur diikat ke jaringan pembumian lahan <= 5 Ohm.',
       },
     ],
   },
@@ -292,14 +485,27 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     keyFigures: [
       { label: 'Panjang Std', value: '4.2 meter' },
       { label: 'Profil', value: '40x40 mm' },
-      { label: 'Celah Muai', value: '10-20 mm' },
+      { label: 'Celah Muai', value: '10 - 20 mm' },
     ],
     bpvpTopics: [
       {
-        title: 'Pemuaian Termal & Equipotential Bonding Rel',
-        formula: 'DeltaL = alpha_Al x L x DeltaT (alpha_Al ~ 23 x 10^-6 /C)',
+        title: 'Pemuaian Termal Panjang & Equipotential Bonding Rel',
+        formulas: [
+          {
+            label: 'Pertambahan Panjang Termal Rel Aluminium',
+            lhs: [t('ΔL')],
+            rhs: [v('α', 'Al'), op('×'), v('L', 'rel'), op('×'), t('ΔT')],
+            unit: 'm',
+            variables: [
+              { sym: 'ΔL', meaning: 'Perubahan panjang rel aluminium akibat fluktuasi suhu siang-malam', unit: 'm' },
+              { sym: 'α', sub: 'Al', meaning: 'Koefisien muai linier aluminium alloy 6005-T5 (23 × 10⁻⁶ /°C)', unit: '/°C' },
+              { sym: 'L', sub: 'rel', meaning: 'Panjang bentang rel yang tersambung menerus', unit: 'm' },
+              { sym: 'ΔT', meaning: 'Selisih suhu ekstrem atap (sekitar 40 °C antara malam dan siang terik)', unit: '°C' },
+            ],
+          },
+        ],
         explanation:
-          'Untuk bentang rel di atas 12 meter, sisakan celah muai 10-20 mm di sambungan rail splice dan pasang jumper grounding tembaga agar kontinuitas pembumian (Equipotential Bonding <= 5 Ohm) tetap tersambung.',
+          'Untuk bentang rel di atas 12 meter, pemuaian aluminium dapat mencapai lebih dari 11 mm sehingga berpotensi membengkokkan struktur atau melonggarkan klem. Wajib disediakan celah muai 10-20 mm pada sambungan rail splice serta dipasang kabel jumper grounding tembaga agar kontinuitas pembumian (Equipotential Bonding <= 5 Ohm) tetap tersambung melewati celah muai.',
       },
     ],
   },
@@ -308,15 +514,28 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'array_structure',
     has3DPose: true,
     keyFigures: [
-      { label: 'Torsi Baut', value: '10-12 Nm' },
+      { label: 'Torsi Baut', value: '10 - 12 Nm' },
       { label: 'Celah Modul', value: '20 mm' },
       { label: 'Baut', value: 'M8 SUS304' },
     ],
     bpvpTopics: [
       {
-        title: 'Pin Bonding & Zona Penjepitan Frame',
+        title: 'Gigi Bonding Pembumian & Zona Penjepitan Frame',
+        formulas: [
+          {
+            label: 'Kebutuhan Klem Tengah per Baris Array',
+            lhs: [v('N', 'mid')],
+            rhs: [t('2'), op('×'), v('R'), op('×'), br('(', ')', [v('C'), op('-'), t('1')])],
+            unit: 'pcs',
+            variables: [
+              { sym: 'N', sub: 'mid', meaning: 'Jumlah total Mid Clamp (2 jalur rel per baris modul)', unit: 'pcs' },
+              { sym: 'R', meaning: 'Jumlah baris (rows) susunan panel surya', unit: 'baris' },
+              { sym: 'C', meaning: 'Jumlah kolom (columns) modul dalam satu baris', unit: 'kolom' },
+            ],
+          },
+        ],
         explanation:
-          'Gigi bonding pada Mid Clamp menembus lapisan anodized rangka PV untuk menyatukan potensial listrik antar modul. Pastikan rel menumpu pada zona 1/4 panjang panel sesuai manual datasheet.',
+          'Gigi tajam (grounding pin) pada pelat dasar Mid Clamp menembus lapisan isolator anodized pada rangka aluminium modul PV untuk menyatukan potensial listrik antar modul ke rel. Pastikan posisi rel menumpu pada zona seperempat (1/4) panjang panel sesuai gambar datasheet pabrikan agar defleksi beban angin merata.',
       },
     ],
   },
@@ -325,15 +544,27 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'array_structure',
     has3DPose: true,
     keyFigures: [
-      { label: 'Overhang Rel', value: '30-50 mm' },
+      { label: 'Overhang Rel', value: '30 - 50 mm' },
       { label: 'Tinggi Frame', value: '30 / 35 mm' },
       { label: 'Kebutuhan', value: '4 pcs/baris' },
     ],
     bpvpTopics: [
       {
-        title: 'Kesesuaian Tebal Frame & Beban Tepi Array',
+        title: 'Kesesuaian Tinggi Frame & Beban Angin Tepi Array',
+        formulas: [
+          {
+            label: 'Kebutuhan Klem Ujung per Proyek',
+            lhs: [v('N', 'end')],
+            rhs: [t('4'), op('×'), v('R')],
+            unit: 'pcs',
+            variables: [
+              { sym: 'N', sub: 'end', meaning: 'Jumlah total End Clamp (2 ujung kiri + 2 ujung kanan pada 2 jalur rel tiap baris)', unit: 'pcs' },
+              { sym: 'R', meaning: 'Jumlah baris (rows) susunan panel surya', unit: 'baris' },
+            ],
+          },
+        ],
         explanation:
-          'Sisi ujung baris menerima beban pusaran angin tertinggi. Tinggi End Clamp wajib sama persis dengan tebal frame modul (30 mm atau 35 mm) agar bidang tekan rata dan tidak miring.',
+          'Sisi terluar baris panel menerima gaya pusaran angin (wind uplift) tertinggi di atap bangunan. Tinggi bibir End Clamp harus sama persis dengan ketebalan bingkai modul PV (umumnya 30 mm atau 35 mm) dan ujung rel menyisakan overhang 30-50 mm agar mur T-Slot terpegang penuh oleh profil rel.',
       },
     ],
   },
@@ -342,22 +573,46 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'power_storage',
     has3DPose: true,
     keyFigures: [
-      { label: 'Rasio On-Grid', value: '0.90-1.25x' },
-      { label: 'Efisiensi', value: '93-99.0%' },
+      { label: 'Rasio On-Grid', value: '0.90 - 1.25x' },
+      { label: 'Efisiensi', value: '93 - 99.0%' },
       { label: 'Output AC', value: '220V / 380V' },
     ],
     bpvpTopics: [
       {
-        title: 'Rasio Daya Inverter/PV (BPVP) & ILR',
-        formula:
-          'Rasio Inv/PV = P_inverter_AC / P_pv_Wp (Ideal On-Grid 0.90 - 1.25x) | ILR = 1 / Rasio',
+        title: 'Rasio Daya Inverter/PV (Standar BPVP) & Inverter Loading Ratio',
+        formulas: [
+          {
+            label: 'Rasio Daya Inverter terhadap Array PV (Acuan On-Grid BPVP)',
+            lhs: [t('Rasio Inv/PV')],
+            rhs: [frac([v('P', 'inv,AC')], [v('P', 'pv,STC')])],
+            condition: 'Rentang ideal On-Grid: 0,90 hingga 1,25 kali',
+            unit: 'x',
+            variables: [
+              { sym: 'P', sub: 'inv,AC', meaning: 'Total daya nominal keluaran AC seluruh unit inverter', unit: 'W atau kW' },
+              { sym: 'P', sub: 'pv,STC', meaning: 'Total kapasitas puncak array PV terpasang pada kondisi STC', unit: 'Wp atau kWp' },
+            ],
+          },
+          {
+            label: 'Inverter Loading Ratio (ILR / DC-to-AC Ratio)',
+            lhs: [t('ILR')],
+            rhs: [
+              frac([v('P', 'pv,STC')], [v('P', 'inv,AC')]),
+              op('='),
+              frac([t('1')], [t('Rasio Inv/PV')]),
+            ],
+            unit: 'x',
+            variables: [
+              { sym: 'ILR', meaning: 'Rasio pembebanan DC ke AC; nilai > 1,35x berisiko memicu clipping daya di siang terik', unit: 'x' },
+            ],
+          },
+        ],
         explanation:
-          'Sesuai modul BPVP, daya nominal inverter On-Grid idealnya berada di rentang 0,90 hingga 1,25 kali kapasitas array PV. Sistem juga wajib memeriksa Voc dingin < Max DC Voltage dan Vmp panas >= MPPT Min Voltage.',
+          'Sesuai modul BPVP, kapasitas nominal inverter On-Grid idealnya berada di rentang 0,90 hingga 1,25 kali kapasitas array PV. Selain pencocokan daya, perancang wajib memverifikasi Voc dingin string selalu lebih kecil dari Max DC Voltage inverter dan tegangan Vmp panas tetap berada di dalam rentang kerja MPPT agar produksi tidak drop di siang hari.',
       },
       {
-        title: 'Proteksi Anti-Islanding (IEC 62116)',
+        title: 'Proteksi Anti-Islanding Otomatis (IEC 62116)',
         explanation:
-          'Inverter On-Grid dan Hybrid wajib memutus ekspor AC secara otomatis dalam waktu < 2 detik saat jaringan PLN padam untuk melindungi petugas PLN yang bekerja di tiang distribusi.',
+          'Inverter On-Grid dan Hybrid bersertifikat wajib mendeteksi hilangnya tegangan atau frekuensi jaringan PLN dan memutus suplai AC secara otomatis dalam waktu kurang dari 2 detik. Proteksi ini mencegah fenomena islanding yang membahayakan keselamatan petugas PLN saat memperbaiki jaringan distribusi.',
       },
     ],
   },
@@ -366,22 +621,51 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'power_storage',
     has3DPose: true,
     keyFigures: [
-      { label: 'Efisiensi MPPT', value: '97-99%' },
-      { label: 'Efisiensi PWM', value: '70-75%' },
+      { label: 'Efisiensi MPPT', value: '97 - 99%' },
+      { label: 'Efisiensi PWM', value: '70 - 75%' },
       { label: 'Batas PWM', value: '<= 250 Wp' },
     ],
     bpvpTopics: [
       {
-        title: 'Perbandingan PWM vs MPPT',
-        formula:
-          'MPPT: P_in = Vmp x Imp -> I_charge = (P_in x eta) / V_batt | PWM: I_charge ~ Imp',
+        title: 'Perbandingan Efisiensi & Arus Pengisian MPPT vs PWM',
+        formulas: [
+          {
+            label: 'Arus Pengisian Baterai Menggunakan Kontroler MPPT',
+            lhs: [v('I', 'charge,MPPT')],
+            rhs: [
+              frac(
+                [v('V', 'mp'), op('×'), v('I', 'mp'), op('×'), v('η', 'MPPT')],
+                [v('V', 'baterai')],
+              ),
+            ],
+            unit: 'A',
+            variables: [
+              { sym: 'I', sub: 'charge,MPPT', meaning: 'Arus DC aktual yang masuk mengisi bank baterai', unit: 'A' },
+              { sym: 'V', sub: 'mp', meaning: 'Tegangan titik daya maksimum string PV', unit: 'V' },
+              { sym: 'I', sub: 'mp', meaning: 'Arus titik daya maksimum string PV', unit: 'A' },
+              { sym: 'η', sub: 'MPPT', meaning: 'Efisiensi konversi DC-DC MPPT (97% hingga 99%)', unit: 'rasio' },
+              { sym: 'V', sub: 'baterai', meaning: 'Tegangan terminal pengisian bank baterai (mis. 52-56 V)', unit: 'V' },
+            ],
+          },
+          {
+            label: 'Arus Pengisian Kontroler PWM (Tanpa Konversi Tegangan)',
+            lhs: [v('I', 'charge,PWM')],
+            op: '≈',
+            rhs: [v('I', 'mp')],
+            condition: 'Layak hanya untuk sistem kecil <= 250 Wp dengan panel Vmp <= 22 V',
+            unit: 'A',
+            variables: [
+              { sym: 'I', sub: 'charge,PWM', meaning: 'Arus pengisian langsung mengikuti arus panel karena tegangan ditarik turun ke tegangan baterai', unit: 'A' },
+            ],
+          },
+        ],
         explanation:
-          'PWM menarik tegangan panel turun ke tegangan baterai (12/24V) sehingga selisih tegangan terbuang sebagai panas; hanya layak untuk sistem kecil <= 250 Wp dengan modul <= 36 sel (Vmp <= 22V). MPPT mengonversi kelebihan tegangan menjadi arus pengisian ekstra hingga 25-30% lebih tinggi.',
+          'Kontroler PWM bekerja seperti saklar cepat yang menarik tegangan panel turun ke tegangan baterai (12V atau 24V) sehingga kelebihan tegangan panel terbuang menjadi rugi daya; karena itu PWM hanya cocok untuk sistem kecil <= 250 Wp dengan modul 36 sel (Vmp <= 22V). Sebaliknya, MPPT menggunakan konverter buck DC-DC untuk melacak titik daya puncak dan mengubah kelebihan tegangan menjadi arus ekstra hingga 25-30% lebih besar.',
       },
       {
         title: '4 Tahap Pengisian Baterai (Bulk, Absorption, Float, Equalization)',
         explanation:
-          '1) Bulk: pengisian arus konstan maksimal hingga tegangan target; 2) Absorption: tegangan ditahan konstan agar baterai terisi 100% tanpa gassing; 3) Float: tegangan pemeliharaan rendah untuk mengganti self-discharge; 4) Equalization (khusus aki basah/lead-acid berkala, tidak untuk LiFePO4): penyetaraan tegangan antar sel.',
+          '1) Bulk: pengisian arus konstan maksimal sampai tegangan baterai mencapai batas serap; 2) Absorption: tegangan ditahan konstan agar baterai terisi penuh hingga 100% tanpa gassing berlebih; 3) Float: tegangan pemeliharaan rendah untuk mengganti rugi self-discharge saat baterai penuh; 4) Equalization: peningkatan tegangan terukur berkala khusus baterai aki basah/lead-acid untuk menyamakan tegangan antar sel (jangan diaktifkan pada baterai LiFePO4).',
       },
     ],
   },
@@ -390,22 +674,50 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'power_storage',
     has3DPose: true,
     keyFigures: [
-      { label: 'DoD LiFePO4', value: '90-95%' },
+      { label: 'DoD LiFePO4', value: '90 - 95%' },
       { label: 'Siklus Hidup', value: '6.000+ Cyc' },
       { label: 'End of Life', value: 'SoH >= 80%' },
     ],
     bpvpTopics: [
       {
-        title: 'Perhitungan DoD, SoH & C-Rate Baterai',
-        formula:
-          'E_usable = V_nom x Ah x DoD | C-Rate = Arus_A / Kapasitas_Ah | SoH = C_aktual / C_baru',
+        title: 'Energi Terpakai (DoD), C-Rate & State of Health (SoH)',
+        formulas: [
+          {
+            label: 'Energi Terpakai Bank Baterai (Usable Energy)',
+            lhs: [v('E', 'usable')],
+            rhs: [
+              frac(
+                [v('V', 'nom'), op('×'), v('C', 'Ah'), op('×'), t('DoD')],
+                [t('1000')],
+              ),
+            ],
+            unit: 'kWh',
+            variables: [
+              { sym: 'E', sub: 'usable', meaning: 'Energi bersih yang aman diambil tanpa merusak umur baterai', unit: 'kWh' },
+              { sym: 'V', sub: 'nom', meaning: 'Tegangan nominal bank baterai (mis. 51,2 V untuk 16S LiFePO4)', unit: 'V' },
+              { sym: 'C', sub: 'Ah', meaning: 'Kapasitas total ampere-jam bank baterai', unit: 'Ah' },
+              { sym: 'DoD', meaning: 'Depth of Discharge izin pemakaian (LiFePO4 90-95%, VRLA 50%)', unit: 'rasio' },
+            ],
+          },
+          {
+            label: 'Laju Arus Pengisian / Pengosongan (C-Rate) & Kesehatan Sel (SoH)',
+            lhs: [t('C-Rate')],
+            rhs: [frac([v('I', 'beban')], [v('C', 'Ah')])],
+            condition: 'SoH (%) = (C_aktual / C_baru) × 100%, batas End-of-Life >= 80%',
+            unit: 'C',
+            variables: [
+              { sym: 'I', sub: 'beban', meaning: 'Arus DC aktual yang ditarik atau diisi ke baterai', unit: 'A' },
+              { sym: 'C-Rate', meaning: 'Kecepatan pengosongan relatif kapasitas (mis. 0,5C pada 100 Ah = maks 50 A)', unit: 'C' },
+            ],
+          },
+        ],
         explanation:
-          'Depth of Discharge (DoD) LiFePO4 mencapai 90-95% dibanding VRLA 50%. C-Rate 0,5C pada baterai 100 Ah berarti arus aman maks 50 A (pengisian 2 jam). State of Health (SoH) memantau degradasi kapasitas dari 100% hingga batas End-of-Life 80%.',
+          'Depth of Discharge (DoD) baterai LiFePO4 mencapai 90-95% dengan umur pakai 6.000+ siklus, jauh melampaui baterai VRLA yang dibatasi DoD 50%. Menjaga C-Rate pengisian/pengosongan sesuai spesifikasi datasheet (umumnya <= 0,5C hingga 1C) mencegah panas berlebih pada sel dan menjaga nilai State of Health (SoH) tetap di atas ambang End-of-Life 80% selama bertahun-tahun.',
       },
       {
-        title: 'Komunikasi BMS CAN-Bus / RS485',
+        title: 'Komunikasi Smart BMS (CAN-Bus / RS485)',
         explanation:
-          'BMS (Battery Management System) berkomunikasi real-time dengan Inverter Hybrid melalui protokol CAN-Bus atau RS485 untuk mengirim batas arus charge/discharge dinamis, suhu sel, dan persentase SoC akurat.',
+          'Battery Management System (BMS) memantau tegangan tiap sel (16S), suhu modul, serta State of Charge (SoC), lalu berkomunikasi dua arah secara real-time dengan Inverter Hybrid lewat port CAN-Bus atau RS485 untuk mengatur batas arus charge/discharge dinamis dan proteksi cut-off otomatis.',
       },
     ],
   },
@@ -414,15 +726,27 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'protection_grounding',
     has3DPose: true,
     keyFigures: [
-      { label: 'Rating DC', value: '1000-1500V' },
-      { label: 'Arus Maks', value: '30A-40A' },
+      { label: 'Rating DC', value: '1000 - 1500V' },
+      { label: 'Arus Maks', value: '30A - 40A' },
       { label: 'Proteksi', value: 'IP67 / IP68' },
     ],
     bpvpTopics: [
       {
-        title: 'Standar Krimping & Pencegahan Busur Api DC',
+        title: 'Standar Krimping & Pencegahan Busur Api DC (DC Arc Flash)',
+        formulas: [
+          {
+            label: 'Batas Tahanan Kontak Aman Pasangan Konektor MC4',
+            lhs: [v('R', 'kontak')],
+            op: '<=',
+            rhs: [t('0,5')],
+            unit: 'mΩ',
+            variables: [
+              { sym: 'R', sub: 'kontak', meaning: 'Resistansi sambungan pin tembaga berlapis timah di dalam konektor MC4 hasil crimping presisi', unit: 'mΩ' },
+            ],
+          },
+        ],
         explanation:
-          'Gunakan tang crimping khusus MC4 dan konektor satu merek (matching pair) agar tahanan kontak tetap < 0,5 mOhm. Jangan mencabut MC4 saat berbeban karena busur api DC bersuhu ribuan derajat Celsius.',
+          'Gunakan tang crimping khusus MC4 (bukan tang biasa) dan selalu pasangkan konektor dari satu merek serta seri yang identik (matching pair) agar tahanan kontak tetap di bawah 0,5 mili-Ohm dan segel karet IP67 kedap air sempurna. Jangan pernah mencabut sambungan MC4 saat inverter masih menyala atau string berbeban karena busur api DC bersuhu ribuan derajat Celsius dapat memicu kebakaran.',
       },
     ],
   },
@@ -437,10 +761,22 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     ],
     bpvpTopics: [
       {
-        title: 'Koordinasi Proteksi String & Terminasi PE',
-        formula: 'I_desain = 1.25 x Isc_total | DeltaV_DC <= 1.5%',
+        title: 'Koordinasi Proteksi String Paralel & Terminasi Pembumian PE',
+        formulas: [
+          {
+            label: 'Arus Desain Busbar Pengumpul DC Combiner',
+            lhs: [v('I', 'desain')],
+            rhs: [t('1,25'), op('×'), v('I', 'sc,total')],
+            condition: 'Jatuh tegangan kabel DC PV1-F <= 1,5%',
+            unit: 'A',
+            variables: [
+              { sym: 'I', sub: 'desain', meaning: 'Kapasitas arus minimum busbar tembaga dan terminal isolator DC Combiner Box', unit: 'A' },
+              { sym: 'I', sub: 'sc,total', meaning: 'Penjumlahan arus hubung singkat seluruh string paralel yang masuk ke combiner', unit: 'A' },
+            ],
+          },
+        ],
         explanation:
-          'DC Combiner Box menggabungkan string paralel lewat Fuse gPV dua kutub (+ dan -), melindungi lonjakan petir via DC SPD Tipe 2 yang tersambung ke busbar PE <= 5 Ohm, serta mengisolasi output lewat DC MCB/Isolator.',
+          'DC Combiner Box menggabungkan beberapa string paralel secara aman melalui Sekring gPV dua kutub (+ dan -), menyalurkan lonjakan tegangan petir ke tanah melalui DC SPD Tipe 2 yang terhubung langsung ke busbar PE <= 5 Ohm, serta menyediakan pemutus isolasi utama lewat DC MCB atau DC Isolator.',
       },
     ],
   },
@@ -450,15 +786,32 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     has3DPose: true,
     keyFigures: [
       { label: 'Tipe Kartrid', value: 'gPV 10x38' },
-      { label: 'Rating Arus', value: '1.5-2.0x Isc' },
-      { label: 'Breaking Cap', value: '20-33 kA' },
+      { label: 'Rating Arus', value: '1.5 - 2.0x Isc' },
+      { label: 'Breaking Cap', value: '20 - 33 kA' },
     ],
     bpvpTopics: [
       {
         title: 'Rumus Pemilihan Sekring String gPV (IEC 62548)',
-        formula: '1.5 x Isc <= I_fuse <= Max_Series_Fuse_Datasheet (umumnya 15A-20A)',
+        formulas: [
+          {
+            label: 'Rentang Rating Arus Sekring Kartrid gPV per String',
+            lhs: [t('1,5'), op('×'), v('I', 'sc,modul')],
+            op: '<=',
+            rhs: [
+              v('I', 'fuse'),
+              op('<='),
+              v('I', 'max,series'),
+            ],
+            unit: 'A',
+            variables: [
+              { sym: 'I', sub: 'sc,modul', meaning: 'Arus hubung singkat satu buah string pada kondisi STC', unit: 'A' },
+              { sym: 'I', sub: 'fuse', meaning: 'Rating sekring gPV 1000V DC (umumnya 15 A atau 20 A)', unit: 'A' },
+              { sym: 'I', sub: 'max,series', meaning: 'Batas Max Series Fuse Rating pada datasheet modul PV (biasanya 20-30 A)', unit: 'A' },
+            ],
+          },
+        ],
         explanation:
-          'Pasang DC Fuse pada kedua kutub (+ dan -) bila terdapat >= 3 string paralel agar arus balik dari string sehat tidak membakar kabel string yang mengalami hubung singkat.',
+          'Wajib memasang sekring gPV khusus DC pada kedua kutub (+ dan -) apabila terdapat 3 atau lebih string paralel. Jika salah satu string mengalami hubung singkat, arus balik gabungan dari string-string lain yang sehat akan mengalir balik ke string bermasalah dan membakar kabel apabila tidak segera diputus oleh sekring gPV.',
       },
     ],
   },
@@ -473,10 +826,23 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     ],
     bpvpTopics: [
       {
-        title: 'Koordinasi SPD Tipe 1 / Tipe 2 / Tipe 3 & Bonding PE',
-        formula: 'L_kabel_SPD_ke_PE <= 0.5 meter | R_ground <= 5 Ohm (PUIL / IEC 62548)',
+        title: 'Koordinasi SPD Tipe 1 / Tipe 2 / Tipe 3 & Jalur Bonding PE',
+        formulas: [
+          {
+            label: 'Batas Panjang Kabel Pembumian SPD & Resistansi Tanah',
+            lhs: [v('L', 'kabel,PE')],
+            op: '<=',
+            rhs: [t('0,50')],
+            condition: 'Wajib terhubung ke sistem pembumian R_earth <= 5 Ohm (PUIL / IEC 62548)',
+            unit: 'm',
+            variables: [
+              { sym: 'L', sub: 'kabel,PE', meaning: 'Panjang total konduktor penghubung terminal PE SPD menuju busbar pembumian (harus sependek mungkin untuk meminimalkan induktansi tegangan sisa)', unit: 'm' },
+              { sym: 'R', sub: 'earth', meaning: 'Tahanan pembumian total yang diukur di Earth Pit', unit: 'Ω' },
+            ],
+          },
+        ],
         explanation:
-          'SPD Tipe 1 (10/350 us) dipasang di titik masuk utama bangunan dengan penangkal petir eksternal; SPD Tipe 2 (8/20 us) wajib ada di DC Combiner dan Panel AC untuk meredam surja induksi; SPD Tipe 3 dipasang dekat peralatan sensitif. Semua terminal PE wajib terikat Equipotential Bonding <= 5 Ohm.',
+          'SPD Tipe 1 (uji gelombang 10/350 us) dipasang di titik masuk utama bangunan yang memiliki sistem penangkal petir eksternal; SPD Tipe 2 (uji 8/20 us) wajib dipasang di sisi DC Combiner dan Panel AC untuk meredam induksi surja petir dan switching; SPD Tipe 3 dipasang dekat perangkat kontrol sensitif. Pastikan kabel hijau-kuning SPD menuju busbar PE sependek mungkin (<= 0,5 m) agar efek proteksi efektif.',
       },
     ],
   },
@@ -486,15 +852,29 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     has3DPose: true,
     keyFigures: [
       { label: 'Faktor MCB', value: '1.25 x Isc' },
-      { label: 'Tegangan', value: '500-1000V DC' },
+      { label: 'Tegangan', value: '500 - 1000V DC' },
       { label: 'Syarat Kabel', value: 'KHA >= I_mcb' },
     ],
     bpvpTopics: [
       {
-        title: 'Perhitungan Rating MCB DC 1,25x & Verifikasi KHA Kabel',
-        formula: 'I_mcb >= 1.25 x Isc | KHA Kabel PV1-F >= I_mcb (4mm2: 41A, 6mm2: 53A)',
+        title: 'Perhitungan Rating MCB DC 1,25x Isc & Verifikasi KHA Kabel',
+        formulas: [
+          {
+            label: 'Penentuan Rating Minimum MCB DC Utama & KHA Kabel PV',
+            lhs: [v('I', 'MCB')],
+            op: '>=',
+            rhs: [t('1,25'), op('×'), v('I', 'sc,total')],
+            condition: 'Syarat wajib koordinasi kabel: KHA_kabel >= I_MCB',
+            unit: 'A',
+            variables: [
+              { sym: 'I', sub: 'MCB', meaning: 'Rating arus nominal pemutus DC 2-Pole berstandar IEC 60947-2 / DC', unit: 'A' },
+              { sym: 'I', sub: 'sc,total', meaning: 'Arus hubung singkat total array atau string yang dilindungi', unit: 'A' },
+              { sym: 'KHA', sub: 'kabel', meaning: 'Kuat Hantar Arus kabel surya PV1-F (4 mm²: 41 A; 6 mm²: 53 A; 10 mm²: 74 A; 16 mm²: 98 A)', unit: 'A' },
+            ],
+          },
+        ],
         explanation:
-          'Sesuai modul BPVP dan IEC 62548, rating MCB DC minimal 1,25 kali arus hubung singkat (Isc) untuk memperhitungkan lonjakan iradiasi di atas 1.000 W/m2, dan Kuat Hantar Arus (KHA) kabel DC tidak boleh lebih kecil dari rating MCB pengamannya.',
+          'Sesuai modul BPVP dan standar IEC 62548, rating MCB DC minimal 1,25 kali arus hubung singkat (Isc) untuk mengantisipasi lonjakan iradiasi pantulan awan di atas 1.000 W/m2 tanpa tripping palsu. Selain itu, Kuat Hantar Arus (KHA) kabel PV1-F tidak boleh lebih kecil dari rating MCB pengamannya agar kabel tidak meleleh sebelum MCB trip.',
       },
     ],
   },
@@ -509,10 +889,33 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     ],
     bpvpTopics: [
       {
-        title: 'Equipotential Bonding Panel AC & Proteksi Arus Bocor',
-        formula: 'DeltaV_AC = (k x L x I x rho) / (A x V_ac) x 100% <= 3%',
+        title: 'Jatuh Tegangan Kabel AC & Equipotential Bonding Panel MDP',
+        formulas: [
+          {
+            label: 'Persentase Jatuh Tegangan Sisi AC (Standar PUIL <= 3,0%)',
+            lhs: [t('ΔV'), t('%')],
+            rhs: [
+              frac(
+                [v('k'), op('×'), v('ρ', 'Cu'), op('×'), v('L'), op('×'), v('I', 'AC')],
+                [v('A'), op('×'), v('V', 'AC')],
+              ),
+              op('×'),
+              t('100%'),
+            ],
+            condition: 'Batas aman jatuh tegangan AC <= 3,0% dan tahanan pembumian <= 5 Ohm',
+            unit: '%',
+            variables: [
+              { sym: 'k', meaning: 'Faktor fasa rangkaian (k = 2 untuk sistem 1-Fasa 220V; k = √3 ≈ 1,732 untuk 3-Fasa 380V)', unit: 'konstanta' },
+              { sym: 'ρ', sub: 'Cu', meaning: 'Hambat jenis konduktor tembaga pada suhu kerja (~0,0178 Ω·mm²/m)', unit: 'Ω·mm²/m' },
+              { sym: 'L', meaning: 'Panjang jalur kabel AC satu arah dari inverter ke panel MDP', unit: 'm' },
+              { sym: 'I', sub: 'AC', meaning: 'Arus keluaran maksimal inverter AC', unit: 'A' },
+              { sym: 'A', meaning: 'Luas penampang inti tembaga kabel AC (NYY / NYM)', unit: 'mm²' },
+              { sym: 'V', sub: 'AC', meaning: 'Tegangan nominal jaringan AC (220 V atau 380 V)', unit: 'V' },
+            ],
+          },
+        ],
         explanation:
-          'Kabel pembumian hijau-kuning (BC/NYAF) menyatukan bodi panel AC, rangka modul PV, Combiner Box, dan inverter ke satu busbar pembumian utama (MEB) dan Earth Pit <= 5 Ohm agar RCCB/SPD bekerja presisi.',
+          'Kabel pembumian hijau-kuning (BC atau NYAF) menyatukan bodi panel AC MDP, rangka modul PV, rel aluminium, Combiner Box, dan sasis inverter ke satu busbar pembumian utama (MEB) menuju bak kontrol Earth Pit <= 5 Ohm agar pemutus arus bocor (RCCB/RCBO) dan SPD AC bekerja cepat dan presisi.',
       },
     ],
   },
@@ -527,9 +930,23 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     ],
     bpvpTopics: [
       {
-        title: 'Arah Sensor CT & Regulasi Ekspor-Impor / Zero-Export',
+        title: 'Arah Sensor CT (K -> L) & Pengaturan Ekspor-Impor / Zero-Export',
+        formulas: [
+          {
+            label: 'Neraca Aliran Daya Bersih pada Titik Sambung PLN',
+            lhs: [v('P', 'PLN')],
+            rhs: [v('P', 'beban'), op('-'), v('P', 'inverter')],
+            condition: 'Mode Zero-Export menjaga P_PLN >= 0 W (tidak ada arus balik ke jaringan)',
+            unit: 'W',
+            variables: [
+              { sym: 'P', sub: 'PLN', meaning: 'Daya yang terbaca sensor CT di kabel masuk utama (positif = impor PLN, negatif = ekspor)', unit: 'W' },
+              { sym: 'P', sub: 'beban', meaning: 'Total daya beban listrik bangunan saat itu', unit: 'W' },
+              { sym: 'P', sub: 'inverter', meaning: 'Daya AC yang disuplai oleh sistem PLTS', unit: 'W' },
+            ],
+          },
+        ],
         explanation:
-          'Smart Meter membaca aliran daya lewat sensor CT di kabel fasa utama PLN. Pada mode Zero-Export, inverter langsung membatasi daya produksi agar tidak ada aliran balik ke jaringan PLN.',
+          'Smart Meter dua arah membaca arah arus dan besaran daya melalui sensor Current Transformer (CT) yang menjepit kabel fasa utama dari KWH PLN (tanda panah K menghadap sumber PLN, L menghadap beban). Pada mode Zero-Export, data RS485 dikirim setiap detik ke inverter untuk membatasi daya produksi saat beban kecil agar tidak mengekspor arus balik ke jaringan PLN.',
       },
     ],
   },
@@ -546,7 +963,7 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
       {
         title: 'Klasifikasi Helm K3 Listrik (Kelas E vs G vs C)',
         explanation:
-          'Helm Kelas E (Electrical) diuji hingga 20.000 V untuk pekerjaan kelistrikan tegangan tinggi; Kelas G (General) diuji 2.200 V untuk pekerjaan konstruksi umum dengan risiko listrik rendah; Kelas C (Conductive) berventilasi logam DILARANG untuk instalasi PLTS.',
+          'Helm Kelas E (Electrical) diuji dielektrik hingga 20.000 V untuk pekerjaan instalasi kelistrikan tegangan tinggi; Helm Kelas G (General) diuji hingga 2.200 V untuk pekerjaan konstruksi umum dengan paparan listrik tegangan rendah; sedangkan Helm Kelas C (Conductive) yang memiliki lubang ventilasi logam atau berbahan konduktif DILARANG keras digunakan pada pekerjaan PLTS.',
       },
     ],
   },
@@ -555,16 +972,28 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     categoryId: 'k3_field',
     has3DPose: false,
     keyFigures: [
-      { label: 'Rasio Tangga', value: '4 : 1 (~75 deg)' },
+      { label: 'Rasio Tangga', value: '4 : 1 (~75,5 deg)' },
       { label: 'Batas Harness', value: 'Tinggi >= 1.8 m' },
       { label: 'Ujung Tangga', value: '+1.0 m di Atap' },
     ],
     bpvpTopics: [
       {
-        title: 'Rumus Kemiringan Tangga 4:1 & Faktor Jatuh',
-        formula: 'Jarak_Kaki_Tangga = 0.25 x Tinggi_Sandaran | Lebihan_Atas >= 1.0 m',
+        title: 'Rumus Kemiringan Tangga Aman 4:1 & Batas Ketinggian Harness',
+        formulas: [
+          {
+            label: 'Jarak Posisi Kaki Tangga dari Dinding Bangunan',
+            lhs: [v('d', 'kaki')],
+            rhs: [frac([v('H', 'sandar')], [t('4')])],
+            condition: 'Ujung atas tangga wajib menjulur >= 1,0 m di atas tepi atap; tinggi >= 1,8 m wajib Full Body Harness',
+            unit: 'm',
+            variables: [
+              { sym: 'd', sub: 'kaki', meaning: 'Jarak horizontal antara kaki tangga dan dinding sandaran (sudut aman ~75,5°)', unit: 'm' },
+              { sym: 'H', sub: 'sandar', meaning: 'Tinggi vertikal titik sandar tepi atap dari permukaan tanah', unit: 'm' },
+            ],
+          },
+        ],
         explanation:
-          'Jika tinggi atap 4 meter, kaki tangga diletakkan tepat 1 meter dari dinding dan ujung tangga menjulur minimal 1 meter di atas tepi atap sebagai pegangan aman. Pada ketinggian >= 1,8 m wajib memakai Full Body Harness dengan double lanyard.',
+          'Sebagai contoh, bila tinggi tepi atap rumah adalah 4 meter, maka kaki tangga harus diletakkan tepat 1 meter dari dinding dengan ujung tangga menjulur minimal 1 meter di atas tepi atap sebagai pegangan aman saat berpindah ke atap. Untuk semua pekerjaan di ketinggian >= 1,8 meter, teknisi wajib mengenakan Full Body Harness dengan double lanyard dan shock absorber.',
       },
     ],
   },
@@ -575,14 +1004,27 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
     keyFigures: [
       { label: 'Resistansi Tanah', value: '<= 5 Ohm' },
       { label: 'Safety Rating', value: 'CAT III 1000V' },
-      { label: 'Uji Megger', value: '500-1000V DC' },
+      { label: 'Uji Megger', value: '500 - 1000V DC' },
     ],
     bpvpTopics: [
       {
-        title: 'Metode Uji Earth Tester 3-Pole & Komisioning String',
-        formula: 'Jarak Pasak E - P - C = 0 m - 10 m - 20 m | Syarat Lulus R_earth <= 5 Ohm',
+        title: 'Metode Uji Earth Tester 3-Pole & Verifikasi Arus String',
+        formulas: [
+          {
+            label: 'Syarat Lolos Uji Tahanan Pembumian PLTS',
+            lhs: [v('R', 'earth')],
+            op: '<=',
+            rhs: [t('5,0')],
+            condition: 'Konfigurasi jarak pasak uji 3-Pole: E (0 m) - P (10 m) - C (20 m)',
+            unit: 'Ω',
+            variables: [
+              { sym: 'R', sub: 'earth', meaning: 'Tahanan pembumian aktual yang terukur antara elektroda utama E dan tanah', unit: 'Ω' },
+              { sym: 'P / C', meaning: 'Pasak bantu potensial (10 m) dan pasak arus (20 m) pada garis lurus bebas benda logam', unit: 'm' },
+            ],
+          },
+        ],
         explanation:
-          'Earth Tester 3-pole mengukur hambatan tanah di bak kontrol pembumian. Clamp Meter DC memastikan arus antar string paralel seimbang (selisih < 5%), dan Insulation Tester memverifikasi tidak ada kebocoran isolasi kabel (+) maupun (-) ke rangka PE.',
+          'Digital Earth Tester 3-pole memastikan tahanan pembumian bak kontrol tidak melebihi 5 Ohm agar surja petir terbuang aman. Saat komisioning, Clamp Meter DC True-RMS dipakai memeriksa keseimbangan arus antar string paralel (selisih ideal < 5%), dan Insulation Tester (Megger) memastikan tidak ada kebocoran isolasi kabel (+) maupun (-) terhadap rangka ground.',
       },
     ],
   },
@@ -599,7 +1041,7 @@ export const EDUCATION_RICH_META: Record<string, EducationRichMeta> = {
       {
         title: 'Urutan Wajib K3 & Komisioning Standar BPVP / IEC 62446-1',
         explanation:
-          '1) Pakai APD lengkap & pasang LOTO pada sumber AC/DC; 2) Cek torsi klem (10-15 Nm) & MC4; 3) Ukur kontinuitas PE dan Earth Pit <= 5 Ohm; 4) Ukur Voc dan polaritas tiap string sebelum koneksi; 5) Nyalakan Breaker Baterai -> DC Isolator -> AC MCCB secara berurutan.',
+          '1) Gunakan APD kelistrikan lengkap dan pasang pengunci LOTO pada panel sumber AC/DC; 2) Periksa torsi seluruh klem panel (10-15 Nm) dan uji tarik konektor MC4; 3) Ukur kontinuitas PE hijau-kuning serta tahanan Earth Pit <= 5 Ohm; 4) Ukur Voc dan pastikan polaritas (+) / (-) setiap string tepat sebelum masuk combiner/inverter; 5) Nyalakan sakelar secara berurutan: Breaker Baterai -> DC Isolator -> AC MCCB.',
       },
     ],
   },

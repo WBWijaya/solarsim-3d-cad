@@ -1664,6 +1664,7 @@ function UtilityEnvironment({ nightGlow }: { nightGlow: number }) {
         color="#52525b"
         metalness={0.72}
         roughness={0.38}
+        castShadow={false}
       />
 
       <InstancedBoxes

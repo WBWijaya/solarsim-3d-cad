@@ -112,111 +112,147 @@ export function PvModuleSelector({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {/* Modul PV Terpilih Saat Ini */}
       <div className="rounded-xl border border-zinc-200 bg-zinc-50/90 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#D97706] tabular-nums dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                <Zap className="h-2.5 w-2.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D97706] tabular-nums dark:text-amber-400">
+                <Zap className="h-3 w-3" aria-hidden="true" />
                 {selectedMeta.powerWp} Wp
               </span>
-              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-zinc-700 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+              <span className="text-[11px] text-zinc-400">·</span>
+              <span className="text-[11px] font-medium text-zinc-600 tabular-nums dark:text-zinc-300">
                 Eff {selectedMeta.efficiencyPct}%
-              </span>
-              <span className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
-                {selectedPv.cellType}
               </span>
               {typeof selectedPv.tkdnPct === 'number' && (
                 <span
                   title={selectedPv.localManufacturer ?? 'Referensi TKDN Dalam Negeri'}
-                  className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#059669] tabular-nums dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-px text-[10px] font-bold text-[#059669] tabular-nums dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                 >
                   TKDN {selectedPv.tkdnPct}%
                 </span>
               )}
             </div>
-            <p className="mt-1.5 truncate text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
+            <p className="mt-1 truncate text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
               {selectedPv.brand} {selectedPv.model}
             </p>
           </div>
-          <span className="shrink-0 text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
+          <span className="shrink-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
             {formatIdrCompact(selectedPv.priceIdr)}
           </span>
         </div>
         <p className="mt-1 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-          Voc {selectedPv.vocV}V | Vmp {selectedPv.vmpV}V | {selectedMeta.areaM2}{' '}
-          m2 | {formatIdr(selectedMeta.pricePerWpIdr)}/Wp
+          {selectedPv.cellType} · Voc {selectedPv.vocV}V / Vmp {selectedPv.vmpV}V
         </p>
       </div>
 
-      {/* Filter Teknologi & Rentang Wp ala HOMER */}
-      <div className="space-y-1.5">
-        <div
-          role="group"
-          aria-label="Filter teknologi sel PV"
-          className="grid grid-cols-4 gap-1"
-        >
-          {PV_TECH_OPTIONS.map((opt) => {
-            const active = techFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => startTransition(() => setTechFilter(opt.id))}
-                className={`rounded-md border px-1.5 py-1 text-[11px] font-semibold transition-colors ${
-                  active
-                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          role="group"
-          aria-label="Filter daya modul PV (Wp)"
-          className="flex flex-wrap gap-1"
-        >
-          <button
-            type="button"
-            aria-pressed={powerTierWp === 'ALL'}
-            onClick={() => startTransition(() => setPowerTierWp('ALL'))}
-            className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold transition-colors ${
-              powerTierWp === 'ALL'
-                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
-            }`}
+      {/* Filter Teknologi & Daya Wp */}
+      {compact ? (
+        <div className="grid grid-cols-2 gap-1.5">
+          <select
+            aria-label="Filter teknologi sel PV"
+            value={techFilter}
+            onChange={(e) =>
+              startTransition(() =>
+                setTechFilter(e.target.value as PvTechnologyFilter),
+              )
+            }
+            className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
           >
-            Semua Wp
-          </button>
-          {PV_POWER_TIERS_WP.map((wp) => {
-            const active = powerTierWp === wp;
-            return (
-              <button
-                key={wp}
-                type="button"
-                aria-pressed={active}
-                onClick={() => startTransition(() => setPowerTierWp(wp))}
-                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums transition-colors ${
-                  active
-                    ? 'border-[#D97706] bg-[#D97706] text-white dark:border-amber-400 dark:bg-amber-400 dark:text-zinc-950'
-                    : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
-                }`}
-              >
+            {PV_TECH_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                Sel: {opt.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter daya modul PV"
+            value={String(powerTierWp)}
+            onChange={(e) => {
+              const val = e.target.value;
+              startTransition(() =>
+                setPowerTierWp(val === 'ALL' ? 'ALL' : Number(val)),
+              );
+            }}
+            className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <option value="ALL">Daya: Semua Wp</option>
+            {PV_POWER_TIERS_WP.map((wp) => (
+              <option key={wp} value={wp}>
                 {wp} Wp
-              </button>
-            );
-          })}
+              </option>
+            ))}
+          </select>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-1.5">
+          <div
+            role="group"
+            aria-label="Filter teknologi sel PV"
+            className="grid grid-cols-4 gap-1"
+          >
+            {PV_TECH_OPTIONS.map((opt) => {
+              const active = techFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => startTransition(() => setTechFilter(opt.id))}
+                  className={`rounded-md border px-1.5 py-1 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
 
-      {/* Tabel / Daftar Perbandingan HOMER */}
+          <div
+            role="group"
+            aria-label="Filter daya modul PV (Wp)"
+            className="flex flex-wrap gap-1"
+          >
+            <button
+              type="button"
+              aria-pressed={powerTierWp === 'ALL'}
+              onClick={() => startTransition(() => setPowerTierWp('ALL'))}
+              className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold transition-colors ${
+                powerTierWp === 'ALL'
+                  ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                  : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
+              }`}
+            >
+              Semua Wp
+            </button>
+            {PV_POWER_TIERS_WP.map((wp) => {
+              const active = powerTierWp === wp;
+              return (
+                <button
+                  key={wp}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => startTransition(() => setPowerTierWp(wp))}
+                  className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums transition-colors ${
+                    active
+                      ? 'border-[#D97706] bg-[#D97706] text-white dark:border-amber-400 dark:bg-amber-400 dark:text-zinc-950'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
+                  }`}
+                >
+                  {wp} Wp
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Daftar Pilihan Modul PV */}
       <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950/60">
         {!compact && (
           <div className="hidden grid-cols-[1fr_64px_54px_106px] items-center gap-2 border-b border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 sm:grid dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
@@ -229,7 +265,7 @@ export function PvModuleSelector({
 
         <div
           className={`divide-y divide-zinc-100 overflow-y-auto overscroll-contain dark:divide-zinc-800/80 ${
-            compact ? 'max-h-48' : 'max-h-52'
+            compact ? 'max-h-44' : 'max-h-52'
           }`}
         >
           {filteredModules.length === 0 ? (
@@ -267,8 +303,8 @@ export function PvModuleSelector({
                   }`}
                 >
                   {compact ? (
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
                           <p className="min-w-0 truncate text-xs font-semibold">
                             {pv.brand} {pv.model}
@@ -276,43 +312,31 @@ export function PvModuleSelector({
                           {typeof pv.tkdnPct === 'number' && (
                             <span
                               title={pv.localManufacturer ?? 'Referensi TKDN Dalam Negeri'}
-                              className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-bold tabular-nums ${
+                              className={`shrink-0 rounded px-1 py-px text-[9.5px] font-bold tabular-nums ${
                                 active
-                                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 dark:border-emerald-700/40 dark:bg-emerald-100 dark:text-emerald-900'
-                                  : 'border-emerald-300 bg-emerald-50 text-[#059669] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  ? 'bg-emerald-500/20 text-emerald-200 dark:bg-emerald-100 dark:text-emerald-900'
+                                  : 'bg-emerald-50 text-[#059669] dark:bg-emerald-950/60 dark:text-emerald-300'
                               }`}
                             >
                               TKDN {pv.tkdnPct}%
                             </span>
                           )}
                         </div>
-                        {active && (
-                          <Check
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
+                          {meta.powerWp} Wp
+                        </span>
                       </div>
-                      <div
-                        className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums ${
+                      <p
+                        className={`truncate text-[10.5px] tabular-nums ${
                           active
-                            ? 'text-zinc-200 dark:text-zinc-700'
+                            ? 'text-zinc-300 dark:text-zinc-700'
                             : 'text-zinc-500 dark:text-zinc-400'
                         }`}
                       >
-                        <span className="font-bold">{meta.powerWp} Wp</span>
-                        <span>|</span>
-                        <span>Eff {meta.efficiencyPct}%</span>
-                        <span>|</span>
-                        <span>
-                          {meta.technology}
-                          {meta.isBifacial ? ' Bifacial' : ''}
-                        </span>
-                        <span>|</span>
-                        <span>
-                          Voc {pv.vocV}V / Vmp {pv.vmpV}V
-                        </span>
-                      </div>
+                        {meta.technology}
+                        {meta.isBifacial ? ' Bifacial' : ''} · Eff{' '}
+                        {meta.efficiencyPct}% · {formatIdrCompact(pv.priceIdr)}
+                      </p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-1 sm:grid-cols-[1fr_64px_54px_106px] sm:items-center sm:gap-2">
@@ -398,7 +422,6 @@ export function InverterSelector({
   );
   const [phaseFilter, setPhaseFilter] = useState<'ALL' | 1 | 3>('ALL');
 
-  // Selaraskan tab kategori saat topologi sistem berubah dari luar
   useEffect(() => {
     setCategoryFilter(topology);
   }, [topology]);
@@ -456,8 +479,8 @@ export function InverterSelector({
   };
 
   return (
-    <div className="space-y-2">
-      {/* Inverter Terpilih Saat Ini (Badge Topologi di Depan Nama) */}
+    <div className="space-y-2.5">
+      {/* Inverter Terpilih Saat Ini */}
       <div className="rounded-xl border border-zinc-200 bg-zinc-50/90 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/70">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -466,91 +489,124 @@ export function InverterSelector({
               {selectedInv.brand} {selectedInv.model}
             </p>
           </div>
-          <span className="shrink-0 text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
+          <span className="shrink-0 font-mono text-[11px] font-bold text-zinc-900 tabular-nums dark:text-zinc-100">
             {formatIdrCompact(selectedInv.priceIdr)}
           </span>
         </div>
         <p className="mt-1 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-          {selectedMeta.powerKw} kW | {selectedMeta.phaseLabel} |{' '}
-          {selectedMeta.mpptCount} MPPT | Max {selectedMeta.maxDcVoltageV}V DC |
-          Eff {selectedMeta.efficiencyPct}%
+          {selectedMeta.powerKw} kW · {selectedMeta.phaseLabel} ·{' '}
+          {selectedMeta.mpptCount} MPPT · Maks {selectedMeta.maxDcVoltageV}V
         </p>
       </div>
 
-      {/* Tab Sekat Kategori On-Grid / Hybrid / Off-Grid */}
-      <div className="space-y-1.5">
-        <div
-          role="tablist"
-          aria-label="Filter kategori inverter"
-          className="grid grid-cols-4 gap-1 rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
-        >
-          {(
-            [
-              { id: 'ON_GRID', label: 'On-Grid', count: counts.ON_GRID },
-              { id: 'HYBRID', label: 'Hybrid', count: counts.HYBRID },
-              { id: 'OFF_GRID', label: 'Off-Grid', count: counts.OFF_GRID },
-              { id: 'ALL', label: 'Semua', count: counts.ALL },
-            ] as const
-          ).map((tab) => {
-            const active = categoryFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => startTransition(() => setCategoryFilter(tab.id))}
-                className={`rounded-md px-1 py-1 text-[10.5px] font-semibold transition-colors ${
-                  active
-                    ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            );
-          })}
+      {/* Filter Kategori & Fasa */}
+      {compact ? (
+        <div className="grid grid-cols-[1fr_auto] gap-1.5">
+          <select
+            aria-label="Filter kategori inverter"
+            value={categoryFilter}
+            onChange={(e) =>
+              startTransition(() =>
+                setCategoryFilter(e.target.value as 'ALL' | SystemTopology),
+              )
+            }
+            className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <option value="ON_GRID">Kategori: On-Grid ({counts.ON_GRID})</option>
+            <option value="HYBRID">Kategori: Hybrid ({counts.HYBRID})</option>
+            <option value="OFF_GRID">Kategori: Off-Grid ({counts.OFF_GRID})</option>
+            <option value="ALL">Semua Kategori ({counts.ALL})</option>
+          </select>
+          <select
+            aria-label="Filter fasa AC inverter"
+            value={String(phaseFilter)}
+            onChange={(e) => {
+              const val = e.target.value;
+              startTransition(() =>
+                setPhaseFilter(val === 'ALL' ? 'ALL' : (Number(val) as 1 | 3)),
+              );
+            }}
+            className="rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[11px] font-medium text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <option value="ALL">Semua Fasa</option>
+            <option value="1">1-Fasa</option>
+            <option value="3">3-Fasa</option>
+          </select>
         </div>
-
-        {/* Filter Fasa */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-            <Layers className="h-3 w-3" aria-hidden="true" />
-            <span>Fasa AC:</span>
-          </span>
-          <div className="inline-flex gap-1">
+      ) : (
+        <div className="space-y-1.5">
+          <div
+            role="tablist"
+            aria-label="Filter kategori inverter"
+            className="grid grid-cols-4 gap-1 rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+          >
             {(
               [
-                { id: 'ALL', label: 'Semua' },
-                { id: 1, label: '1-Fasa' },
-                { id: 3, label: '3-Fasa' },
+                { id: 'ON_GRID', label: 'On-Grid', count: counts.ON_GRID },
+                { id: 'HYBRID', label: 'Hybrid', count: counts.HYBRID },
+                { id: 'OFF_GRID', label: 'Off-Grid', count: counts.OFF_GRID },
+                { id: 'ALL', label: 'Semua', count: counts.ALL },
               ] as const
-            ).map((pf) => {
-              const active = phaseFilter === pf.id;
+            ).map((tab) => {
+              const active = categoryFilter === tab.id;
               return (
                 <button
-                  key={String(pf.id)}
+                  key={tab.id}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => startTransition(() => setPhaseFilter(pf.id))}
-                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => startTransition(() => setCategoryFilter(tab.id))}
+                  className={`rounded-md px-1 py-1 text-[10.5px] font-semibold transition-colors ${
                     active
-                      ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
+                      ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
+                      : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
                   }`}
                 >
-                  {pf.label}
+                  {tab.label} ({tab.count})
                 </button>
               );
             })}
           </div>
-        </div>
-      </div>
 
-      {/* Daftar Inverter Tersekat Kategori dengan Badge Topologi di Depan Nama */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+              <Layers className="h-3 w-3" aria-hidden="true" />
+              <span>Fasa AC:</span>
+            </span>
+            <div className="inline-flex gap-1">
+              {(
+                [
+                  { id: 'ALL', label: 'Semua' },
+                  { id: 1, label: '1-Fasa' },
+                  { id: 3, label: '3-Fasa' },
+                ] as const
+              ).map((pf) => {
+                const active = phaseFilter === pf.id;
+                return (
+                  <button
+                    key={String(pf.id)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => startTransition(() => setPhaseFilter(pf.id))}
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                      active
+                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400'
+                    }`}
+                  >
+                    {pf.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Daftar Inverter */}
       <div
         className={`overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950/60 ${
-          compact ? 'max-h-52' : 'max-h-56'
+          compact ? 'max-h-44' : 'max-h-56'
         }`}
       >
         {groupedInverters.length === 0 ? (
@@ -577,18 +633,19 @@ export function InverterSelector({
               key={group.type}
               className="border-b border-zinc-200 last:border-b-0 dark:border-zinc-800"
             >
-              {/* Sekat Header Kategori */}
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <TopologyBadge topology={group.type} />
-                  <span className="truncate text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
-                    {group.subtitle}
+              {(!compact || categoryFilter === 'ALL') && (
+                <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <TopologyBadge topology={group.type} />
+                    <span className="truncate text-[10px] font-medium text-zinc-600 dark:text-zinc-400">
+                      {group.subtitle}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-[10.5px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
+                    {group.items.length} unit
                   </span>
                 </div>
-                <span className="shrink-0 text-[10.5px] font-semibold text-zinc-500 tabular-nums dark:text-zinc-400">
-                  {group.items.length} unit
-                </span>
-              </div>
+              )}
 
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                 {group.items.map((inv) => {
@@ -608,41 +665,31 @@ export function InverterSelector({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <TopologyBadge
-                            topology={inv.type}
-                            inverted={active}
-                          />
+                          {(!compact || categoryFilter === 'ALL') && (
+                            <TopologyBadge
+                              topology={inv.type}
+                              inverted={active}
+                            />
+                          )}
                           <span className="truncate text-xs font-semibold">
                             {inv.brand} {inv.model}
                           </span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <span className="text-[11px] font-bold tabular-nums">
-                            {meta.powerKw} kW
-                          </span>
-                          {active && (
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                        </div>
+                        <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums">
+                          {meta.powerKw} kW
+                        </span>
                       </div>
 
-                      <div
-                        className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums ${
+                      <p
+                        className={`mt-0.5 truncate text-[10.5px] tabular-nums ${
                           active
                             ? 'text-zinc-300 dark:text-zinc-700'
                             : 'text-zinc-500 dark:text-zinc-400'
                         }`}
                       >
-                        <span>{meta.phaseLabel}</span>
-                        <span>|</span>
-                        <span>{meta.mpptCount} MPPT</span>
-                        <span>|</span>
-                        <span>Max {meta.maxDcVoltageV}V</span>
-                        <span>|</span>
-                        <span>Eff {meta.efficiencyPct}%</span>
-                        <span>|</span>
-                        <span>{formatIdrCompact(inv.priceIdr)}</span>
-                      </div>
+                        {meta.phaseLabel} · {meta.mpptCount} MPPT · Maks{' '}
+                        {meta.maxDcVoltageV}V · {formatIdrCompact(inv.priceIdr)}
+                      </p>
                     </button>
                   );
                 })}

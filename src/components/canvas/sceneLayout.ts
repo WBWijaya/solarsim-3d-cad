@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { SCENARIO_ROOF_LIMITS } from '@/store/useSolarStore';
-import type { MountingGeometryResult, PVModuleSpec, RoofType, ScenarioId } from '@/types/solar';
+import type {
+  MountingGeometryResult,
+  PVModuleSpec,
+  RoofType,
+  ScenarioId,
+  SystemTopology,
+} from '@/types/solar';
 
 export interface BosDevicePositions {
   combiner: [number, number, number];
@@ -358,7 +364,9 @@ export function getActiveAnchorType(
 }
 
 /**
- * Hitung posisi kamera close-up presisi & lokasi highlight beacon untuk seluruh 19 komponen edukasi.
+ * Hitung posisi kamera close-up presisi & lokasi highlight beacon untuk komponen yang BENAR-BENAR ADA
+ * pada skenario, topologi, dan tipe mounting aktif. Mengembalikan null bila komponen tidak terpakai
+ * di lapangan simulasi agar kamera & beacon tidak mengarah ke titik kosong atau memunculkan objek fiktif.
  */
 export function getComponentFocusPose(params: {
   componentId: string;
@@ -369,6 +377,8 @@ export function getComponentFocusPose(params: {
   mounting: MountingGeometryResult;
   pvSpec: PVModuleSpec;
   isMountingExploded: boolean;
+  topology?: SystemTopology;
+  hasBattery?: boolean;
 }): ComponentFocusPose | null {
   const {
     componentId,
@@ -379,6 +389,8 @@ export function getComponentFocusPose(params: {
     mounting,
     pvSpec,
     isMountingExploded,
+    topology,
+    hasBattery,
   } = params;
 
   const layout = getScenarioLayout(scenarioId);
@@ -396,6 +408,16 @@ export function getComponentFocusPose(params: {
     componentId === 'ac_mccb' ||
     componentId === 'kwh_exim'
   ) {
+    // Jangan fokus / tampilkan beacon bila komponen BOS tidak terpasang pada topologi/konfigurasi aktif
+    if (componentId === 'scc_mppt' && topology && topology !== 'OFF_GRID') {
+      return null;
+    }
+    if (componentId === 'kwh_exim' && topology === 'OFF_GRID') {
+      return null;
+    }
+    if (componentId === 'battery_lifepo4' && hasBattery === false) {
+      return null;
+    }
     let baseLocal = layout.bosLocal.inverter;
     let subOffset: [number, number, number] = [0, 0, 0];
     let camOffset: [number, number, number] = [0.22, 0.14, 1.55];
@@ -574,11 +596,10 @@ export function getComponentFocusPose(params: {
   }
 
   if (componentId === 'mid_clamp') {
+    if (cols <= 1) return null;
     const midCol = Math.max(0, cols - 2);
     const xMid =
-      cols > 1
-        ? -rowLengthM / 2 + (midCol + 1) * panelW + midCol * MID_CLAMP_GAP_M + MID_CLAMP_GAP_M / 2
-        : 0;
+      -rowLengthM / 2 + (midCol + 1) * panelW + midCol * MID_CLAMP_GAP_M + MID_CLAMP_GAP_M / 2;
     const zPivot = baseRailTopZ + explodeLiftPanel + panelT * 0.5;
     return buildArrayFocus(
       [xMid, yFrontRail, zPivot],
@@ -607,53 +628,36 @@ export function getComponentFocusPose(params: {
     componentId === 'ground_pile'
   ) {
     const activeAnchor = getActiveAnchorType(roofType);
+    // Hanya arahkan fokus/beacon bila tipe anchor ini benar-benar digunakan pada tipe mounting aktif
+    if (activeAnchor !== componentId) {
+      return null;
+    }
+
     const frontAnchors = mounting.anchorPoints.filter(
       (p) => p.row === frontRow && p.railIndex === 1,
     );
-    // Pilih anchor paling kanan pada baris depan agar langsung terbuka ke tepi atap
-    const rightmostAnchor = frontAnchors.reduce(
-      (best, cur) => (cur.xLocalM > best.xLocalM ? cur : best),
-      frontAnchors[0] ?? { xLocalM: rowLengthM / 2 - 0.3, yLocalM: yFrontRail, row: frontRow, railIndex: 1 },
-    );
-
-    const isSpecimenNeeded = activeAnchor !== componentId;
-    if (isSpecimenNeeded) {
-      // Tampilkan spesimen 1:1 tepat di sebelah ujung kanan rel depan agar user langsung melihat bentuk aslinya
-      const specX = rowLengthM / 2 + 0.16;
-      const specY = yFrontRail;
-      const specZ =
-        componentId === 'ground_pile' ? 0.52 : componentId === 'ballast_mount' ? 0.08 : 0.042;
-      const camDelta: [number, number, number] =
-        componentId === 'ground_pile'
-          ? [1.1, -1.25, 0.85]
-          : componentId === 'ballast_mount'
-            ? [0.62, -0.68, 0.52]
-            : [0.36, -0.38, 0.28];
-      return buildArrayFocus(
-        [specX, specY, specZ],
-        camDelta,
-        componentId === 'ground_pile' ? 0.28 : componentId === 'ballast_mount' ? 0.22 : 0.095,
-        '#D97706',
-        {
-          isRoofAnchorSpecimen: true,
-          specimenAnchorType: componentId,
-          specimenLocalPos: [specX, specY, 0],
-        },
-      );
+    if (frontAnchors.length === 0) {
+      return null;
     }
 
+    // Pilih anchor paling kanan pada baris depan agar langsung terbuka ke tepi atap / tanah
+    const rightmostAnchor = frontAnchors.reduce(
+      (best, cur) => (cur.xLocalM > best.xLocalM ? cur : best),
+      frontAnchors[0],
+    );
+
     // Anchor aktif pada array nyata
-    const targetZ = isGroundMount ? 0.45 : anchorTopZ * 0.52;
+    const targetZ = isGroundMount ? 0.36 : isFlatConcrete ? 0.14 : anchorTopZ * 0.65;
     const camDelta: [number, number, number] = isGroundMount
       ? [1.45, -1.55, 0.95]
       : isFlatConcrete
         ? [0.65, -0.72, 0.52]
-        : [0.46, -0.44, 0.24];
+        : [0.48, -0.46, 0.28];
 
     return buildArrayFocus(
       [rightmostAnchor.xLocalM, yFrontRail, targetZ],
       camDelta,
-      isGroundMount ? 0.3 : isFlatConcrete ? 0.22 : 0.1,
+      isGroundMount ? 0.28 : isFlatConcrete ? 0.2 : 0.095,
       '#D97706',
     );
   }

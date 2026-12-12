@@ -122,14 +122,18 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const scenarioId = useSolarStore((s) => s.scenarioId);
+  const topology = useSolarStore((s) => s.topology);
   const roofType = useSolarStore((s) => s.roofType);
   const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
   const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
   const selectedPvId = useSolarStore((s) => s.selectedPvId);
+  const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
+  const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
   const electricalSummary = useSolarStore((s) => s.electricalSummary);
   const explodedTargets = useSolarStore((s) => s.explodedTargets);
   const cameraPreset = useSolarStore((s) => s.cameraPreset);
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
+  const hasBattery = Boolean(selectedBatteryId && batteryUnitCount > 0);
   const storeAutoRotate = useSolarStore(
     (s) => Boolean((s as unknown as { autoRotate?: boolean }).autoRotate),
   );
@@ -228,6 +232,8 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
       mounting: electricalSummary.mounting,
       pvSpec,
       isMountingExploded: Boolean(explodedTargets.l_feet_1),
+      topology,
+      hasBattery,
     });
 
     if (focusPose) {
@@ -239,6 +245,8 @@ export function CameraRig({ isPaused = false }: CameraRigProps = {}) {
   }, [
     selectedComponent3D,
     scenarioId,
+    topology,
+    hasBattery,
     roofType,
     pvTiltDeg,
     roofAzimuthDeg,

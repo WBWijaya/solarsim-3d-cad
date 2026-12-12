@@ -23,25 +23,29 @@ function mergeSimpleParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /**
- * Penanda fokus Pin Panah CAD (Leader Line):
- * - Titik jangkar kecil tepat menempel pada koordinat 3D komponen (`focusPose.target`)
- * - Ujung panah kerucut (cone/arrow) mengarah presisi ke titik jangkar dengan animasi denyut lembut
- * - Garis penunjuk tipis bersiku (CAD leader line + shelf) keluar menuju ruang bebas
- * Render dengan depthTest=false agar terlihat jelas pada komponen kecil maupun tersembunyi
- * (Mid-Clamp, End-Clamp, L-Feet, MC4/Junction Box) dari berbagai sudut kamera.
- * 0 draw calls saat idle (tidak ada komponen yang dipilih).
+ * Penanda titik lokasi komponen 3D (Clean Floating Location Marker & Beacon):
+ * - Titik jangkar presisi tepat di koordinat aktual komponen (`focusPose.target`)
+ * - Cincin halo billboard lembut berdenyut selalu menghadap kamera agar tidak tertimbun
+ * - Pin lokasi vertikal mengambang di atas titik komponen (tanpa garis bersiku)
+ * Menggunakan `depthTest: false`, `depthWrite: false`, dan `renderOrder` tinggi agar selalu
+ * terbaca jelas untuk komponen kecil/tersembunyi (L-Feet, Mid-Clamp, End-Clamp, MC4).
+ * 0 draw calls saat idle atau saat komponen tidak terpasang pada skenario/mounting aktif.
  */
 export function ComponentFocusBeacon() {
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const scenarioId = useSolarStore((s) => s.scenarioId);
+  const topology = useSolarStore((s) => s.topology);
   const roofType = useSolarStore((s) => s.roofType);
   const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
   const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
   const selectedPvId = useSolarStore((s) => s.selectedPvId);
+  const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
+  const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
   const electricalSummary = useSolarStore((s) => s.electricalSummary);
   const explodedTargets = useSolarStore((s) => s.explodedTargets);
 
   const pvSpec = useMemo(() => resolvePvModule(selectedPvId), [selectedPvId]);
+  const hasBattery = Boolean(selectedBatteryId && batteryUnitCount > 0);
 
   const focusPose = useMemo(() => {
     if (!selectedComponent3D) return null;
@@ -54,10 +58,14 @@ export function ComponentFocusBeacon() {
       mounting: electricalSummary.mounting,
       pvSpec,
       isMountingExploded: Boolean(explodedTargets.l_feet_1),
+      topology,
+      hasBattery,
     });
   }, [
     selectedComponent3D,
     scenarioId,
+    topology,
+    hasBattery,
     roofType,
     pvTiltDeg,
     roofAzimuthDeg,
@@ -67,175 +75,81 @@ export function ComponentFocusBeacon() {
   ]);
 
   const rootGroupRef = useRef<THREE.Group | null>(null);
-  const arrowGroupRef = useRef<THREE.Group | null>(null);
-  const haloMeshRef = useRef<THREE.Mesh | null>(null);
+  const pinFloatRef = useRef<THREE.Group | null>(null);
+  const haloGroupRef = useRef<THREE.Group | null>(null);
+  const pulseRingRef = useRef<THREE.Mesh | null>(null);
 
-  // Hitung sumbu arah leader line menuju ruang bebas dan dimensi proporsional CAD
-  const pinLayout = useMemo(() => {
+  const markerMetrics = useMemo(() => {
     if (!focusPose) return null;
 
     const targetVec = new THREE.Vector3(...focusPose.target);
     const camVec = new THREE.Vector3(...focusPose.position);
-    const toCam = camVec.clone().sub(targetVec);
-    const baseCamDist = Math.max(0.45, toCam.length());
-    if (toCam.lengthSq() > 1e-6) {
-      toCam.normalize();
-    } else {
-      toCam.set(0, 1, 0);
-    }
+    const baseCamDist = Math.max(0.45, camVec.distanceTo(targetVec));
 
-    const normalVec = new THREE.Vector3(...focusPose.normal);
-    if (normalVec.lengthSq() > 1e-6) {
-      normalVec.normalize();
-    } else {
-      normalVec.set(0, 1, 0);
-    }
-
-    const upVec = new THREE.Vector3(0, 1, 0);
-    // Gabungkan arah normal komponen + arah kamera bebas halangan + sedikit bias atas agar menjulur ke ruang kosong
-    const leaderDir = normalVec
-      .clone()
-      .multiplyScalar(0.52)
-      .addScaledVector(toCam, 0.48)
-      .addScaledVector(upVec, 0.38);
-    if (leaderDir.lengthSq() < 1e-5) {
-      leaderDir.set(0, 1, 0);
-    } else {
-      leaderDir.normalize();
-    }
-
-    // Sumbu lokal Y = leaderDir (menuju ruang bebas), sehingga ujung panah menunjuk ke -Y (koordinat komponen)
-    const orientationQuat = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      leaderDir,
-    );
-
-    // Tentukan arah bahu horizontal (shelf) di bidang kanan-atas lokal agar tidak menabrak komponen
-    const localUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientationQuat);
-    const camRight = new THREE.Vector3().crossVectors(upVec, toCam);
-    if (camRight.lengthSq() < 1e-4) {
-      camRight.set(1, 0, 0);
-    } else {
-      camRight.normalize();
-    }
-    const worldSide = camRight
-      .clone()
-      .addScaledVector(localUp, -camRight.dot(localUp));
-    if (worldSide.lengthSq() < 1e-4) {
-      worldSide.set(1, 0, 0);
-    } else {
-      worldSide.normalize();
-    }
-    const invQuat = orientationQuat.clone().invert();
-    const localShelfDir = worldSide.clone().applyQuaternion(invQuat).normalize();
-
-    const r = THREE.MathUtils.clamp(focusPose.beaconRadius, 0.075, 0.48);
-    const dotRadius = THREE.MathUtils.clamp(r * 0.13, 0.011, 0.032);
-    const arrowHeight = THREE.MathUtils.clamp(r * 0.52, 0.048, 0.145);
-    const arrowRadius = arrowHeight * 0.34;
-    const shaftLength = THREE.MathUtils.clamp(r * 1.95, 0.21, 0.62);
-    const shaftRadius = THREE.MathUtils.clamp(r * 0.026, 0.0034, 0.0082);
-    const shelfLength = shaftLength * 0.36;
+    const r = THREE.MathUtils.clamp(focusPose.beaconRadius, 0.075, 0.42);
+    const dotRadius = THREE.MathUtils.clamp(r * 0.14, 0.012, 0.032);
+    const ringInner = dotRadius * 1.9;
+    const ringOuter = dotRadius * 2.55;
+    const pinLift = THREE.MathUtils.clamp(r * 0.55, 0.055, 0.16);
+    const pinHeadRadius = THREE.MathUtils.clamp(r * 0.24, 0.022, 0.062);
+    const pinConeHeight = pinHeadRadius * 2.1;
 
     return {
       targetVec,
       baseCamDist,
-      orientationQuat,
-      localShelfDir,
       dotRadius,
-      arrowHeight,
-      arrowRadius,
-      shaftLength,
-      shaftRadius,
-      shelfLength,
+      ringInner,
+      ringOuter,
+      pinLift,
+      pinHeadRadius,
+      pinConeHeight,
     };
   }, [focusPose]);
 
-  // Bangun geometri tergabung untuk garis penunjuk tipis + siku horizontal CAD + ujung panah
   const geometries = useMemo(() => {
-    if (!pinLayout) return null;
+    if (!markerMetrics) return null;
     const {
       dotRadius,
-      arrowHeight,
-      arrowRadius,
-      shaftLength,
-      shaftRadius,
-      shelfLength,
-      localShelfDir,
-    } = pinLayout;
+      ringInner,
+      ringOuter,
+      pinLift,
+      pinHeadRadius,
+      pinConeHeight,
+    } = markerMetrics;
 
-    // 1. Titik jangkar inti & halo (tepat di koordinat komponen [0,0,0])
+    // 1. Titik jangkar tepat pada koordinat komponen [0, 0, 0]
     const anchorDotGeo = new THREE.SphereGeometry(dotRadius, 14, 14);
-    const anchorHaloGeo = new THREE.SphereGeometry(dotRadius * 1.85, 16, 16);
 
-    // 2. Kepala panah kerucut (ujung runcing mengarah ke -Y tepat menuju titik jangkar)
-    const arrowTipOffset = dotRadius * 1.45;
-    const arrowParts: THREE.BufferGeometry[] = [];
-    const cone = new THREE.ConeGeometry(arrowRadius, arrowHeight, 16);
-    // RotateX(PI) membalik puncak kerucut dari +Y menjadi -Y (menunjuk komponen)
+    // 2. Cincin halo lembut billboard (menghadap kamera sehingga selalu terbaca bulat simetris)
+    const haloRingGeo = new THREE.RingGeometry(ringInner, ringOuter, 32);
+    const innerRingGeo = new THREE.RingGeometry(dotRadius * 1.18, dotRadius * 1.52, 24);
+
+    // 3. Pin lokasi vertikal mengambang (badan tetes/teardrop CAD warna aksen menunjuk tepat ke titik komponen)
+    const pinBodyParts: THREE.BufferGeometry[] = [];
+    const tipY = pinLift;
+    const cone = new THREE.ConeGeometry(pinHeadRadius * 0.88, pinConeHeight, 18);
     cone.rotateX(Math.PI);
-    cone.translate(0, arrowTipOffset + arrowHeight * 0.5, 0);
-    arrowParts.push(cone);
-    const arrowGeo = mergeSimpleParts(arrowParts);
+    cone.translate(0, tipY + pinConeHeight * 0.5, 0);
+    pinBodyParts.push(cone);
 
-    // 3. Garis penunjuk tipis (batang utama keluar ke ruang bebas + siku horizontal CAD + titik akhir)
-    const leaderParts: THREE.BufferGeometry[] = [];
-    const shaftStart = arrowTipOffset + arrowHeight * 0.85;
-    const shaftEnd = shaftStart + shaftLength;
-    const shaftLenActual = Math.max(0.05, shaftEnd - shaftStart);
+    const headY = tipY + pinConeHeight + pinHeadRadius * 0.22;
+    const head = new THREE.SphereGeometry(pinHeadRadius, 18, 16);
+    head.translate(0, headY, 0);
+    pinBodyParts.push(head);
+    const pinBodyGeo = mergeSimpleParts(pinBodyParts);
 
-    const mainShaft = new THREE.CylinderGeometry(
-      shaftRadius,
-      shaftRadius,
-      shaftLenActual,
-      10,
-    );
-    mainShaft.translate(0, shaftStart + shaftLenActual * 0.5, 0);
-    leaderParts.push(mainShaft);
-
-    // Sendi siku halus di ujung luar batang penunjuk
-    const elbowJoint = new THREE.SphereGeometry(shaftRadius * 1.45, 10, 10);
-    elbowJoint.translate(0, shaftEnd, 0);
-    leaderParts.push(elbowJoint);
-
-    // Lengan siku CAD keluar menyamping di ruang bebas
-    const shelfCylinder = new THREE.CylinderGeometry(
-      shaftRadius * 0.92,
-      shaftRadius * 0.92,
-      shelfLength,
-      10,
-    );
-    const shelfQuat = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      localShelfDir,
-    );
-    const shelfMid = localShelfDir
-      .clone()
-      .multiplyScalar(shelfLength * 0.5)
-      .add(new THREE.Vector3(0, shaftEnd, 0));
-    shelfCylinder.applyMatrix4(
-      new THREE.Matrix4().compose(shelfMid, shelfQuat, new THREE.Vector3(1, 1, 1)),
-    );
-    leaderParts.push(shelfCylinder);
-
-    // Titik terminal di ujung lengan siku CAD
-    const terminalPos = localShelfDir
-      .clone()
-      .multiplyScalar(shelfLength)
-      .add(new THREE.Vector3(0, shaftEnd, 0));
-    const terminalCap = new THREE.SphereGeometry(shaftRadius * 2.1, 10, 10);
-    terminalCap.translate(terminalPos.x, terminalPos.y, terminalPos.z);
-    leaderParts.push(terminalCap);
-
-    const leaderGeo = mergeSimpleParts(leaderParts);
+    // Inti bola putih kontras di tengah kepala pin lokasi
+    const pinCoreGeo = new THREE.SphereGeometry(pinHeadRadius * 0.48, 14, 14);
+    pinCoreGeo.translate(0, headY, 0);
 
     return {
       anchorDotGeo,
-      anchorHaloGeo,
-      arrowGeo,
-      leaderGeo,
+      haloRingGeo,
+      innerRingGeo,
+      pinBodyGeo,
+      pinCoreGeo,
     };
-  }, [pinLayout]);
+  }, [markerMetrics]);
 
   const materials = useMemo(() => {
     const accentColor = focusPose?.beaconColor ?? '#D97706';
@@ -247,10 +161,20 @@ export function ComponentFocusBeacon() {
       depthWrite: false,
       toneMapped: false,
     });
-    const haloMat = new THREE.MeshBasicMaterial({
+    const ringMat = new THREE.MeshBasicMaterial({
       color: accentColor,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
       depthTest: false,
       depthWrite: false,
       toneMapped: false,
@@ -263,38 +187,40 @@ export function ComponentFocusBeacon() {
       depthWrite: false,
       toneMapped: false,
     });
-    return { accentMat, haloMat, whiteMat };
+    return { accentMat, ringMat, innerRingMat, whiteMat };
   }, [focusPose?.beaconColor]);
 
   useEffect(() => {
     return () => {
       geometries?.anchorDotGeo.dispose();
-      geometries?.anchorHaloGeo.dispose();
-      geometries?.arrowGeo.dispose();
-      geometries?.leaderGeo.dispose();
+      geometries?.haloRingGeo.dispose();
+      geometries?.innerRingGeo.dispose();
+      geometries?.pinBodyGeo.dispose();
+      geometries?.pinCoreGeo.dispose();
     };
   }, [geometries]);
 
   useEffect(() => {
     return () => {
       materials.accentMat.dispose();
-      materials.haloMat.dispose();
+      materials.ringMat.dispose();
+      materials.innerRingMat.dispose();
       materials.whiteMat.dispose();
     };
   }, [materials]);
 
   useFrame((state, delta) => {
-    if (!focusPose || !pinLayout) return;
+    if (!focusPose || !markerMetrics) return;
     const t = state.clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
 
-    // Kompensasi jarak kamera lembut agar pin CAD tetap terbaca saat zoom jauh maupun close-up makro
+    // Kompensasi jarak kamera lembut tanpa alokasi objek di useFrame
     if (rootGroupRef.current) {
-      const camDist = state.camera.position.distanceTo(pinLayout.targetVec);
+      const camDist = state.camera.position.distanceTo(markerMetrics.targetVec);
       const targetScale = THREE.MathUtils.clamp(
-        camDist / pinLayout.baseCamDist,
+        camDist / markerMetrics.baseCamDist,
         0.65,
-        2.35,
+        2.3,
       );
       const nextScale = THREE.MathUtils.damp(
         rootGroupRef.current.scale.x,
@@ -305,61 +231,71 @@ export function ComponentFocusBeacon() {
       rootGroupRef.current.scale.setScalar(nextScale);
     }
 
-    // Animasi denyut halus kepala panah maju-mundur menuju titik jangkar komponen
-    const wave = 0.5 + 0.5 * Math.sin(t * 4.5);
-    if (arrowGroupRef.current) {
-      arrowGroupRef.current.position.y = wave * pinLayout.arrowHeight * 0.28;
+    // Orientasikan cincin halo selalu menghadap kamera agar bersih dari segala sudut
+    if (haloGroupRef.current) {
+      haloGroupRef.current.quaternion.copy(state.camera.quaternion);
     }
 
-    // Denyut halus halo jangkar
-    if (haloMeshRef.current) {
-      haloMeshRef.current.scale.setScalar(0.92 + 0.34 * wave);
+    // Denyut gelombang lembut untuk pin vertikal mengambang & cincin halo
+    const wave = 0.5 + 0.5 * Math.sin(t * 3.8);
+    if (pinFloatRef.current) {
+      pinFloatRef.current.position.y = wave * markerMetrics.pinHeadRadius * 0.72;
     }
-    materials.haloMat.opacity = 0.22 + 0.26 * (1 - wave);
+    if (pulseRingRef.current) {
+      pulseRingRef.current.scale.setScalar(0.95 + 0.45 * wave);
+    }
+    materials.ringMat.opacity = 0.68 * (1 - 0.55 * wave);
   });
 
-  if (!focusPose || !pinLayout || !geometries) return null;
+  if (!focusPose || !markerMetrics || !geometries) return null;
 
   return (
     <group
       ref={rootGroupRef}
       name="Component_Focus_Beacon"
       position={focusPose.target}
-      quaternion={pinLayout.orientationQuat}
       renderOrder={999}
     >
-      {/* 1. Titik jangkar presisi tepat menempel pada koordinat komponen */}
+      {/* 1. Titik jangkar presisi tepat menempel pada koordinat aktual komponen */}
       <mesh
-        name="CAD_Pin_Anchor_Dot"
+        name="CAD_Location_Anchor_Dot"
         geometry={geometries.anchorDotGeo}
         material={materials.whiteMat}
-        renderOrder={1001}
-      />
-      <mesh
-        ref={haloMeshRef}
-        name="CAD_Pin_Anchor_Halo"
-        geometry={geometries.anchorHaloGeo}
-        material={materials.haloMat}
-        renderOrder={998}
+        renderOrder={1002}
       />
 
-      {/* 2. Ujung panah (cone/arrow) yang mengarah tepat ke komponen */}
-      <group ref={arrowGroupRef} name="CAD_Pin_Arrowhead_Group">
+      {/* 2. Cincin halo billboard lembut (selalu menghadap kamera, tidak tertimbun) */}
+      <group ref={haloGroupRef} name="CAD_Location_Halo_Group">
         <mesh
-          name="CAD_Pin_Arrowhead"
-          geometry={geometries.arrowGeo}
-          material={materials.accentMat}
+          name="CAD_Location_Inner_Ring"
+          geometry={geometries.innerRingGeo}
+          material={materials.innerRingMat}
           renderOrder={1000}
+        />
+        <mesh
+          ref={pulseRingRef}
+          name="CAD_Location_Halo_Ring"
+          geometry={geometries.haloRingGeo}
+          material={materials.ringMat}
+          renderOrder={998}
         />
       </group>
 
-      {/* 3. Garis penunjuk tipis bersiku (CAD Leader Line) menuju ruang bebas */}
-      <mesh
-        name="CAD_Pin_Leader_Line"
-        geometry={geometries.leaderGeo}
-        material={materials.accentMat}
-        renderOrder={999}
-      />
+      {/* 3. Pin lokasi vertikal mengambang tepat di atas titik komponen */}
+      <group ref={pinFloatRef} name="CAD_Location_Pin_Group">
+        <mesh
+          name="CAD_Location_Pin_Body"
+          geometry={geometries.pinBodyGeo}
+          material={materials.accentMat}
+          renderOrder={1000}
+        />
+        <mesh
+          name="CAD_Location_Pin_Core"
+          geometry={geometries.pinCoreGeo}
+          material={materials.whiteMat}
+          renderOrder={1001}
+        />
+      </group>
     </group>
   );
 }

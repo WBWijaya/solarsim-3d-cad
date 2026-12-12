@@ -219,14 +219,19 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     const state = useSolarStore.getState();
     const wb = buildSolarWorkbook(state);
 
-    // 1. Nama 5 worksheet wajib tepat
+    // 1. Nama 5 worksheet wajib tepat, bersih tanpa strip maupun garis bawah
     expect(wb.SheetNames).toEqual([
-      '01_Ringkasan_Desain',
-      '02_Rincian_Beban_Listrik',
-      '03_Bill_of_Materials_RAB',
-      '04_Konfigurasi_Wiring_MPPT',
-      '05_Simulasi_24_Jam',
+      '01 Ringkasan Sistem',
+      '02 Rincian Beban',
+      '03 Bill of Materials',
+      '04 Wiring & Monitoring',
+      '05 Simulasi 24 Jam',
     ]);
+    for (const sheetName of wb.SheetNames) {
+      expect(sheetName).not.toContain('-');
+      expect(sheetName).not.toContain('_');
+      expect(sheetName.length).toBeLessThanOrEqual(31);
+    }
 
     // 2. Setiap sheet wajib mengatur lebar kolom (!cols)
     for (const sheetName of wb.SheetNames) {
@@ -241,7 +246,7 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     expect(parsedWb.SheetNames).toEqual(wb.SheetNames);
 
     // Cek Sheet 2: Rumus beban aktif (=C2*E2*F2, =C2*E2*G2, =H2+I2, =SUM(...))
-    const sheet2 = parsedWb.Sheets['02_Rincian_Beban_Listrik'];
+    const sheet2 = parsedWb.Sheets[EXCEL_SHEET_NAMES.LOADS];
     expect(sheet2['H2'].f).toBe('C2*E2*F2');
     expect(sheet2['I2'].f).toBe('C2*E2*G2');
     expect(sheet2['J2'].f).toBe('H2+I2');
@@ -257,16 +262,16 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     );
 
     // Cek Sheet 3: Rumus BOM aktif (=E2*G2, =SUM(...))
-    const sheet3 = parsedWb.Sheets['03_Bill_of_Materials_RAB'];
+    const sheet3 = parsedWb.Sheets[EXCEL_SHEET_NAMES.BOM];
     expect(sheet3['H2'].f).toBe('E2*G2');
     const bomTotalRow = state.bomItems.length + 2;
     expect(sheet3[`H${bomTotalRow}`].f).toBe(
       `SUM(H2:H${state.bomItems.length + 1})`,
     );
 
-    // Cek Sheet 4: Parameter kelistrikan penting hadir
+    // Cek Sheet 4: Parameter kelistrikan penting & label Monitoring hadir
     const sheet4Rows = XLSX.utils.sheet_to_json<string[]>(
-      parsedWb.Sheets['04_Konfigurasi_Wiring_MPPT'],
+      parsedWb.Sheets[EXCEL_SHEET_NAMES.WIRING],
       { header: 1 },
     );
     const sheet4Flat = sheet4Rows.flat().join(' ');
@@ -274,9 +279,11 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
     expect(sheet4Flat).toContain('Vmp Panas');
     expect(sheet4Flat).toContain('Drop Tegangan DC');
     expect(sheet4Flat).toContain('Drop Tegangan AC');
+    expect(sheet4Flat).toContain('HASIL MONITORING KELISTRIKAN');
+    expect(sheet4Flat).not.toContain('HASIL AUDIT KELISTRIKAN');
 
     // Cek Sheet 5: 24 baris jam (00:00 - 23:00) + rumus total/rata-rata
-    const sheet5 = parsedWb.Sheets['05_Simulasi_24_Jam'];
+    const sheet5 = parsedWb.Sheets[EXCEL_SHEET_NAMES.SIMULATION];
     expect(sheet5['A2'].v).toBe('00:00');
     expect(sheet5['A25'].v).toBe('23:00');
     expect(sheet5['E26'].f).toBe('SUM(E2:E25)/1000');
@@ -873,6 +880,11 @@ describe('Fase 2: Zustand Store, Project Serializer & Excel 5-Sheet RAB Exporter
       .join(' ');
     expect(summaryText).toContain('Pyranometer');
     expect(summaryText).toContain('Rating MCB DC Minimal');
+    expect(summaryText).toContain('PERFORMA ENERGI, MONITORING & INVESTASI');
+    expect(summaryText).toContain('Status Monitoring Keamanan IEC / SNI');
+    expect(summaryText).toContain('Jumlah Catatan / Temuan Monitoring');
+    expect(summaryText).not.toContain('Status Audit');
+    expect(summaryText).not.toContain(' - ');
 
     useSolarStore.getState().setIncludeMonitoring(false);
     expect(

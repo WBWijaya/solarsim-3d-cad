@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
   Compass,
   FileSpreadsheet,
   Gauge,
@@ -61,6 +63,51 @@ function getPresetGroup(item: LoadApplianceItem): PresetGroup {
   if (item.id.startsWith('app_house_')) return 'HOUSE';
   if (item.id.startsWith('app_office_')) return 'OFFICE';
   return 'INDUSTRY';
+}
+
+function SectionAccordion({
+  title,
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-zinc-50/75 dark:border-zinc-800 dark:bg-zinc-900/50">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50"
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
+            {title}
+          </p>
+          {!open && summary && (
+            <p className="mt-0.5 truncate font-mono text-[10.5px] text-zinc-500 tabular-nums dark:text-zinc-400">
+              {summary}
+            </p>
+          )}
+        </div>
+        {open ? (
+          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+        )}
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-zinc-200 px-3 py-3 dark:border-zinc-800">
+          {children}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function EditablePriceCell({
@@ -337,7 +384,7 @@ export function LeftConfigDrawer({
           exit={{ x: -360, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 320, damping: 30 }}
           aria-label="Panel Alur Perancangan PLTS"
-          className="cad-panel fixed bottom-[68px] left-2 top-[102px] z-30 flex max-h-[calc(100dvh-11rem)] w-[calc(100vw-1rem)] max-w-[356px] flex-col overflow-hidden rounded-xl sm:bottom-[72px] sm:left-3 sm:top-[104px] sm:max-h-[calc(100dvh-11.2rem)] lg:top-[64px] lg:max-h-[calc(100dvh-8.8rem)]"
+          className="cad-panel fixed bottom-[68px] left-2 top-[60px] z-30 flex max-h-[calc(100dvh-8.2rem)] w-[calc(100vw-1rem)] max-w-[356px] flex-col overflow-hidden rounded-xl sm:bottom-[72px] sm:left-3 sm:top-[64px] sm:max-h-[calc(100dvh-8.8rem)]"
         >
           {/* Header & Stepper 4 Langkah */}
           <div className="shrink-0 border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
@@ -386,7 +433,7 @@ export function LeftConfigDrawer({
           <div
             ref={scrollBodyRef}
             data-tour="left-scroll-body"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3.5"
           >
               {/* LANGKAH 1: LOKASI & ATAP */}
               {activeStep === 'location' && (
@@ -395,15 +442,15 @@ export function LeftConfigDrawer({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.14 }}
-                  className="space-y-3.5"
+                  className="space-y-4"
                 >
                   {/* Tipe Atap & Mounting */}
                   <div>
                     <label
                       htmlFor="roof-type-select"
-                      className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                      className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                     >
-                      Tipe Atap & Struktur Mounting
+                      Tipe Atap &amp; Struktur Mounting
                     </label>
                     <select
                       id="roof-type-select"
@@ -421,220 +468,205 @@ export function LeftConfigDrawer({
                     </select>
                   </div>
 
-                  {/* Kemiringan Atap STATIS + Slider Sudut Bracket PV */}
-                  <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    {/* Info Statis Kemiringan Atap */}
-                    <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2.5 dark:border-zinc-800">
-                      <div className="flex items-center gap-1.5">
-                        <Lock
-                          className="h-3.5 w-3.5 text-zinc-400"
-                          aria-hidden="true"
-                        />
-                        <div>
-                          <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                            Kemiringan Atap Bangunan
-                          </p>
-                          <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                            Sudut atap statis
-                          </p>
-                        </div>
-                      </div>
-                      <span className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-800 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-                        {roofTiltDeg}°
-                      </span>
-                    </div>
-
-                    {/* Slider Sudut Bracket / Tilt Panel PV */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label
-                          htmlFor="pv-tilt-slider"
-                          className="font-semibold text-[#111113] dark:text-[#FAFAFA]"
-                        >
-                          Sudut Bracket / Tilt Panel PV
-                        </label>
-                        <span className="font-bold text-[#D97706] tabular-nums dark:text-amber-400">
-                          +{pvTiltDeg}° (Total {effectivePvTilt}°)
-                        </span>
-                      </div>
-                      <input
-                        id="pv-tilt-slider"
-                        type="range"
-                        min={0}
-                        max={30}
-                        step={1}
-                        value={pvTiltDeg}
-                        onChange={(e) => setPvTiltDeg(Number(e.target.value))}
-                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Azimuth & PSH */}
+                  {/* Kemiringan Panel PV + Info Statis Atap */}
                   <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
                     <div className="flex items-center justify-between text-xs">
                       <label
-                        htmlFor="azimuth-slider"
-                        className="text-zinc-700 dark:text-zinc-300"
+                        htmlFor="pv-tilt-slider"
+                        className="font-semibold text-[#111113] dark:text-[#FAFAFA]"
                       >
-                        Orientasi Azimuth (0° = Utara)
+                        Sudut Bracket / Tilt Panel PV
                       </label>
-                      <span className="font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
-                        {roofAzimuthDeg}°
+                      <span className="font-mono font-bold text-[#D97706] tabular-nums dark:text-amber-400">
+                        +{pvTiltDeg}° (Total {effectivePvTilt}°)
                       </span>
                     </div>
                     <input
-                      id="azimuth-slider"
+                      id="pv-tilt-slider"
                       type="range"
-                      min={-180}
-                      max={180}
-                      step={5}
-                      value={roofAzimuthDeg}
-                      onChange={(e) =>
-                        setRoofAzimuthDeg(Number(e.target.value))
-                      }
+                      min={0}
+                      max={30}
+                      step={1}
+                      value={pvTiltDeg}
+                      onChange={(e) => setPvTiltDeg(Number(e.target.value))}
                       className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
                     />
-
-                    <div className="flex items-center justify-between pt-1 text-xs">
-                      <label
-                        htmlFor="psh-slider"
-                        className="text-zinc-700 dark:text-zinc-300"
-                      >
-                        Peak Sun Hours (PSH)
-                      </label>
-                      <span className="font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
-                        {locationPsh.toFixed(1)} jam/hari
+                    <p className="flex items-center gap-1.5 text-[10.5px] text-zinc-500 dark:text-zinc-400">
+                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        Kemiringan atap bangunan statis: {roofTiltDeg}°
                       </span>
-                    </div>
-                    <input
-                      id="psh-slider"
-                      type="range"
-                      min={2.5}
-                      max={6.5}
-                      step={0.1}
-                      value={locationPsh}
-                      onChange={(e) => setLocationPsh(Number(e.target.value))}
-                      className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                    />
+                    </p>
                   </div>
 
-                  {/* Single-Axis Tracker (SCEN_UTILITY) */}
-                  {scenarioId === 'SCEN_UTILITY' && (
-                    <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-                      <div className="flex items-center gap-2">
-                        <Compass
-                          className="h-4 w-4 text-zinc-700 dark:text-zinc-300"
-                          aria-hidden="true"
-                        />
-                        <div>
+                  {/* Opsi Sekunder Lokasi dalam Accordion Ringkas */}
+                  <SectionAccordion
+                    title="Orientasi, PSH & Pengujian Shading"
+                    summary={`Azimuth ${roofAzimuthDeg}° · PSH ${locationPsh.toFixed(1)} jam/hari`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <label
+                          htmlFor="azimuth-slider"
+                          className="text-zinc-700 dark:text-zinc-300"
+                        >
+                          Orientasi Azimuth (0° = Utara)
+                        </label>
+                        <span className="font-mono font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                          {roofAzimuthDeg}°
+                        </span>
+                      </div>
+                      <input
+                        id="azimuth-slider"
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={5}
+                        value={roofAzimuthDeg}
+                        onChange={(e) =>
+                          setRoofAzimuthDeg(Number(e.target.value))
+                        }
+                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
+                      />
+
+                      <div className="flex items-center justify-between pt-1 text-xs">
+                        <label
+                          htmlFor="psh-slider"
+                          className="text-zinc-700 dark:text-zinc-300"
+                        >
+                          Peak Sun Hours (PSH)
+                        </label>
+                        <span className="font-mono font-semibold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
+                          {locationPsh.toFixed(1)} jam/hari
+                        </span>
+                      </div>
+                      <input
+                        id="psh-slider"
+                        type="range"
+                        min={2.5}
+                        max={6.5}
+                        step={0.1}
+                        value={locationPsh}
+                        onChange={(e) => setLocationPsh(Number(e.target.value))}
+                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
+                      />
+                    </div>
+
+                    {scenarioId === 'SCEN_UTILITY' && (
+                      <div className="flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
+                        <div className="flex items-center gap-2">
+                          <Compass
+                            className="h-4 w-4 text-zinc-700 dark:text-zinc-300"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
+                              Single-Axis Solar Tracker
+                            </p>
+                            <p className="text-[10.5px] text-zinc-500 dark:text-zinc-400">
+                              Panel mengikuti arah matahari
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={trackerEnabled}
+                          onClick={() => setTrackerEnabled(!trackerEnabled)}
+                          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                            trackerEnabled
+                              ? 'bg-zinc-900 dark:bg-zinc-100'
+                              : 'bg-zinc-300 dark:bg-zinc-700'
+                          }`}
+                        >
+                          <span
+                            className={`block h-5 w-5 translate-y-0.5 rounded-full transition-transform ${
+                              trackerEnabled
+                                ? 'translate-x-5 bg-white dark:bg-zinc-950'
+                                : 'translate-x-0.5 bg-white dark:bg-zinc-300'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    )}
+
+                    {scenarioId === 'SCEN_HOUSE' && (
+                      <div className="space-y-2 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
+                        <div className="flex items-center gap-1.5">
+                          <Trees
+                            className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
+                            aria-hidden="true"
+                          />
                           <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
-                            Single-Axis Solar Tracker
-                          </p>
-                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                            Panel berputar mengikuti lintasan matahari
+                            Posisi Pohon Peneduh (Uji Shading)
                           </p>
                         </div>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={trackerEnabled}
-                        onClick={() => setTrackerEnabled(!trackerEnabled)}
-                        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
-                          trackerEnabled
-                            ? 'bg-zinc-900 dark:bg-zinc-100'
-                            : 'bg-zinc-300 dark:bg-zinc-700'
-                        }`}
-                      >
-                        <span
-                          className={`block h-5 w-5 translate-y-0.5 rounded-full transition-transform ${
-                            trackerEnabled
-                              ? 'translate-x-5 bg-white dark:bg-zinc-950'
-                              : 'translate-x-0.5 bg-white dark:bg-zinc-300'
-                          }`}
+
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-zinc-600 dark:text-zinc-400">
+                            Geser Sumbu X
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            {treeOffset[0].toFixed(1)} m
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-8}
+                          max={8}
+                          step={0.5}
+                          value={treeOffset[0]}
+                          aria-label="Geser pohon sumbu X"
+                          onChange={(e) =>
+                            setTreeOffset([Number(e.target.value), treeOffset[1]])
+                          }
+                          className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
                         />
-                      </button>
-                    </div>
-                  )}
 
-                  {/* Pohon Peneduh (SCEN_HOUSE) */}
-                  {scenarioId === 'SCEN_HOUSE' && (
-                    <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-                      <div className="flex items-center gap-1.5">
-                        <Trees
-                          className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
-                          aria-hidden="true"
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-zinc-600 dark:text-zinc-400">
+                            Geser Sumbu Z
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            {treeOffset[1].toFixed(1)} m
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-8}
+                          max={8}
+                          step={0.5}
+                          value={treeOffset[1]}
+                          aria-label="Geser pohon sumbu Z"
+                          onChange={(e) =>
+                            setTreeOffset([treeOffset[0], Number(e.target.value)])
+                          }
+                          className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
                         />
-                        <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
-                          Posisi Pohon Peneduh (Uji Shading)
-                        </p>
-                      </div>
 
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-600 dark:text-zinc-400">
-                          Geser Sumbu X
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {treeOffset[0].toFixed(1)} m
-                        </span>
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-zinc-600 dark:text-zinc-400">
+                            Faktor Bayangan
+                          </span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            {Math.round(shadingFactor * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={0.8}
+                          step={0.05}
+                          value={shadingFactor}
+                          aria-label="Faktor bayangan"
+                          onChange={(e) =>
+                            setShadingFactor(Number(e.target.value))
+                          }
+                          className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
+                        />
                       </div>
-                      <input
-                        type="range"
-                        min={-8}
-                        max={8}
-                        step={0.5}
-                        value={treeOffset[0]}
-                        aria-label="Geser pohon sumbu X"
-                        onChange={(e) =>
-                          setTreeOffset([Number(e.target.value), treeOffset[1]])
-                        }
-                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                      />
-
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-600 dark:text-zinc-400">
-                          Geser Sumbu Z
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {treeOffset[1].toFixed(1)} m
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={-8}
-                        max={8}
-                        step={0.5}
-                        value={treeOffset[1]}
-                        aria-label="Geser pohon sumbu Z"
-                        onChange={(e) =>
-                          setTreeOffset([treeOffset[0], Number(e.target.value)])
-                        }
-                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                      />
-
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-600 dark:text-zinc-400">
-                          Faktor Bayangan
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {Math.round(shadingFactor * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={0.8}
-                        step={0.05}
-                        value={shadingFactor}
-                        aria-label="Faktor bayangan"
-                        onChange={(e) =>
-                          setShadingFactor(Number(e.target.value))
-                        }
-                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                      />
-                    </div>
-                  )}
+                    )}
+                  </SectionAccordion>
                 </motion.div>
               )}
 
@@ -1143,17 +1175,17 @@ export function LeftConfigDrawer({
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.14 }}
-                  className="space-y-3.5"
+                  className="space-y-4"
                 >
                   {/* Auto-Sizing IEC */}
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
                           Rekomendasi IEC / SNI
                         </p>
                         <p className="mt-0.5 text-[11px] text-zinc-600 tabular-nums dark:text-zinc-400">
-                          {sizingRecommendation.recommendedPanelCount} panel |
+                          {sizingRecommendation.recommendedPanelCount} panel ·
                           Inv min {formatPowerW(sizingRecommendation.minInverterW)}
                         </p>
                       </div>
@@ -1198,14 +1230,14 @@ export function LeftConfigDrawer({
                   </div>
 
                   {/* PV, Inverter, SCC, Baterai */}
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <div
                       data-tour="left-equipment-panel"
-                      className="space-y-3 rounded-xl"
+                      className="space-y-4 rounded-xl"
                     >
                       <div>
                         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Modul Panel Surya (PV) - HOMER
+                          Modul Panel Surya (PV)
                         </p>
                         <PvModuleSelector
                           selectedPvId={selectedPvId}
@@ -1217,7 +1249,7 @@ export function LeftConfigDrawer({
                       <div>
                         <div className="mb-1.5 flex items-center justify-between">
                           <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                            Inverter ({topology === 'ON_GRID' ? 'On-Grid' : topology === 'OFF_GRID' ? 'Off-Grid' : 'Hybrid'})
+                            Inverter
                           </p>
                           <div className="flex items-center gap-1">
                             <span className="text-[10px] text-zinc-500">Unit:</span>
@@ -1230,7 +1262,7 @@ export function LeftConfigDrawer({
                             >
                               <Minus className="h-3 w-3" aria-hidden="true" />
                             </button>
-                            <span className="min-w-[20px] text-center text-xs font-semibold tabular-nums">
+                            <span className="min-w-[20px] text-center font-mono text-xs font-semibold tabular-nums">
                               {inverterCount}
                             </span>
                             <button
@@ -1256,7 +1288,7 @@ export function LeftConfigDrawer({
                       <div>
                         <label
                           htmlFor="scc-select"
-                          className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                          className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                         >
                           Solar Charge Controller (SCC)
                         </label>
@@ -1280,7 +1312,7 @@ export function LeftConfigDrawer({
                     )}
 
                     {topology !== 'ON_GRID' && (
-                      <div className="space-y-1.5 rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+                      <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
                         <div className="flex items-center justify-between">
                           <label
                             htmlFor="battery-select"
@@ -1288,9 +1320,8 @@ export function LeftConfigDrawer({
                           >
                             Bank Baterai
                           </label>
-                          <span className="text-[11px] font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
-                            Total {electricalSummary.totalBatteryKwh.toFixed(2)}{' '}
-                            kWh
+                          <span className="font-mono text-[11px] font-semibold text-[#059669] tabular-nums dark:text-emerald-400">
+                            {electricalSummary.totalBatteryKwh.toFixed(2)} kWh
                           </span>
                         </div>
                         <select
@@ -1303,8 +1334,7 @@ export function LeftConfigDrawer({
                         >
                           {SOLAR_CATALOG.batteries.map((b) => (
                             <option key={b.id} value={b.id}>
-                              {b.brand} {b.model} · {b.chemistry === 'VRLA_GEL' ? 'VRLA Gel' : 'LiFePO4'} (
-                              {(b.energyWh / 1000).toFixed(2)} kWh)
+                              {b.brand} {b.model} ({(b.energyWh / 1000).toFixed(2)} kWh)
                             </option>
                           ))}
                         </select>
@@ -1325,7 +1355,7 @@ export function LeftConfigDrawer({
                             >
                               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
-                            <span className="min-w-[26px] text-center text-xs font-semibold tabular-nums">
+                            <span className="min-w-[26px] text-center font-mono text-xs font-semibold tabular-nums">
                               {batteryUnitCount}
                             </span>
                             <button
@@ -1344,18 +1374,11 @@ export function LeftConfigDrawer({
                     )}
                   </div>
 
-                  {/* Array Layout + Batas Dimensi Atap */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Susunan Array & String
-                      </span>
-                      <span className="text-xs font-bold text-[#D97706] tabular-nums dark:text-amber-400">
-                        {electricalSummary.totalPanels} panel (
-                        {electricalSummary.installedPvKwp.toFixed(2)} kWp)
-                      </span>
-                    </div>
-
+                  {/* Opsi Sekunder 1: Susunan Array & String (Lipatan Ringkas) */}
+                  <SectionAccordion
+                    title="Susunan Array & String"
+                    summary={`${electricalSummary.totalPanels} panel (${electricalSummary.installedPvKwp.toFixed(2)} kWp) · ${electricalSummary.panelsPerString}S × ${electricalSummary.stringsInParallel}P`}
+                  >
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <label
@@ -1376,7 +1399,7 @@ export function LeftConfigDrawer({
                               arrayCols,
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                       <div>
@@ -1398,7 +1421,7 @@ export function LeftConfigDrawer({
                               Math.max(1, Number(e.target.value) || 1),
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                       <div>
@@ -1419,7 +1442,7 @@ export function LeftConfigDrawer({
                               Math.max(1, Number(e.target.value) || 1),
                             )
                           }
-                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-950 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                     </div>
@@ -1427,9 +1450,7 @@ export function LeftConfigDrawer({
                     <p className="text-[10.5px] text-zinc-500 tabular-nums dark:text-zinc-400">
                       Batas atap: {roofLimit.usableWidthM}m x{' '}
                       {roofLimit.usableLengthM}m (maks {roofLimit.maxRows}x
-                      {roofLimit.maxCols} panel) |{' '}
-                      {electricalSummary.panelsPerString} seri x{' '}
-                      {electricalSummary.stringsInParallel} paralel
+                      {roofLimit.maxCols} panel)
                     </p>
 
                     {roofLimitClamped && (
@@ -1444,74 +1465,76 @@ export function LeftConfigDrawer({
                         </span>
                       </div>
                     )}
-                  </div>
+                  </SectionAccordion>
 
-                  {/* Kabel DC */}
-                  <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Kabel PV DC (H1Z2Z2-K)
-                      </span>
-                      <span
-                        className={`text-[11px] font-semibold tabular-nums ${
-                          electricalSummary.dcVoltageDropPct > 1.5
-                            ? 'text-[#D97706]'
-                            : 'text-[#059669] dark:text-emerald-400'
-                        }`}
-                      >
-                        Drop {electricalSummary.dcVoltageDropPct.toFixed(2)}%
-                      </span>
+                  {/* Opsi Sekunder 2: Kabel DC & Paket Monitoring (Lipatan Ringkas) */}
+                  <SectionAccordion
+                    title="Kabel DC & Paket Monitoring"
+                    summary={`${dcCableSizeMm2} mm2 · ${dcCableLengthM}m · Drop ${electricalSummary.dcVoltageDropPct.toFixed(2)}%`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                          Kabel PV DC (H1Z2Z2-K)
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] font-semibold tabular-nums ${
+                            electricalSummary.dcVoltageDropPct > 1.5
+                              ? 'text-[#D97706]'
+                              : 'text-[#059669] dark:text-emerald-400'
+                          }`}
+                        >
+                          Drop {electricalSummary.dcVoltageDropPct.toFixed(2)}%
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {DC_CABLE_OPTIONS.map((size) => {
+                          const active = dcCableSizeMm2 === size;
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              onClick={() => setDcCable(size, dcCableLengthM)}
+                              aria-pressed={active}
+                              className={`rounded-md border py-1.5 font-mono text-xs font-medium tabular-nums transition-colors ${
+                                active
+                                  ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
+                              }`}
+                            >
+                              {size} mm2
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1 text-xs">
+                        <label
+                          htmlFor="dc-cable-len"
+                          className="text-zinc-600 dark:text-zinc-400"
+                        >
+                          Panjang Kabel (1 arah)
+                        </label>
+                        <span className="font-mono font-semibold tabular-nums">
+                          {dcCableLengthM} m
+                        </span>
+                      </div>
+                      <input
+                        id="dc-cable-len"
+                        type="range"
+                        min={3}
+                        max={60}
+                        step={1}
+                        value={dcCableLengthM}
+                        onChange={(e) =>
+                          setDcCable(dcCableSizeMm2, Number(e.target.value))
+                        }
+                        className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
+                      />
                     </div>
 
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {DC_CABLE_OPTIONS.map((size) => {
-                        const active = dcCableSizeMm2 === size;
-                        return (
-                          <button
-                            key={size}
-                            type="button"
-                            onClick={() => setDcCable(size, dcCableLengthM)}
-                            aria-pressed={active}
-                            className={`rounded-md border py-1.5 text-xs font-medium tabular-nums transition-colors ${
-                              active
-                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
-                            }`}
-                          >
-                            {size} mm2
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 text-xs">
-                      <label
-                        htmlFor="dc-cable-len"
-                        className="text-zinc-600 dark:text-zinc-400"
-                      >
-                        Panjang Kabel (1 arah)
-                      </label>
-                      <span className="font-semibold tabular-nums">
-                        {dcCableLengthM} m
-                      </span>
-                    </div>
-                    <input
-                      id="dc-cable-len"
-                      type="range"
-                      min={3}
-                      max={60}
-                      step={1}
-                      value={dcCableLengthM}
-                      onChange={(e) =>
-                        setDcCable(dcCableSizeMm2, Number(e.target.value))
-                      }
-                      className="h-1.5 w-full accent-zinc-900 dark:accent-zinc-100"
-                    />
-                  </div>
-
-                  {/* Toggle Paket Monitoring & Sensor */}
-                  <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start justify-between gap-2.5 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
                           <Gauge
@@ -1549,7 +1572,7 @@ export function LeftConfigDrawer({
                         <span>{includeMonitoring ? 'ON' : 'OFF'}</span>
                       </button>
                     </div>
-                  </div>
+                  </SectionAccordion>
                 </motion.div>
               )}
 

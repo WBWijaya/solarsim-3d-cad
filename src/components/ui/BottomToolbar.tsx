@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  BookOpen,
   Camera,
   Check,
   ChevronUp,
@@ -27,9 +28,13 @@ declare global {
 
 export interface BottomToolbarProps {
   onOpenSld?: () => void;
+  onOpenEducation?: () => void;
 }
 
-export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
+export function BottomToolbar({
+  onOpenSld,
+  onOpenEducation,
+}: BottomToolbarProps) {
   const cameraPreset = useSolarStore((s) => s.cameraPreset);
   const setCameraPreset = useSolarStore((s) => s.setCameraPreset);
   const visibleLayers = useSolarStore((s) => s.visibleLayers);
@@ -136,7 +141,7 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
     <div className="pointer-events-none fixed inset-x-0 bottom-2 z-20 flex justify-center px-2 pb-[env(safe-area-inset-bottom)] sm:bottom-3 sm:px-4">
       <div
         data-tour="bottom-toolbar"
-        className="pointer-events-auto cad-panel flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 sm:flex-nowrap sm:gap-3 sm:px-3.5 sm:py-2"
+        className="pointer-events-auto cad-panel flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 lg:flex-nowrap lg:gap-2.5"
       >
         {/* Dropdown View (Semua Sudut Kamera + Auto-Rotasi) */}
         <div className="relative" ref={viewPopoverRef} data-tour="view-dropdown">
@@ -148,7 +153,7 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
             }}
             aria-expanded={viewOpen}
             aria-haspopup="true"
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
               viewOpen || autoRotate
                 ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                 : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white'
@@ -157,7 +162,7 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
             <Camera className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>View</span>
             <span
-              className={`hidden text-[11px] font-normal sm:inline ${
+              className={`hidden text-[11px] font-normal md:inline ${
                 viewOpen || autoRotate
                   ? 'text-zinc-200 dark:text-zinc-700'
                   : 'text-zinc-500 dark:text-zinc-400'
@@ -353,7 +358,7 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
           }`}
         >
           <ScanEye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>X-Ray Panel</span>
+          <span>X-Ray</span>
         </button>
 
         {/* Tombol Single Line Diagram (SLD IEC 60617) */}
@@ -366,6 +371,19 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
           >
             <Workflow className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>SLD</span>
+          </button>
+        )}
+
+        {/* Tombol Edukasi Komponen (Akses cepat dari Toolbar bawah) */}
+        {onOpenEducation && (
+          <button
+            type="button"
+            onClick={onOpenEducation}
+            title="Buka Ensiklopedia Edukasi Komponen & K3 (23 Topik)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-white dark:focus-visible:ring-zinc-100"
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Edukasi</span>
           </button>
         )}
 
@@ -414,14 +432,14 @@ export function BottomToolbar({ onOpenSld }: BottomToolbarProps) {
                 setIsPlaying(false);
                 setTimeOfDayHours(parseFloat(e.target.value));
               }}
-              className="h-1.5 w-20 cursor-pointer accent-zinc-900 sm:w-28 dark:accent-zinc-100"
+              className="h-1.5 w-20 cursor-pointer accent-zinc-900 sm:w-24 dark:accent-zinc-100"
             />
           </label>
 
           <span className="min-w-[46px] rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-center font-mono text-xs font-semibold text-[#111113] tabular-nums dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
             {formatTimeHours(sliderValue)}
           </span>
-          <span className="hidden min-w-10 text-[10px] text-zinc-500 sm:inline">
+          <span className="hidden min-w-10 text-[10px] text-zinc-500 md:inline">
             {phase}
           </span>
         </div>

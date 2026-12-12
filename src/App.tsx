@@ -14,6 +14,7 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { AlertStrip } from '@/components/ui/AlertStrip';
 import { BottomToolbar } from '@/components/ui/BottomToolbar';
 import { DesignWizard } from '@/components/ui/DesignWizard';
+import { EducationModal } from '@/components/ui/EducationModal';
 import {
   LeftConfigDrawer,
   type LeftStepId,
@@ -77,8 +78,8 @@ class WebGLErrorBoundary extends Component<
               {this.state.errorMessage}
             </p>
             <p className="mt-1 text-[11px] text-zinc-500">
-              Panel perancangan, kalkulator beban, audit IEC/SNI, dan ekspor
-              Excel RAB tetap dapat digunakan secara penuh.
+              Panel perancangan, kalkulator beban, monitoring kelistrikan
+              IEC/SNI, dan ekspor Excel RAB tetap dapat digunakan secara penuh.
             </p>
             <button
               type="button"
@@ -126,8 +127,10 @@ export default function App() {
   const [leftOpen, setLeftOpen] = useState(initialViewport.isDesktop);
   const [leftStep, setLeftStep] = useState<LeftStepId>('location');
   const [rightOpen, setRightOpen] = useState(false);
-  const [rightTab, setRightTab] = useState<RightTabId>('education');
+  const [rightTab, setRightTab] = useState<RightTabId>('controls');
   const [sldOpen, setSldOpen] = useState(false);
+  const [eduOpen, setEduOpen] = useState(false);
+  const [eduTopicId, setEduTopicId] = useState<string | null>(null);
 
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStepIdx, setTourStepIdx] = useState(0);
@@ -210,33 +213,30 @@ export default function App() {
     }
   }, [hasCompletedWizard, scenarioId]);
 
-  const applyTourPanelState = useCallback(
-    (step: number) => {
-      if (step === 0) {
-        setRightOpen(false);
-        setLeftOpen(false);
-      } else if (step === 1) {
-        setRightOpen(false);
-        setLeftOpen(true);
-        setLeftStep('loads');
-      } else if (step === 2) {
-        setRightOpen(false);
-        setLeftOpen(true);
-        setLeftStep('equipment');
-      } else if (step === 3) {
-        setLeftOpen(false);
-        setRightOpen(false);
-      } else if (step === 4) {
-        setLeftOpen(false);
-        setRightOpen(false);
-      } else if (step === 5) {
-        setLeftOpen(false);
-        setRightOpen(true);
-        setRightTab('education');
-      }
-    },
-    [],
-  );
+  const applyTourPanelState = useCallback((step: number) => {
+    if (step === 0) {
+      setRightOpen(false);
+      setLeftOpen(false);
+    } else if (step === 1) {
+      setRightOpen(false);
+      setLeftOpen(true);
+      setLeftStep('loads');
+    } else if (step === 2) {
+      setRightOpen(false);
+      setLeftOpen(true);
+      setLeftStep('equipment');
+    } else if (step === 3) {
+      setLeftOpen(false);
+      setRightOpen(false);
+    } else if (step === 4) {
+      setLeftOpen(false);
+      setRightOpen(false);
+    } else if (step === 5) {
+      setLeftOpen(false);
+      setRightOpen(true);
+      setRightTab('telemetry');
+    }
+  }, []);
 
   const handleOpenTour = useCallback(() => {
     setTourStepIdx(0);
@@ -308,14 +308,14 @@ export default function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Saat pengguna mengklik komponen di 3D, buka Inspektor Edukasi secara otomatis
+  // Saat pengguna mengklik komponen di 3D, tampilkan ringkasannya di Inspektor tanpa menutupi kanvas 3D
   useEffect(() => {
     if (
       hasCompletedWizard &&
       selectedComponent3D &&
       selectedComponent3D !== prevSelectedRef.current
     ) {
-      setRightTab('education');
+      setRightTab('controls');
       setRightOpen(true);
       if (!isDesktop) {
         setLeftOpen(false);
@@ -344,7 +344,7 @@ export default function App() {
     });
   };
 
-  const handleOpenAuditPanel = () => {
+  const handleOpenMonitoringPanel = () => {
     setRightTab('telemetry');
     setRightOpen(true);
     if (!isDesktop) {
@@ -352,10 +352,15 @@ export default function App() {
     }
   };
 
+  const handleOpenEducation = useCallback((topicId?: string | null) => {
+    setEduTopicId(topicId ?? null);
+    setEduOpen(true);
+  }, []);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative h-screen w-screen overflow-hidden bg-[#F8F8F7] text-[#111113] transition-colors duration-200 select-none dark:bg-[#111113] dark:text-[#FAFAFA]">
-        {/* Layer 0: Viewport 3D CAD Penuh (render demand di belakang Wizard, unblur mulus saat masuk Studio 3D) */}
+        {/* Layer 0: Viewport 3D CAD Penuh */}
         <main
           className="h-full w-full"
           aria-label="Viewport 3D SolarSim CAD"
@@ -375,7 +380,7 @@ export default function App() {
           </WebGLErrorBoundary>
         </main>
 
-        {/* Layer 1: Studio CAD HUD (aktif setelah Guided Design Wizard selesai) */}
+        {/* Layer 1: Studio CAD HUD */}
         {hasCompletedWizard && (
           <>
             <TopBar
@@ -383,12 +388,13 @@ export default function App() {
               rightOpen={rightOpen}
               onToggleLeft={handleToggleLeft}
               onToggleRight={handleToggleRight}
-              onOpenAuditPanel={handleOpenAuditPanel}
+              onOpenAuditPanel={handleOpenMonitoringPanel}
+              onOpenEducation={() => handleOpenEducation(selectedComponent3D)}
               onOpenTour={handleOpenTour}
             />
 
             <AlertStrip
-              onViewDetail={handleOpenAuditPanel}
+              onViewDetail={handleOpenMonitoringPanel}
               tourAuditPreview={tourOpen && tourStepIdx === 3}
             />
 
@@ -403,17 +409,27 @@ export default function App() {
               open={rightOpen}
               activeTab={rightTab}
               onTabChange={setRightTab}
+              onOpenEducation={handleOpenEducation}
               onClose={() => setRightOpen(false)}
               isMobile={isMobile}
             />
 
             {!(isMobile && rightOpen) && (
-              <BottomToolbar onOpenSld={() => setSldOpen(true)} />
+              <BottomToolbar
+                onOpenSld={() => setSldOpen(true)}
+                onOpenEducation={() => handleOpenEducation(selectedComponent3D)}
+              />
             )}
 
             <SingleLineDiagramModal
               open={sldOpen}
               onClose={() => setSldOpen(false)}
+            />
+
+            <EducationModal
+              open={eduOpen}
+              initialTopicId={eduTopicId}
+              onClose={() => setEduOpen(false)}
             />
 
             <OnboardingTour

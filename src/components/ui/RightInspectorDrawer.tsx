@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -6,14 +6,11 @@ import {
   AlertTriangle,
   BookOpen,
   Box,
-  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Compass,
   Info,
   Power,
-  ShieldCheck,
   Wand2,
   Wrench,
   X,
@@ -29,28 +26,24 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { getComponentFocusPose } from '@/components/canvas/sceneLayout';
 import { SOLAR_CATALOG } from '@/data/catalog';
-import type { ComponentEducationEntry } from '@/types/solar';
-import { ComponentDiagram } from './ComponentDiagrams';
 import {
-  EDUCATION_CATEGORIES,
-  EDUCATION_RICH_META,
-  K3_EDUCATION_ENTRIES,
-  getCategoryForEntry,
-  type EducationCategoryId,
-} from './educationContent';
-import {
+  resolvePvModule,
   useSolarStore,
   type BreakerId,
 } from '@/store/useSolarStore';
+import type { ComponentEducationEntry } from '@/types/solar';
+import { K3_EDUCATION_ENTRIES } from './educationContent';
 import { formatPowerW, resolveEducationKey } from './formatters';
 
-export type RightTabId = 'education' | 'controls' | 'telemetry';
+export type RightTabId = 'controls' | 'telemetry';
 
 export interface RightInspectorDrawerProps {
   open: boolean;
   activeTab: RightTabId;
   onTabChange: (tab: RightTabId) => void;
+  onOpenEducation: (topicId?: string | null) => void;
   onClose: () => void;
   isMobile: boolean;
 }
@@ -64,25 +57,25 @@ const EXPLODE_TARGETS: Array<{
   {
     id: 'inverter_1',
     label: 'Inverter Utama',
-    desc: 'Buka Casing Inverter untuk melihat modul MPPT, induktor toroid & heatsink',
+    desc: 'Buka penutup bodi inverter di 3D untuk memeriksa modul MPPT, induktor toroid & pendingin heatsink.',
     eduId: 'inverter',
   },
   {
     id: 'combiner_1',
     label: 'DC Combiner Box',
-    desc: 'Buka pintu IP65 untuk inspeksi Fuse 1000V, SPD Tipe 2 & tuas MCB DC',
+    desc: 'Buka pintu box IP65 untuk mengecek susunan sekring gPV 1000V, penangkal surja SPD & MCB DC.',
     eduId: 'dc_combiner_box',
   },
   {
     id: 'battery_1',
     label: 'Baterai LiFePO4',
-    desc: 'Angkat tutup atas untuk melihat 16 sel prismatik, busbar & Smart BMS',
+    desc: 'Angkat tutup atas rak baterai untuk melihat 16 sel prismatik, busbar tembaga & modul Smart BMS.',
     eduId: 'battery_lifepo4',
   },
   {
     id: 'l_feet_1',
     label: 'Mounting & Angkur',
-    desc: 'Pisahkan susunan angkur atap, rel aluminium & klem penahan modul PV',
+    desc: 'Pisahkan susunan angkur atap, rel aluminium & klem penjepit modul agar posisi dudukan terlihat jelas.',
     eduId: 'l_feet',
   },
 ];
@@ -98,25 +91,25 @@ const BREAKER_CONTROLS: Array<{
   {
     id: 'dc_mcb_main',
     label: 'MCB DC Utama',
-    code: '2P 63A 1000V DC',
-    descOn: 'Arus DC dari array PV mengalir menuju Inverter / SCC',
-    descOff: 'Terputus: Produksi PV = 0 W (aman untuk perawatan panel)',
+    code: '2P 1000V DC (1,25x Isc)',
+    descOn: 'Terhubung: Arus DC dari array PV mengalir menuju Inverter / SCC.',
+    descOff: 'Terputus: Produksi PV = 0 W (aman saat perawatan array panel).',
     dotColor: 'bg-[#D97706]',
   },
   {
     id: 'ac_mccb_main',
     label: 'MCCB AC Utama',
-    code: 'AC Output & Grid PLN',
-    descOn: 'Sinkronisasi jalur AC beban & ekspor/impor PLN aktif',
-    descOff: 'Terputus: Jalur AC Grid diisolasi dari instalasi',
+    code: 'Panel AC & Grid PLN',
+    descOn: 'Terhubung: Suplai AC ke beban bangunan dan sinkronisasi PLN aktif.',
+    descOff: 'Terputus: Jalur AC Grid PLN diisolasi penuh dari sistem PLTS.',
     dotColor: 'bg-[#0284C7]',
   },
   {
     id: 'battery_breaker',
     label: 'Breaker Baterai',
     code: 'DC 125A 48V LiFePO4',
-    descOn: 'Pengisian dan pengosongan bank baterai aktif',
-    descOff: 'Terputus: Bank baterai diisolasi dari bus DC',
+    descOn: 'Terhubung: Pengisian dan pengosongan bank baterai aktif.',
+    descOff: 'Terputus: Bank baterai diisolasi dari bus DC untuk servis aman.',
     dotColor: 'bg-[#059669]',
   },
 ];
@@ -171,64 +164,25 @@ function TelemetryTooltip({
   );
 }
 
-function SpecAccordion({
-  title,
-  defaultOpen = false,
-  danger = false,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-
-  return (
-    <div className="border-b border-zinc-200 dark:border-zinc-800">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between py-2.5 text-left transition-colors hover:text-zinc-950 dark:hover:text-white"
-      >
-        <span
-          className={`flex items-center gap-1.5 text-xs font-semibold ${
-            danger
-              ? 'text-[#DC2626] dark:text-red-400'
-              : 'text-[#111113] dark:text-[#FAFAFA]'
-          }`}
-        >
-          {danger && (
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          )}
-          {title}
-        </span>
-        {open ? (
-          <ChevronUp className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-        ) : (
-          <ChevronDown
-            className="h-3.5 w-3.5 text-zinc-400"
-            aria-hidden="true"
-          />
-        )}
-      </button>
-      {open && <div className="pb-3">{children}</div>}
-    </div>
-  );
-}
-
 export function RightInspectorDrawer({
   open,
   activeTab,
   onTabChange,
+  onOpenEducation,
   onClose,
   isMobile,
 }: RightInspectorDrawerProps) {
   const [sheetExpanded, setSheetExpanded] = useState(false);
 
   const themeMode = useSolarStore((s) => s.themeMode);
+  const scenarioId = useSolarStore((s) => s.scenarioId);
   const topology = useSolarStore((s) => s.topology);
+  const roofType = useSolarStore((s) => s.roofType);
+  const pvTiltDeg = useSolarStore((s) => s.pvTiltDeg);
+  const roofAzimuthDeg = useSolarStore((s) => s.roofAzimuthDeg);
+  const selectedPvId = useSolarStore((s) => s.selectedPvId);
+  const selectedBatteryId = useSolarStore((s) => s.selectedBatteryId);
+  const batteryUnitCount = useSolarStore((s) => s.batteryUnitCount);
   const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
   const explodedTargets = useSolarStore((s) => s.explodedTargets);
@@ -254,54 +208,40 @@ export function RightInspectorDrawer({
     [allEducationMap],
   );
 
-  const [localEduId, setLocalEduId] = useState<string>(() =>
-    resolveEducationKey(selectedComponent3D, Object.keys(allEducationMap)),
-  );
+  const selectedEduEntry = useMemo(() => {
+    if (!selectedComponent3D) return null;
+    const key = resolveEducationKey(selectedComponent3D, educationKeys);
+    return allEducationMap[key] ?? null;
+  }, [selectedComponent3D, educationKeys, allEducationMap]);
 
-  useEffect(() => {
-    if (selectedComponent3D) {
-      setLocalEduId(resolveEducationKey(selectedComponent3D, educationKeys));
-    }
-  }, [selectedComponent3D, educationKeys]);
-
-  const activeEdu =
-    allEducationMap[localEduId] ??
-    allEducationMap.pv_module ??
-    Object.values(allEducationMap)[0];
-  const activeCategoryId: EducationCategoryId = getCategoryForEntry(activeEdu.id);
-  const activeCategory =
-    EDUCATION_CATEGORIES.find((c) => c.id === activeCategoryId) ??
-    EDUCATION_CATEGORIES[0];
-  const activeCategoryEntries = useMemo(
-    () =>
-      activeCategory.entryIds
-        .map((id) => allEducationMap[id])
-        .filter((item): item is ComponentEducationEntry => Boolean(item)),
-    [activeCategory, allEducationMap],
-  );
-  const activeRichMeta =
-    EDUCATION_RICH_META[activeEdu.id] ?? EDUCATION_RICH_META.pv_module;
-
-  const handleSelectEduEntry = (entryId: string) => {
-    setLocalEduId(entryId);
-    const meta = EDUCATION_RICH_META[entryId];
-    if (meta?.has3DPose) {
-      setSelectedComponent3D(entryId);
-    } else {
-      setSelectedComponent3D(null);
-    }
-  };
-
-  const handleSelectEduCategory = (catId: EducationCategoryId) => {
-    const cat = EDUCATION_CATEGORIES.find((c) => c.id === catId);
-    if (!cat || cat.entryIds.length === 0) return;
-    if (cat.entryIds.includes(activeEdu.id)) return;
-    const firstId = cat.entryIds[0];
-    setLocalEduId(firstId);
-    if (!EDUCATION_RICH_META[firstId]?.has3DPose) {
-      setSelectedComponent3D(null);
-    }
-  };
+  const pvSpec = useMemo(() => resolvePvModule(selectedPvId), [selectedPvId]);
+  const hasBattery = Boolean(selectedBatteryId && batteryUnitCount > 0);
+  const selectedFocusPose = useMemo(() => {
+    if (!selectedEduEntry) return null;
+    return getComponentFocusPose({
+      componentId: selectedEduEntry.id,
+      scenarioId,
+      roofType,
+      pvTiltDeg,
+      roofAzimuthDeg,
+      mounting: electricalSummary.mounting,
+      pvSpec,
+      isMountingExploded: Boolean(explodedTargets.l_feet_1),
+      topology,
+      hasBattery,
+    });
+  }, [
+    selectedEduEntry,
+    scenarioId,
+    roofType,
+    pvTiltDeg,
+    roofAzimuthDeg,
+    electricalSummary.mounting,
+    pvSpec,
+    explodedTargets.l_feet_1,
+    topology,
+    hasBattery,
+  ]);
 
   const allExploded = EXPLODE_TARGETS.every((item) =>
     Boolean(explodedTargets[item.id]),
@@ -337,9 +277,9 @@ export function RightInspectorDrawer({
 
   const containerClass = isMobile
     ? `cad-panel fixed inset-x-2 bottom-2 z-30 flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-2xl transition-[height] duration-200 pb-[env(safe-area-inset-bottom)] ${
-        sheetExpanded ? 'h-[76dvh]' : 'h-[46dvh]'
+        sheetExpanded ? 'h-[76dvh]' : 'h-[48dvh]'
       }`
-    : 'cad-panel fixed bottom-[72px] right-3 top-[104px] z-30 flex max-h-[calc(100dvh-11.2rem)] w-[368px] flex-col overflow-hidden rounded-xl lg:top-[64px] lg:max-h-[calc(100dvh-8.8rem)]';
+    : 'cad-panel fixed bottom-[72px] right-3 top-[64px] z-30 flex max-h-[calc(100dvh-8.8rem)] w-[368px] flex-col overflow-hidden rounded-xl';
 
   return (
     <AnimatePresence>
@@ -349,7 +289,7 @@ export function RightInspectorDrawer({
           data-tour="right-drawer"
           {...motionProps}
           transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-          aria-label="Inspektor Edukasi, Proteksi dan Telemetri"
+          aria-label="Inspektor Proteksi dan Monitoring"
           className={containerClass}
         >
           {/* Mobile Bottom Sheet Handle */}
@@ -378,36 +318,49 @@ export function RightInspectorDrawer({
             </div>
           )}
 
-          {/* Header & Tab Switcher */}
+          {/* Header & Tab Switcher (2 Tab Lega + Tombol Edukasi Lengkap) */}
           <div className="shrink-0 border-b border-zinc-200 px-3 pt-2.5 pb-2.5 dark:border-zinc-800">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-bold tracking-tight text-[#111113] dark:text-[#FAFAFA]">
-                Inspektor & Telemetri
+                Inspeksi &amp; Monitoring
               </span>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup inspektor"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenEducation(selectedEduEntry?.id ?? null)}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2 text-[11px] font-semibold text-zinc-800 transition-colors hover:border-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-400"
+                >
+                  <BookOpen className="h-3 w-3" aria-hidden="true" />
+                  <span>Edukasi ({educationKeys.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup inspektor"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:ring-zinc-100"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div
               role="tablist"
               aria-label="Tab inspektor"
-              className="grid grid-cols-[auto_1fr_auto] gap-1 rounded-lg border border-zinc-200 bg-zinc-100/90 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+              className="grid grid-cols-2 gap-1 rounded-lg border border-zinc-200 bg-zinc-100/90 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
             >
               {(
                 [
-                  { id: 'education', label: 'Edukasi', Icon: BookOpen },
                   {
                     id: 'controls',
                     label: 'Inspeksi & Proteksi',
                     Icon: Wrench,
                   },
-                  { id: 'telemetry', label: 'Audit & 24j', Icon: Activity },
+                  {
+                    id: 'telemetry',
+                    label: 'Monitoring & 24j',
+                    Icon: Activity,
+                  },
                 ] as const
               ).map(({ id, label, Icon }) => {
                 const selected = activeTab === id;
@@ -418,13 +371,13 @@ export function RightInspectorDrawer({
                     role="tab"
                     aria-selected={selected}
                     onClick={() => onTabChange(id)}
-                    className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-[10.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
+                    className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
                       selected
                         ? 'bg-zinc-900 text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-950'
                         : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
                     }`}
                   >
-                    <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{label}</span>
                   </button>
                 );
@@ -435,233 +388,10 @@ export function RightInspectorDrawer({
           {/* Konten Tab */}
           <div
             data-tour="right-scroll-body"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3.5"
           >
             <AnimatePresence mode="wait">
-              {/* TAB 1: PANEL EDUKASI 2 LAPIS & 4 KATEGORI BPVP */}
-              {activeTab === 'education' && activeEdu && (
-                <motion.div
-                  key="tab-education"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
-                  className="space-y-3.5"
-                >
-                  {/* 4 Kategori Rapi + Pemilih Item Terkategori */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Ensiklopedia & Materi BPVP
-                      </span>
-                      <span className="font-mono text-[10px] text-zinc-500 tabular-nums dark:text-zinc-400">
-                        {educationKeys.length} Topik
-                      </span>
-                    </div>
-
-                    <div
-                      role="tablist"
-                      aria-label="Kategori edukasi komponen"
-                      className="grid grid-cols-2 gap-1"
-                    >
-                      {EDUCATION_CATEGORIES.map((cat) => {
-                        const isCatActive = cat.id === activeCategoryId;
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={isCatActive}
-                            onClick={() => handleSelectEduCategory(cat.id)}
-                            className={`flex items-center justify-between rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 ${
-                              isCatActive
-                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700'
-                            }`}
-                          >
-                            <span className="truncate">{cat.label}</span>
-                            <span
-                              className={`ml-1 rounded px-1 py-0.5 font-mono text-[9.5px] tabular-nums ${
-                                isCatActive
-                                  ? 'bg-white/20 text-white dark:bg-zinc-900/20 dark:text-zinc-950'
-                                  : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                              }`}
-                            >
-                              {cat.entryIds.length}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <select
-                      id="edu-component-select"
-                      aria-label={`Pilih topik dalam kategori ${activeCategory.label}`}
-                      value={activeEdu.id}
-                      onChange={(e) => handleSelectEduEntry(e.target.value)}
-                      className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs font-medium text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus-visible:ring-zinc-100"
-                    >
-                      {activeCategoryEntries.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* LAPIS UTAMA: Fungsi Inti, 3 Angka Kunci, Diagram, Fokus Kamera 3D */}
-                  <article className="space-y-3 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          {activeCategory.label}
-                        </p>
-                        {!activeRichMeta.has3DPose && (
-                          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#D97706] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                            Panduan Lapangan
-                          </span>
-                        )}
-                      </div>
-                      <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#111113] dark:text-[#FAFAFA]">
-                        {activeEdu.name}
-                      </h2>
-                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                        {activeEdu.shortRole}
-                      </p>
-                    </div>
-
-                    {/* 3 Angka Kunci */}
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {activeRichMeta.keyFigures.map((fig) => (
-                        <div
-                          key={fig.label}
-                          className="rounded-lg border border-zinc-200 bg-zinc-50/90 px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/70"
-                        >
-                          <p className="truncate text-[9.5px] font-medium text-zinc-500 dark:text-zinc-400">
-                            {fig.label}
-                          </p>
-                          <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-[#111113] tabular-nums dark:text-[#FAFAFA]">
-                            {fig.value}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Diagram Komponen */}
-                    <ComponentDiagram componentId={activeEdu.id} title={activeEdu.name} />
-
-                    {/* Tombol Fokus Kamera 3D (hanya jika memiliki pose 3D) */}
-                    {activeRichMeta.has3DPose && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedComponent3D(null);
-                          window.requestAnimationFrame(() => {
-                            setSelectedComponent3D(activeEdu.id);
-                          });
-                        }}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
-                      >
-                        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Fokus Kamera 3D ke Komponen Ini</span>
-                      </button>
-                    )}
-
-                    {/* LAPIS DETAIL: Accordion Buka-Tutup (Rumus BPVP, Cara Kerja, Tips, K3) */}
-                    <div className="border-t border-zinc-200 dark:border-zinc-800">
-                      <SpecAccordion title="Rumus & Materi Teknis BPVP">
-                        <div className="space-y-2.5">
-                          {activeRichMeta.bpvpTopics.map((topic) => (
-                            <div
-                              key={topic.title}
-                              className="rounded-lg border border-zinc-200 bg-zinc-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-900/60"
-                            >
-                              <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#111113] dark:text-[#FAFAFA]">
-                                <Calculator
-                                  className="h-3 w-3 shrink-0 text-[#D97706] dark:text-amber-400"
-                                  aria-hidden="true"
-                                />
-                                <span>{topic.title}</span>
-                              </p>
-                              {topic.formula && (
-                                <p className="mt-1.5 rounded border border-zinc-200 bg-white px-2 py-1 font-mono text-[10px] leading-snug text-zinc-900 tabular-nums dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-                                  {topic.formula}
-                                </p>
-                              )}
-                              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300">
-                                {topic.explanation}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </SpecAccordion>
-
-                      <SpecAccordion title="Cara Kerja & Spesifikasi">
-                        <div className="space-y-2.5">
-                          <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                            {activeEdu.howItWorks}
-                          </p>
-                          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-900/60">
-                            <dl className="divide-y divide-zinc-200 text-xs dark:divide-zinc-800">
-                              <div className="px-2.5 py-2">
-                                <dt className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                                  Ringkasan Spesifikasi
-                                </dt>
-                                <dd className="mt-0.5 font-mono text-[10.5px] font-medium text-[#111113] tabular-nums dark:text-zinc-100">
-                                  {activeEdu.keySpecsSummary}
-                                </dd>
-                              </div>
-                              <div className="px-2.5 py-2">
-                                <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                                  <ShieldCheck
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  Standar IEC / SNI Terkait
-                                </dt>
-                                <dd className="mt-1 flex flex-wrap gap-1">
-                                  {activeEdu.relatedStandards.map((std) => (
-                                    <span
-                                      key={std}
-                                      className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300"
-                                    >
-                                      {std}
-                                    </span>
-                                  ))}
-                                </dd>
-                              </div>
-                            </dl>
-                          </div>
-                        </div>
-                      </SpecAccordion>
-
-                      <SpecAccordion title="Tips Pemasangan Lapangan">
-                        <ul className="space-y-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                          {activeEdu.installationTips.map((tip, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-zinc-500" />
-                              <span>{tip}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </SpecAccordion>
-
-                      <SpecAccordion title="Peringatan Bahaya & K3" danger>
-                        <ul className="space-y-1.5 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
-                          {activeEdu.safetyWarnings.map((warn, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#DC2626]" />
-                              <span>{warn}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </SpecAccordion>
-                    </div>
-                  </article>
-                </motion.div>
-              )}
-
-              {/* TAB 2: INSPEKSI & PROTEKSI */}
+              {/* TAB 1: INSPEKSI & PROTEKSI */}
               {activeTab === 'controls' && (
                 <motion.div
                   key="tab-controls"
@@ -671,22 +401,70 @@ export function RightInspectorDrawer({
                   transition={{ duration: 0.15 }}
                   className="space-y-4"
                 >
+                  {/* Kartu Komponen 3D Terpilih (bila pengguna mengklik objek di 3D) */}
+                  {selectedEduEntry && (
+                    <section className="rounded-xl border border-zinc-200 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-900/70">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              Komponen 3D Terpilih
+                            </span>
+                            {selectedFocusPose === null && (
+                              <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#B45309] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                Tidak terpasang
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-0.5 truncate text-xs font-bold text-[#111113] dark:text-[#FAFAFA]">
+                            {selectedEduEntry.name}
+                          </h3>
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            {selectedEduEntry.shortRole}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedComponent3D(null)}
+                          aria-label="Hapus pilihan komponen 3D"
+                          className="rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:hover:bg-zinc-800"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onOpenEducation(selectedEduEntry.id)}
+                        className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Buka Penjelasan &amp; Rumus Lengkap</span>
+                      </button>
+                    </section>
+                  )}
+
                   {/* Inspeksi Internal (Exploded View) */}
                   <section className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Box
-                          className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
-                          aria-hidden="true"
-                        />
-                        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Inspeksi Internal (Exploded View)
-                        </h3>
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <Box
+                            className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
+                            aria-hidden="true"
+                          />
+                          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                            Inspeksi Internal (Exploded View)
+                          </h3>
+                        </div>
+                        <p className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                          Buka penutup perangkat pada model 3D untuk melihat
+                          bagian dalam secara visual.
+                        </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setAllExploded(!allExploded)}
-                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                        className={`shrink-0 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
                           allExploded
                             ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
                             : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
@@ -707,10 +485,7 @@ export function RightInspectorDrawer({
                             <div className="min-w-0">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedComponent3D(target.eduId);
-                                  onTabChange('education');
-                                }}
+                                onClick={() => onOpenEducation(target.eduId)}
                                 className="text-left text-xs font-semibold text-[#111113] underline-offset-2 hover:underline dark:text-[#FAFAFA]"
                               >
                                 {target.label}
@@ -739,14 +514,20 @@ export function RightInspectorDrawer({
 
                   {/* Panel Proteksi & Breaker Interaktif 2 Arah */}
                   <section className="space-y-2.5 border-t border-zinc-200 pt-3.5 dark:border-zinc-800">
-                    <div className="flex items-center gap-1.5">
-                      <Power
-                        className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
-                        aria-hidden="true"
-                      />
-                      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Proteksi & Saklar Breaker (Sinkron 3D)
-                      </h3>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <Power
+                          className="h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300"
+                          aria-hidden="true"
+                        />
+                        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                          Proteksi &amp; Saklar Breaker (Sinkron 3D)
+                        </h3>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                        Simulasikan pemutusan saklar pengaman; status langsung
+                        tercermin di aliran kabel 3D dan SLD.
+                      </p>
                     </div>
 
                     <div className="space-y-2">
@@ -793,7 +574,7 @@ export function RightInspectorDrawer({
                                 {closed ? 'ON' : 'OFF'}
                               </button>
                             </div>
-                            <p className="mt-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                            <p className="mt-1.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
                               {closed ? brk.descOn : brk.descOff}
                             </p>
                           </div>
@@ -804,7 +585,7 @@ export function RightInspectorDrawer({
                 </motion.div>
               )}
 
-              {/* TAB 3: AUDIT IEC/SNI & TELEMETRI 24 JAM */}
+              {/* TAB 2: MONITORING IEC/SNI & TELEMETRI 24 JAM */}
               {activeTab === 'telemetry' && (
                 <motion.div
                   key="tab-telemetry"
@@ -1042,11 +823,11 @@ export function RightInspectorDrawer({
                     </div>
                   </div>
 
-                  {/* Daftar Audit IEC / SNI */}
+                  {/* Daftar Monitoring Kelistrikan IEC / SNI */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Audit IEC / SNI ({validationIssues.length})
+                        Monitoring IEC / SNI ({validationIssues.length})
                       </h3>
                       {validationIssues.length > 0 && (
                         <button
@@ -1068,11 +849,11 @@ export function RightInspectorDrawer({
                         />
                         <div>
                           <p className="font-semibold text-[#111113] dark:text-[#FAFAFA]">
-                            Desain Lolos Audit Kelistrikan
+                            Sistem Memenuhi Standar Kelistrikan
                           </p>
                           <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-400">
                             Tegangan Voc dingin, jendela MPPT panas, arus Isc,
-                            rasio ILR, dan jatuh tegangan berada pada batas
+                            rasio daya, dan jatuh tegangan berada pada batas
                             aman.
                           </p>
                         </div>
@@ -1114,13 +895,12 @@ export function RightInspectorDrawer({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setSelectedComponent3D(issue.componentId);
-                                    onTabChange('education');
-                                  }}
+                                  onClick={() =>
+                                    onOpenEducation(issue.componentId)
+                                  }
                                   className="text-[10px] font-semibold text-zinc-700 underline-offset-2 hover:underline dark:text-zinc-300"
                                 >
-                                  Inspeksi
+                                  Pelajari
                                 </button>
                               </div>
                               <p className="mt-1 text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">

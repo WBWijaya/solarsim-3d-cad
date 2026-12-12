@@ -17,7 +17,7 @@ const TOUR_STEPS: TourStep[] = [
     target: '[data-tour="scenario-nav"]',
     title: 'Tentukan Skenario & Sistem',
     description:
-      'Pilih profil bangunan (Rumah, Perumahan, Kantor, Industri, atau Pembangkit PLTS) beserta topologi sistem (On-Grid, Hybrid, atau Off-Grid) sesuai kebutuhan lokasi.',
+      'Pilih profil bangunan (Rumah, Perumahan, Kantor, Industri, atau Pembangkit PLTS) dari pemilih skenario di header atas sesuai kebutuhan lokasi.',
     outcome:
       'Luas atap, batas jumlah panel, dan arsitektur kelistrikan sistem langsung ditetapkan.',
   },
@@ -39,27 +39,27 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     target: '[data-tour="alert-strip"]',
-    title: 'Cek Evaluasi Audit & Keamanan Sistem',
+    title: 'Cek Status Monitoring & Keamanan Sistem',
     description:
-      'Periksa strip evaluasi audit IEC/SNI untuk memverifikasi keamanan tegangan string, jatuh tegangan kabel DC/AC, serta kecukupan cadangan baterai.',
+      'Periksa strip status monitoring IEC/SNI untuk memverifikasi keamanan tegangan string, jatuh tegangan kabel DC/AC, serta kecukupan cadangan baterai.',
     outcome:
-      'Kepastian desain berstatus LOLOS, rugi tegangan aman, dan baterai terisi penuh / cadangan terjamin.',
+      'Status aman berikon centang hijau, rugi tegangan terkendali, dan cadangan baterai terjamin.',
   },
   {
     target: '[data-tour="bottom-toolbar"]',
-    title: 'Inspeksi 3D, Kabel Nyata & Simulasi 24 Jam',
+    title: 'Inspeksi 3D, SLD, Edukasi & Simulasi 24j',
     description:
-      'Buka dropdown View untuk meninjau Ruang Inverter & Panel (jalur kabel fisik), Exploded View, dan lapisan konstruksi, lalu geser Slider Waktu 24 jam.',
+      'Gunakan toolbar bawah untuk mengatur sudut kamera View, lapisan konstruksi, mode X-Ray, SLD IEC, materi Edukasi, serta Slider Waktu 24 jam.',
     outcome:
-      'Jalur kabel DC/AC fisik dan pergerakan bayangan matahari sepanjang hari tervalidasi secara visual.',
+      'Jalur kabel DC/AC fisik, skema SLD, dan pergerakan bayangan matahari sepanjang hari tervalidasi visual.',
   },
   {
     target: '[data-tour="right-drawer"]',
-    title: 'Edukasi Komponen & Unduh RAB (.xlsx)',
+    title: 'Inspeksi Proteksi, Monitoring & Unduh RAB',
     description:
-      'Pelajari cara kerja, diagram, dan tips K3 tiap komponen di panel kanan (Edukasi), lalu unduh RAB lengkap (.xlsx) lewat tombol Export RAB di bar atas.',
+      'Uji proteksi breaker, pantau grafik daya 24 jam di panel Monitoring, buka modal Edukasi (23 topik), lalu unduh RAB lengkap (.xlsx) lewat tombol Export RAB.',
     outcome:
-      'Pemahaman fungsi seluruh perangkat PLTS beserta dokumen RAB (.xlsx) siap pakai untuk proyek.',
+      'Pemahaman lengkap perangkat PLTS beserta dokumen RAB (.xlsx) siap pakai untuk proyek.',
   },
 ];
 
@@ -79,29 +79,46 @@ interface TargetRect {
 
 const SPOTLIGHT_PADDING_PX = 8;
 
-function measureClampedTargetRect(targetSelector: string): TargetRect | null {
+function getDrawerTransformOffset(el: Element): { tx: number; ty: number } {
+  const drawer = el.closest(
+    '[data-tour="left-drawer"], [data-tour="right-drawer"]',
+  );
+  if (!drawer || typeof window === 'undefined') return { tx: 0, ty: 0 };
+  const transform = window.getComputedStyle(drawer).transform;
+  if (!transform || transform === 'none') return { tx: 0, ty: 0 };
+  try {
+    const matrix = new DOMMatrix(transform);
+    return { tx: matrix.m41 || 0, ty: matrix.m42 || 0 };
+  } catch {
+    return { tx: 0, ty: 0 };
+  }
+}
+
+function measureRestingTargetRect(targetSelector: string): TargetRect | null {
   const el = document.querySelector(targetSelector);
   if (!el) return null;
 
   const rect = el.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) return null;
 
-  let top = rect.top;
-  let left = rect.left;
-  let right = rect.right;
-  let bottom = rect.bottom;
+  // Kompensasi offset animasi slide drawer agar posisi tujuan akhir langsung terbaca pada frame ke-1
+  const { tx, ty } = getDrawerTransformOffset(el);
+  let top = rect.top - ty;
+  let left = rect.left - tx;
+  let right = rect.right - tx;
+  let bottom = rect.bottom - ty;
 
-  // Prioritaskan batas viewport scroll body drawer agar spotlight tidak menumpuk di atas header/footer
   const scrollParent =
     el.closest('[data-tour="left-scroll-body"], [data-tour="right-scroll-body"]') ??
     el.closest('[data-tour="left-drawer"], [data-tour="right-drawer"]');
 
   if (scrollParent && scrollParent !== el) {
     const pRect = scrollParent.getBoundingClientRect();
-    top = Math.max(top, pRect.top);
-    left = Math.max(left, pRect.left);
-    right = Math.min(right, pRect.right);
-    bottom = Math.min(bottom, pRect.bottom);
+    const pOffset = getDrawerTransformOffset(scrollParent);
+    top = Math.max(top, pRect.top - pOffset.ty);
+    left = Math.max(left, pRect.left - pOffset.tx);
+    right = Math.min(right, pRect.right - pOffset.tx);
+    bottom = Math.min(bottom, pRect.bottom - pOffset.ty);
   }
 
   const clampedWidth = Math.max(0, right - left);
@@ -116,14 +133,87 @@ function measureClampedTargetRect(targetSelector: string): TargetRect | null {
   };
 }
 
-function rectsNearlyEqual(a: TargetRect | null, b: TargetRect | null): boolean {
-  if (!a || !b) return false;
-  return (
-    Math.abs(a.top - b.top) < 0.5 &&
-    Math.abs(a.left - b.left) < 0.5 &&
-    Math.abs(a.width - b.width) < 0.5 &&
-    Math.abs(a.height - b.height) < 0.5
-  );
+function computeBubblePosition(
+  targetRect: TargetRect | null,
+  viewport: { w: number; h: number },
+  measuredHeight: number,
+): { left: number; top: number; width: number } {
+  const margin = 12;
+  const bubbleWidth = Math.min(352, Math.max(248, viewport.w - margin * 2));
+  const estBubbleHeight = Math.min(measuredHeight, viewport.h - margin * 2);
+
+  if (!targetRect) {
+    return {
+      left: Math.round((viewport.w - bubbleWidth) / 2),
+      top: Math.round((viewport.h - estBubbleHeight) / 2),
+      width: bubbleWidth,
+    };
+  }
+
+  const gap = 14;
+  const spaceRight = viewport.w - (targetRect.left + targetRect.width);
+  const spaceLeft = targetRect.left;
+  const spaceBelow = viewport.h - (targetRect.top + targetRect.height);
+  const spaceAbove = targetRect.top;
+
+  let bubbleLeft = Math.round((viewport.w - bubbleWidth) / 2);
+  let bubbleTop = Math.round((viewport.h - estBubbleHeight) / 2);
+
+  if (
+    viewport.w >= 768 &&
+    targetRect.width < viewport.w * 0.55 &&
+    targetRect.left < viewport.w * 0.4 &&
+    spaceRight >= bubbleWidth + gap + margin
+  ) {
+    bubbleLeft = Math.round(targetRect.left + targetRect.width + gap);
+    bubbleTop = Math.max(
+      margin,
+      Math.min(
+        viewport.h - estBubbleHeight - margin,
+        Math.round(targetRect.top + 8),
+      ),
+    );
+  } else if (
+    viewport.w >= 768 &&
+    targetRect.width < viewport.w * 0.55 &&
+    targetRect.left > viewport.w * 0.35 &&
+    spaceLeft >= bubbleWidth + gap + margin
+  ) {
+    bubbleLeft = Math.round(targetRect.left - bubbleWidth - gap);
+    bubbleTop = Math.max(
+      margin,
+      Math.min(
+        viewport.h - estBubbleHeight - margin,
+        Math.round(targetRect.top + 8),
+      ),
+    );
+  } else {
+    const targetCenterX = targetRect.left + targetRect.width / 2;
+    bubbleLeft = Math.max(
+      margin,
+      Math.min(
+        viewport.w - bubbleWidth - margin,
+        Math.round(targetCenterX - bubbleWidth / 2),
+      ),
+    );
+
+    if (spaceBelow >= estBubbleHeight + gap || spaceBelow >= spaceAbove) {
+      bubbleTop = Math.max(
+        margin,
+        Math.min(
+          viewport.h - estBubbleHeight - margin,
+          Math.round(targetRect.top + targetRect.height + gap),
+        ),
+      );
+    } else {
+      bubbleTop = Math.max(
+        margin,
+        Math.round(targetRect.top - estBubbleHeight - gap),
+      );
+    }
+  }
+
+  return { left: bubbleLeft, top: bubbleTop, width: bubbleWidth };
 }
 
 export function OnboardingTour({
@@ -133,13 +223,15 @@ export function OnboardingTour({
   onClose,
 }: OnboardingTourProps) {
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
+  const [hasAnchoredOnce, setHasAnchoredOnce] = useState(false);
   const [viewport, setViewport] = useState({ w: 1024, h: 768 });
   const [measuredHeight, setMeasuredHeight] = useState(248);
   const bubbleRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       setTargetRect(null);
+      setHasAnchoredOnce(false);
       return;
     }
 
@@ -147,78 +239,60 @@ export function OnboardingTour({
     if (!currentStep) return;
 
     setViewport({ w: window.innerWidth, h: window.innerHeight });
-    // Kosongkan sorotan sejenak sampai animasi buka/tutup drawer & strip stabil sempurna
-    setTargetRect(null);
+
+    // Ukur langsung secara sinkron sebelum browser menggambar frame agar tidak pernah lompat ke tengah layar
+    const immediate = measureRestingTargetRect(currentStep.target);
+    if (immediate) {
+      setTargetRect(immediate);
+      setHasAnchoredOnce(true);
+    }
 
     let cancelled = false;
     let rafId = 0;
     let resizeObserver: ResizeObserver | null = null;
-    let observedTarget: Element | null = null;
-    let observedDrawer: Element | null = null;
-    let lastCandidate: TargetRect | null = null;
-    let stableFrames = 0;
-    let locked = false;
+    let observedEl: Element | null = null;
     const startTs = performance.now();
 
-    const attachObservers = (el: Element) => {
-      if (typeof ResizeObserver === 'undefined') return;
-      const drawer = el.closest(
-        '[data-tour="left-drawer"], [data-tour="right-drawer"]',
-      );
-      if (observedTarget === el && observedDrawer === drawer) return;
-      resizeObserver?.disconnect();
-      resizeObserver = new ResizeObserver(() => {
-        if (locked) {
-          const next = measureClampedTargetRect(currentStep.target);
-          if (next) setTargetRect(next);
-        }
-      });
-      resizeObserver.observe(el);
-      if (drawer && drawer !== el) resizeObserver.observe(drawer);
-      observedTarget = el;
-      observedDrawer = drawer;
-    };
-
-    const tickStabilize = (now: number) => {
+    const syncRect = () => {
       if (cancelled) return;
-
+      const next = measureRestingTargetRect(currentStep.target);
+      if (next) {
+        setTargetRect(next);
+        setHasAnchoredOnce(true);
+      }
       const el = document.querySelector(currentStep.target);
-      const next = measureClampedTargetRect(currentStep.target);
-      const elapsed = now - startTs;
-
-      if (el) {
-        attachObservers(el);
-      }
-
-      if (next && rectsNearlyEqual(next, lastCandidate)) {
-        stableFrames += 1;
-      } else {
-        stableFrames = 0;
-      }
-      lastCandidate = next;
-
-      // Tunggu minimal 160ms & 3 frame berurutan stabil (atau fallback 580ms) sebelum mengunci kotak oranye
-      if (next && ((elapsed >= 160 && stableFrames >= 3) || elapsed >= 580)) {
-        locked = true;
-        setTargetRect(next);
-        return;
-      }
-
-      if (elapsed < 900) {
-        rafId = window.requestAnimationFrame(tickStabilize);
-      } else if (next) {
-        locked = true;
-        setTargetRect(next);
+      if (el && el !== observedEl && typeof ResizeObserver !== 'undefined') {
+        resizeObserver?.disconnect();
+        resizeObserver = new ResizeObserver(() => {
+          const updated = measureRestingTargetRect(currentStep.target);
+          if (updated) {
+            setTargetRect(updated);
+            setHasAnchoredOnce(true);
+          }
+        });
+        resizeObserver.observe(el);
+        observedEl = el;
       }
     };
 
-    rafId = window.requestAnimationFrame(tickStabilize);
+    const tickRefine = (now: number) => {
+      if (cancelled) return;
+      syncRect();
+      if (now - startTs < 420) {
+        rafId = window.requestAnimationFrame(tickRefine);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tickRefine);
+
+    // Fallback aman hanya bila target DOM memang tidak muncul setelah 500ms
+    const fallbackTimer = window.setTimeout(() => {
+      if (!cancelled) setHasAnchoredOnce(true);
+    }, 500);
 
     const handleSync = () => {
       setViewport({ w: window.innerWidth, h: window.innerHeight });
-      if (!locked) return;
-      const next = measureClampedTargetRect(currentStep.target);
-      if (next) setTargetRect(next);
+      syncRect();
     };
 
     window.addEventListener('resize', handleSync);
@@ -227,6 +301,7 @@ export function OnboardingTour({
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
+      window.clearTimeout(fallbackTimer);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', handleSync);
       window.removeEventListener('scroll', handleSync, true);
@@ -239,7 +314,7 @@ export function OnboardingTour({
     if (h > 0) {
       setMeasuredHeight(Math.round(h));
     }
-  }, [open, stepIdx, viewport.w]);
+  }, [open, stepIdx, viewport.w, hasAnchoredOnce]);
 
   useEffect(() => {
     if (!open) return;
@@ -260,84 +335,24 @@ export function OnboardingTour({
   const currentStep = TOUR_STEPS[stepIdx];
   const isLast = stepIdx === TOUR_STEPS.length - 1;
 
-  // Hitung posisi kartu panduan agar selalu aman di Desktop, Tablet, & Mobile 375px
-  const margin = 12;
-  const bubbleWidth = Math.min(352, Math.max(248, viewport.w - margin * 2));
-  const estBubbleHeight = Math.min(measuredHeight, viewport.h - margin * 2);
+  if (!open || !currentStep || !hasAnchoredOnce) return null;
 
-  let bubbleLeft = Math.round((viewport.w - bubbleWidth) / 2);
-  let bubbleTop = Math.round((viewport.h - estBubbleHeight) / 2);
-
-  if (targetRect) {
-    const gap = 14;
-    const spaceRight = viewport.w - (targetRect.left + targetRect.width);
-    const spaceLeft = targetRect.left;
-    const spaceBelow = viewport.h - (targetRect.top + targetRect.height);
-    const spaceAbove = targetRect.top;
-
-    if (
-      viewport.w >= 768 &&
-      targetRect.width < viewport.w * 0.55 &&
-      targetRect.left < viewport.w * 0.4 &&
-      spaceRight >= bubbleWidth + gap + margin
-    ) {
-      // Panel kiri terbuka -> letakkan kartu di sebelah kanan panel
-      bubbleLeft = Math.round(targetRect.left + targetRect.width + gap);
-      bubbleTop = Math.max(
-        margin,
-        Math.min(
-          viewport.h - estBubbleHeight - margin,
-          Math.round(targetRect.top + 8),
-        ),
-      );
-    } else if (
-      viewport.w >= 768 &&
-      targetRect.width < viewport.w * 0.55 &&
-      targetRect.left > viewport.w * 0.35 &&
-      spaceLeft >= bubbleWidth + gap + margin
-    ) {
-      // Panel kanan terbuka -> letakkan kartu di sebelah kiri panel
-      bubbleLeft = Math.round(targetRect.left - bubbleWidth - gap);
-      bubbleTop = Math.max(
-        margin,
-        Math.min(
-          viewport.h - estBubbleHeight - margin,
-          Math.round(targetRect.top + 8),
-        ),
-      );
-    } else {
-      const targetCenterX = targetRect.left + targetRect.width / 2;
-      bubbleLeft = Math.max(
-        margin,
-        Math.min(
-          viewport.w - bubbleWidth - margin,
-          Math.round(targetCenterX - bubbleWidth / 2),
-        ),
-      );
-
-      if (spaceBelow >= estBubbleHeight + gap || spaceBelow >= spaceAbove) {
-        bubbleTop = Math.max(
-          margin,
-          Math.min(
-            viewport.h - estBubbleHeight - margin,
-            Math.round(targetRect.top + targetRect.height + gap),
-          ),
-        );
-      } else {
-        bubbleTop = Math.max(
-          margin,
-          Math.round(targetRect.top - estBubbleHeight - gap),
-        );
-      }
-    }
-  }
-
-  if (!open || !currentStep) return null;
+  const bubblePose = computeBubblePosition(
+    targetRect,
+    viewport,
+    measuredHeight,
+  );
 
   const spotlightBox = targetRect
     ? (() => {
-        const left = Math.max(4, Math.round(targetRect.left - SPOTLIGHT_PADDING_PX));
-        const top = Math.max(4, Math.round(targetRect.top - SPOTLIGHT_PADDING_PX));
+        const left = Math.max(
+          4,
+          Math.round(targetRect.left - SPOTLIGHT_PADDING_PX),
+        );
+        const top = Math.max(
+          4,
+          Math.round(targetRect.top - SPOTLIGHT_PADDING_PX),
+        );
         const right = Math.min(
           viewport.w - 4,
           Math.round(targetRect.left + targetRect.width + SPOTLIGHT_PADDING_PX),
@@ -362,7 +377,7 @@ export function OnboardingTour({
       aria-modal="true"
       aria-label={`Panduan Penggunaan Langkah ${stepIdx + 1} dari ${TOUR_STEPS.length}`}
     >
-      {/* Scrim klik untuk menutup panduan (bebas backdrop-blur) */}
+      {/* Scrim klik untuk menutup panduan */}
       <div
         onClick={onClose}
         className={`fixed inset-0 ${
@@ -372,137 +387,144 @@ export function OnboardingTour({
         }`}
       />
 
-      {/* Sorotan cincin oranye GPU-composited dengan padding seragam 8px */}
+      {/* Sorotan cincin oranye GPU-composited bergerak mulus langsung ke target */}
       {spotlightBox && spotlightBox.width > 0 && spotlightBox.height > 0 && (
         <motion.div
-          key={`spotlight-${stepIdx}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
+          initial={false}
+          animate={{
+            x: spotlightBox.left,
+            y: spotlightBox.top,
+            width: spotlightBox.width,
+            height: spotlightBox.height,
+            opacity: 1,
+          }}
+          transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           style={{
             top: 0,
             left: 0,
-            width: spotlightBox.width,
-            height: spotlightBox.height,
-            transform: `translate3d(${spotlightBox.left}px, ${spotlightBox.top}px, 0)`,
-            willChange: 'opacity, transform',
+            willChange: 'transform, width, height',
           }}
           className="pointer-events-none fixed rounded-xl border-2 border-[#D97706] shadow-[0_0_0_9999px_rgba(17,17,19,0.44)] dark:border-amber-400 dark:shadow-[0_0_0_9999px_rgba(0,0,0,0.62)]"
         />
       )}
 
-      {/* Kartu Panduan Profesional */}
-      <div
+      {/* Kartu Panduan bergerak langsung antar target tanpa transit ke tengah */}
+      <motion.div
+        initial={{
+          x: bubblePose.left,
+          y: bubblePose.top,
+          opacity: 0,
+          scale: 0.98,
+        }}
+        animate={{
+          x: bubblePose.left,
+          y: bubblePose.top,
+          opacity: 1,
+          scale: 1,
+        }}
+        transition={{ type: 'spring', stiffness: 340, damping: 30 }}
         style={{
           top: 0,
           left: 0,
-          width: bubbleWidth,
-          transform: `translate3d(${bubbleLeft}px, ${bubbleTop}px, 0)`,
+          width: bubblePose.width,
           willChange: 'transform',
         }}
         className="fixed"
       >
-        <motion.div
+        <div
           ref={bubbleRef}
-          key={stepIdx}
-          initial={{ opacity: 0, y: 6, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.16, ease: 'easeOut' }}
           className="max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-2xl sm:p-4 dark:border-zinc-700 dark:bg-[#18181B]"
         >
-            {/* Header & Indikator Langkah */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums dark:bg-zinc-100 dark:text-zinc-950">
-                    {stepIdx + 1}/{TOUR_STEPS.length}
-                  </span>
-                  <div
-                    className="flex items-center gap-1"
-                    aria-hidden="true"
-                  >
-                    {TOUR_STEPS.map((st, idx) => (
-                      <span
-                        key={st.title}
-                        className={`h-1 rounded-full transition-[width,background-color] duration-150 ${
-                          idx === stepIdx
-                            ? 'w-4 bg-[#D97706] dark:bg-amber-400'
-                            : idx < stepIdx
-                              ? 'w-2 bg-zinc-700 dark:bg-zinc-300'
-                              : 'w-2 bg-zinc-200 dark:bg-zinc-700'
-                        }`}
-                      />
-                    ))}
-                  </div>
+          {/* Header & Indikator Langkah */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="rounded-md bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white tabular-nums dark:bg-zinc-100 dark:text-zinc-950">
+                  {stepIdx + 1}/{TOUR_STEPS.length}
+                </span>
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {TOUR_STEPS.map((st, idx) => (
+                    <span
+                      key={st.title}
+                      className={`h-1 rounded-full transition-[width,background-color] duration-150 ${
+                        idx === stepIdx
+                          ? 'w-4 bg-[#D97706] dark:bg-amber-400'
+                          : idx < stepIdx
+                            ? 'w-2 bg-zinc-700 dark:bg-zinc-300'
+                            : 'w-2 bg-zinc-200 dark:bg-zinc-700'
+                      }`}
+                    />
+                  ))}
                 </div>
-                <h3 className="text-xs font-bold text-[#111113] sm:text-[13px] dark:text-[#FAFAFA]">
-                  {currentStep.title}
-                </h3>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Tutup panduan"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <h3 className="text-xs font-bold text-[#111113] sm:text-[13px] dark:text-[#FAFAFA]">
+                {currentStep.title}
+              </h3>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup panduan"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
 
-            <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-              {currentStep.description}
+          <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+            {currentStep.description}
+          </p>
+
+          {/* Ringkasan Hasil yang Didapat */}
+          <div className="mt-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/70 px-2.5 py-2 dark:border-emerald-900/70 dark:bg-emerald-950/35">
+            <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
+              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Hasil yang didapat</span>
             </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-zinc-700 dark:text-zinc-200">
+              {currentStep.outcome}
+            </p>
+          </div>
 
-            {/* Ringkasan Hasil yang Didapat */}
-            <div className="mt-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/70 px-2.5 py-2 dark:border-emerald-900/70 dark:bg-emerald-950/35">
-              <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#059669] dark:text-emerald-400">
-                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>Hasil yang didapat</span>
-              </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-zinc-700 dark:text-zinc-200">
-                {currentStep.outcome}
-              </p>
-            </div>
+          {/* Navigasi */}
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            >
+              Lewati
+            </button>
 
-            {/* Navigasi */}
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                Lewati
-              </button>
-
-              <div className="flex items-center gap-1.5">
-                {stepIdx > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onStepChange(Math.max(0, stepIdx - 1))}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                  >
-                    <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                    <span>Kembali</span>
-                  </button>
-                )}
-
+            <div className="flex items-center gap-1.5">
+              {stepIdx > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (isLast) onClose();
-                    else onStepChange(stepIdx + 1);
-                  }}
-                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                  onClick={() => onStepChange(Math.max(0, stepIdx - 1))}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                 >
-                  <span>{isLast ? 'Selesai' : 'Lanjut'}</span>
-                  {!isLast && (
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  )}
+                  <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                  <span>Kembali</span>
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (isLast) onClose();
+                  else onStepChange(stepIdx + 1);
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+              >
+                <span>{isLast ? 'Selesai' : 'Lanjut'}</span>
+                {!isLast && (
+                  <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                )}
+              </button>
             </div>
-        </motion.div>
-      </div>
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 }

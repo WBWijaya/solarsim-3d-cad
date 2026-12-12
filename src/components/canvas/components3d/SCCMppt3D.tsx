@@ -9,14 +9,14 @@ interface SCCMppt3DProps {
 export function SCCMppt3D({ position }: SCCMppt3DProps) {
   const topology = useSolarStore((s) => s.topology);
   const selectedSccId = useSolarStore((s) => s.selectedSccId);
-  const selectedComponent3D = useSolarStore((s) => s.selectedComponent3D);
   const electricalSummary = useSolarStore((s) => s.electricalSummary);
   const hourlyProfile24h = useSolarStore((s) => s.hourlyProfile24h);
   const timeOfDayHours = useSolarStore((s) => s.timeOfDayHours);
   const breakersClosed = useSolarStore((s) => s.breakersClosed);
   const setSelectedComponent3D = useSolarStore((s) => s.setSelectedComponent3D);
 
-  const shouldRender = topology === 'OFF_GRID' || selectedComponent3D === 'scc_mppt';
+  // Render SCC MPPT hanya jika benar-benar dipakai pada topologi OFF_GRID (tidak memunculkan objek fiktif)
+  const shouldRender = topology === 'OFF_GRID';
   const sccSpec = useMemo(() => resolveScc(selectedSccId), [selectedSccId]);
 
   const hourIdx = Math.max(0, Math.min(23, Math.floor(timeOfDayHours)));

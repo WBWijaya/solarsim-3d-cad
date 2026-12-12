@@ -2,7 +2,7 @@
 
 [![Live Studio](https://img.shields.io/badge/Live_Demo-solarlab3d.vercel.app-141414?style=flat-square&logo=vercel&logoColor=F4F4F2)](https://solarlab3d.vercel.app/)
 [![Standalone 3D](https://img.shields.io/badge/Standalone_3D-/simulation.html-141414?style=flat-square&logo=threedotjs&logoColor=F4F4F2)](https://solarlab3d.vercel.app/simulation.html)
-![Official Release](https://img.shields.io/badge/Official_Release-v1.0.0-141414?style=flat-square)
+![Pre-Release](https://img.shields.io/badge/Pre--Release-v1.0.0--rc.2-141414?style=flat-square)
 ![React](https://img.shields.io/badge/React-18.3.1-141414?style=flat-square&logo=react&logoColor=F4F4F2)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-141414?style=flat-square&logo=typescript&logoColor=F4F4F2)
 ![Vite](https://img.shields.io/badge/Vite-6.0.7-141414?style=flat-square&logo=vite&logoColor=F4F4F2)
@@ -32,69 +32,54 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
 
 ## Visual Preview (`docs/screenshots/`)
 
-### Official `v1.0.0` Engineering Highlights
+### Pre-Release `v1.0.0-rc.2` Verified Highlights
 
-#### Auto-Generate SLD IEC 60617 & PUIL (`<= 4 String` Detail Mode, `SCEN_HOUSE`)
-![SLD House 4 String Detail](docs/screenshots/02_sld_house_4string_detail.png)
+#### Compact 1-Row Header, Left `SectionAccordion`, & `Monitoring & 24j` Inspector
+![Header Panel Kiri Accordion](docs/screenshots/01_header_panel_kiri_accordion.png)
 
-#### Auto-Generate SLD IEC 60617 & PUIL (`> 4 String` Equivalent Group Mode, `SCEN_UTILITY`)
-![SLD Utility Group IEC](docs/screenshots/03_sld_utility_group_iec.png)
+#### Smooth Onboarding Tour & Green Checkmark Monitoring Badge
+![Onboarding Tour and Monitoring 24j](docs/screenshots/02_tur_panduan_dan_monitoring_24j.png)
 
-#### Mode X-Ray Panel & Under-Array Series/Parallel Jumpers (`SCEN_HOUSE`)
-![X-Ray Panel House Jumpers](docs/screenshots/04_xray_panel_house_jumpers.png)
+#### Wide Education Modal (`max-w-5xl`, 4 Categories / 23 Topics) & Formatted BPVP Formulas
+![Wide Education Modal](docs/screenshots/03_education_modal_lebar.png)
+![Formatted BPVP Formulas](docs/screenshots/04_education_modal_rumus_bpvp.png)
 
-#### CAD Arrow Pin Focus Beacon on Micro Hardware (`Mid-Clamp`)
-![CAD Arrow Pin Mid Clamp](docs/screenshots/05_pin_panah_cad_mid_clamp.png)
+#### Anti-Fictitious Component Sync (`Tidak terpasang di skenario aktif`)
+![Uninstalled Component Guard](docs/screenshots/05_education_modal_tidak_terpasang.png)
 
-#### 4-Category Education Panel + K3 & Two-Layer BPVP Accordion (`23` Topics)
-![Education 4 Categories Accordion](docs/screenshots/01_edukasi_4kategori_accordion.png)
+#### 2-Tab IEC 60617 & PUIL SLD (`SLD Array Panel Surya` & `SLD Instalasi Keseluruhan`) + Single PNG `Download`
+![SLD Tab 1 PV Array](docs/screenshots/06_sld_tab1_array_panel_surya.png)
+![SLD Tab 2 Full Installation](docs/screenshots/07_sld_tab2_instalasi_keseluruhan.png)
 
-#### Utility Solar Plant (`SCEN_UTILITY`, 900 Panels, Grounding PE & Concrete Pedestal, `74-77` Draw Calls)
-![Utility X-Ray Grounding Pedestal](docs/screenshots/06_utility_xray_grounding_pedestal.png)
+#### Floating 3D Location Pin & Layered Non-Colliding BOS Cabling (`BatteryDcBreakerBox`)
+![3D Location Pin L-Feet](docs/screenshots/08_3d_marker_lokasi_lfeet.png)
+![3D BOS Layered Cabling](docs/screenshots/09_3d_bos_kabel_rapi.png)
 
-#### Responsive Tablet (`768px`) & Clean 2-Row Mobile (`375px`) CAD HUD
-![Tablet 768px Layout](docs/screenshots/07_tablet_768_layout.png)
-![Mobile 375px Clean Toolbar](docs/screenshots/08_mobile_375_clean_toolbar.png)
+#### Utility Solar Plant Optimization (`SCEN_UTILITY`, 900 Panels, `73` Draw Calls, `-66.6%` Triangles)
+![Utility 900 Panels 73 Draw Calls](docs/screenshots/10_3d_utility_900panel_73dc.png)
 
-### Core Studio, Catalog & Night Simulation
-
-#### Guided Studio & Residential 3D CAD (`SCEN_HOUSE`, 4.40 kWp)
-![Allvash Design Simulator Desktop Hero](docs/screenshots/01_hero_desktop_allvash_simulator.png)
-
-#### Guided Wizard over Frosted Pre-Mounted 3D Canvas (`backdrop-blur-md`)
-![Desktop Wizard Blurred 3D Background](docs/screenshots/11_wizard_3d_blurred_bg_desktop.png)
-
-#### HOMER-Style 12-Variant PV Module Comparison (`410-700 Wp`)
-![HOMER PV Catalog Comparison](docs/screenshots/03_homer_pv_catalog_comparison.png)
-
-#### Grouped 34-Variant Inverter Selector (`On-Grid`, `Hybrid`, `Off-Grid`)
-![Grouped Inverter Catalog](docs/screenshots/04_inverter_catalog_grouped_34.png)
-
-#### Inverter & Panel Room Close-Up (`BOS_ROOM`, Real-Time LCD & Physical Cabling)
-![Inverter and Panel Room Close-up](docs/screenshots/05_ruang_inverter_panel_jernih.png)
-
-#### Damped 24-Hour Night Simulation (`22:15 Malam`, Warm Interior & Garden Lighting)
-![Night Simulation 22:15](docs/screenshots/07_simulasi_malam_halus_2215.png)
+#### Responsive Tablet (`768px`) & Mobile (`375px`) Layout
+![Tablet 768px Layout](docs/screenshots/11_tablet_768_layout.png)
+![Mobile 375px Layout](docs/screenshots/12_mobile_375_layout.png)
 
 ---
 
-## Release Highlights (`v1.0.0` Official Release)
+## Release Highlights (`v1.0.0-rc.2` Pre-Release)
 
-- **Auto-Generate Single Line Diagram / SLD Standar IEC 60617 & PUIL (`SingleLineDiagramModal.tsx`):**
-  - Dynamically renders an engineering SLD directly from active `useSolarStore` state with **2 automatic layout modes**: `<= 4 String` (individual strings with `+`/`-` polarity, MC4 connectors, and dual-pole DC fuses) and `> 4 String` (IEC equivalent group notation `N String x M Seri`, cold `Voc`, total `Isc`, Combiner Box count, and per-MPPT allocation).
-  - Includes `SPD DC Type 2`, `MCB/Isolator DC 1.25x`, `Anti-Islanding IEC 62116`, Battery Breaker + `BMS CAN-Bus` communication line, AC MDP (`MCCB/MCB AC`, `SPD AC`, `kWh Exim/CT`), green-yellow **Equipotential Bonding PE path** to `Earth Pit <= 5 Ohm`, an engineering **Title Block (Kop Gambar)**, and **Download SVG / PNG** export.
-- **BPVP Electrical Validation Rules & TKDN Badges (`electricalValidator.ts`, `catalog.ts`, `EquipmentSelectors.tsx`):**
-  - Exposes `dcMcbRatingA` (`Math.ceil(1.25 * Isc)` / `MCB DC 1,25x`) and `inverterToPvRatio` in the `Audit & 24j` inspector, plus 4 non-breaking Indonesian engineering checks: `WARN_DC_CABLE_AMPACITY`, `WARN_ONGRID_RATIO` (`0.9-1.25x` ideal), `WARN_PWM_OVERSIZED` (`> 250 Wp` or `Vmp > 22 V`), and `INFO_TILT_LOW` (`< 10 deg` tropical self-cleaning).
-  - Displays `TKDN xx%` badges (`42.5%` - `52.1%`) and APAMSI local manufacturer metadata across 6 Indonesian PV modules.
-- **BOM Grounding `<= 5 Ohm` & Monitoring Package (`bomGenerator.ts`, `excelExporter.ts`, `LeftConfigDrawer.tsx`):**
-  - Adds PUIL grounding hardware (`BOS-GND-ROD`, `BOS-CBL-GND`, `BOS-GND-PIT`), MC4 pairs (`BOS-MC4-PAIR`), and an interactive **Paket Monitoring & Sensor** toggle (`includeMonitoring`, auto-enabled on `SCEN_OFFICE`, `SCEN_INDUSTRY`, `SCEN_UTILITY`) adding Data Logger / Smart Meter (`BOS-MON-LOGGER`) and Pyranometer (`BOS-MON-PYRANO`) with active 5-sheet Excel formulas.
-- **4-Category Education Panel + K3 & Two-Layer BPVP Accordion (`RightInspectorDrawer.tsx`, `educationContent.ts`, `ComponentDiagrams.tsx`):**
-  - Replaces the flat chip wall with **4 clean categories** (`Array & Struktur`, `Daya & Penyimpanan`, `Proteksi & Grounding`, `K3 & Lapangan`) covering **23 topics** (including 4 BPVP K3 & field topics: Class E/G helmet PPE, 4:1 ladder & body harness, Earth Tester & DC Clamp Meter, and K3/LOTO commissioning checklist) with a 2-layer main summary + expandable BPVP formula/material accordion.
-- **3D CAD Viewport v1.0.0 Upgrades (`PVArrayInstanced.tsx`, `mountingGeometries.ts`, `PowerCableFlow.tsx`, `ComponentFocusBeacon.tsx`):**
-  - **X-Ray Panel Mode (`X-Ray Panel`):** Switches PV glass to `0.28` opacity and hides backsheet geometry to reveal IP68 junction boxes, rails, clamps, under-array series jumper cables + MC4 connectors, and parallel string homeruns.
-  - **Green-Yellow 3D Grounding Path & Inspection Pit:** Routes IEC/PUIL green-yellow PE bonding cables from PV frames/rails through Combiner Box, Inverter, Battery chassis, and BOS MEB busbar to the copper ground rod / concrete inspection pit (plus 20 kV transformer bonding in `SCEN_UTILITY`).
-  - **BPVP Ground-Mount Concrete Foundation:** Multi-tier concrete pedestal (`48x48 cm` plinth, `42x42 cm` block), galvanized `24x24 cm` steel base plate, 2 gussets, and 4x M16 anchor bolts with washers and hex nuts.
-  - **CAD Arrow Pin (`ComponentFocusBeacon.tsx`):** Replaces flat focus rings with a depth-piercing (`depthTest: false`) anchor halo, pulsing cone arrowhead, and angled leader line (`0` draw calls when idle; `SCEN_UTILITY` verified at `74-77` draw calls `< 80`).
+- **Wide Education Modal & Formatted BPVP Formulas (`EducationModal.tsx`, `educationContent.ts`):**
+  - Moves component education into a dedicated `max-w-5xl` modal across **4 categories** (`Array & Struktur`, `Daya & Penyimpanan`, `Proteksi & Grounding`, `K3 & Lapangan`) and **23 topics**, rendering stacked mathematical fractions, subscripts/superscripts, unit badges, and 2-column variable legends cleanly.
+- **3D Location Pin & Anti-Fictitious Object Guard (`ComponentFocusBeacon.tsx`, `CameraRig.tsx`, `EducationModal.tsx`):**
+  - Replaces the angled leader line with a floating vertical 3D location pin + soft billboard halo (`depthTest: false`, `renderOrder` `998-1002`).
+  - `getComponentFocusPose` returns `null` for components not mounted in the active scenario (e.g. `Ground Pile` on `SCEN_HOUSE`), displaying a `Tidak terpasang di skenario aktif` badge without a 3D focus button and `0` idle draw calls.
+- **2-Tab IEC 60617 & PUIL SLD + Single PNG Download (`SingleLineDiagramModal.tsx`):**
+  - Separates the schematic into **SLD Array Panel Surya** and **SLD Instalasi Keseluruhan** with legible typography (`Plus Jakarta Sans` + `Times New Roman` Title Block), `0` text overlap/clipping, and a single high-resolution PNG **Download** button.
+- **Layered Non-Colliding BOS Cabling & Utility Performance (`PowerCableFlow.tsx`, `PVArrayInstanced.tsx`, `Environments3D.tsx`, `SolarCanvas.tsx`):**
+  - Routes PV DC, Battery DC (`BatteryDcBreakerBox`), AC Load, PLN Grid, and green-yellow PE grounding cables in separate non-colliding depth layers.
+  - Optimizes `SCEN_UTILITY` (900 panels) with compact LOD geometry, selective shadow casting, `1024x1024` shadow maps, disabled `ContactShadows`, and DPR `[1, 1.5]`, reducing triangles by **-66.6%** (`393,676` tris, `73` draw calls normal; `74` draw calls X-Ray).
+- **Monitoring Terminology, Green Checkmark Badge & Smooth Onboarding (`RightInspectorDrawer.tsx`, `TopBar.tsx`, `LeftConfigDrawer.tsx`, `OnboardingTour.tsx`):**
+  - Renames `Audit` to `Monitoring` (`Monitoring & 24j`) and replaces the `LOLOS` text pill with a clean green checkmark status button, keeps `TopBar` in 1 spacious row with a 5-scenario dropdown, folds secondary config into `SectionAccordion`, and transitions `OnboardingTour` directly between targets without jumping to screen center.
+- **Clean 5-Sheet Excel Export (`excelExporter.ts`):**
+  - Standardizes sheet names without hyphens or underscores (`01 Ringkasan Sistem`, `02 Rincian Beban`, `03 Bill of Materials`, `04 Wiring & Monitoring`, `05 Simulasi 24 Jam`), aligns `Audit` terminology to `Monitoring`, and strips hyphen separators via `sanitizeExcelText`.
 
 ---
 
@@ -105,7 +90,7 @@ This repository uses a **multi-page Vite build** (`vite.config.ts`) so the full 
   - **Perumahan (`SCEN_CLUSTER`):** 15 - 60 kWp 7-house microgrid cluster with road corridor, sidewalk PJU street lamps, and central Power House.
   - **Gedung Kantor (`SCEN_OFFICE`):** 20 - 150 kWp 3-story concrete flat-roof building with parapet walls, HVAC chillers, and ballasted tilt racks.
   - **Industri / Pabrik (`SCEN_INDUSTRY`):** 150 kWp - 1 MWp wide-span standing-seam roof with skylights, walkways, and MDP room.
-  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles on concrete pedestals, `InstancedMesh` optimization (`74-77` draw calls measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
+  - **Pembangkit PLTS (`SCEN_UTILITY`):** > 1 MWp utility ground-mount plant with galvanized steel piles on concrete pedestals, compact LOD `InstancedMesh` optimization (`73-74` draw calls, `393,676` triangles measured), 20 kV transformer + SUTM gantry, and single-axis solar tracker toggle.
 - **Real Indonesian Component Catalog (`src/data/catalog.ts`)**
   - **12 PV Modules** (410 Wp - 700 Wp Monocrystalline PERC & N-Type TOPCon Bifacial, including 6 APAMSI/TKDN-certified Indonesian modules `42.5%` - `52.1%`).
   - **34 Inverters** (3 kW - 500 kW across 15 On-Grid, 12 Hybrid, and 7 Off-Grid topologies, 1-phase & 3-phase).
@@ -139,7 +124,7 @@ solarsim-3d-cad/
 ├── docs/
 │   ├── archive/
 │   │   └── qa/                             # Archived historical QA reports & legacy snapshots
-│   ├── screenshots/                        # Verified visual previews (v1.0.0 Official Release)
+│   ├── screenshots/                        # Verified visual previews (v1.0.0-rc.2 Pre-Release)
 │   ├── DATASHEET_REFERENCE.md              # Real Indonesian PV/Inverter/BOS datasheet summary
 │   ├── MASTER_SOLAR_3D_PLAYBOOK.md         # Master engineering & architecture specification
 │   └── SKILL_AUDIT_REPORT.md               # Toolchain & engineering capability audit
@@ -214,5 +199,5 @@ solarsim-3d-cad/
 ---
 
 <p align="right">
-  <sub>Official Release <code>v1.0.0</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
+  <sub>Pre-Release <code>v1.0.0-rc.2</code> · Live at <a href="https://solarlab3d.vercel.app">solarlab3d.vercel.app</a> · Built by <a href="https://github.com/WBWijaya">Wisnu Budi Wijaya</a> · Assisted by Laksvara AI</sub>
 </p>

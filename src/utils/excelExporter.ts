@@ -12,15 +12,15 @@ import {
 import type { LoadApplianceItem, RoofType, ScenarioId } from '@/types/solar';
 
 export const EXCEL_SHEET_NAMES = {
-  SUMMARY: '01_Ringkasan_Desain',
-  LOADS: '02_Rincian_Beban_Listrik',
-  BOM: '03_Bill_of_Materials_RAB',
-  WIRING: '04_Konfigurasi_Wiring_MPPT',
-  SIMULATION: '05_Simulasi_24_Jam',
+  SUMMARY: '01 Ringkasan Sistem',
+  LOADS: '02 Rincian Beban',
+  BOM: '03 Bill of Materials',
+  WIRING: '04 Wiring & Monitoring',
+  SIMULATION: '05 Simulasi 24 Jam',
 } as const;
 
 export const RAB_PRICE_DISCLAIMER =
-  'Estimasi Referensi - Harga dapat disesuaikan dengan marketplace/supplier';
+  'Estimasi Referensi: Harga dapat disesuaikan dengan marketplace atau supplier';
 
 // ============================================================================
 // Palet & Gaya Monokrom Profesional (Calibri 12-13, Border Tipis, Zebra #F7F7F7)
@@ -142,6 +142,14 @@ function makeNoteStyle(
 // ============================================================================
 // Helper Format Label Bersih (Tanpa Garis Bawah / Kode Teknis)
 // ============================================================================
+
+function sanitizeExcelText(text: string): string {
+  return text
+    .replace(/\u2014|\u2013/g, ', ')
+    .replace(/(\d+(?:[.,]\d+)?%?)\s+-\s+(\d+(?:[.,]\d+)?%?)/g, '$1 hingga $2')
+    .replace(/\s+-\s+/g, ', ')
+    .replace(/(\d+)-Fasa\b/g, '$1 Fasa');
+}
 
 function formatRoofTypeLabel(roofType: RoofType): string {
   switch (roofType) {
@@ -333,7 +341,7 @@ function applyDynamicDimensions(
 }
 
 // ============================================================================
-// Sheet 1: 01_Ringkasan_Desain
+// Sheet 1: 01 Ringkasan Sistem
 // ============================================================================
 
 function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
@@ -367,7 +375,7 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
     { kind: 'section', left: 'INFORMASI PROYEK & LOKASI', right: 'KETERANGAN' },
     { kind: 'data', label: 'Tanggal Ekspor', value: formatDateYmd() },
     { kind: 'data', label: 'Skenario Proyek', value: preset.name },
-    { kind: 'data', label: 'Deskripsi Skenario', value: preset.subtitle },
+    { kind: 'data', label: 'Deskripsi Skenario', value: sanitizeExcelText(preset.subtitle) },
     {
       kind: 'data',
       label: 'Topologi Sistem',
@@ -441,7 +449,7 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
     {
       kind: 'data',
       label: 'Inverter Utama',
-      value: `${inverter.brand} ${inverter.model} (${state.inverterCount} unit, ${inverter.phase}-Fasa)`,
+      value: `${inverter.brand} ${inverter.model} (${state.inverterCount} unit, ${inverter.phase} Fasa)`,
     },
     {
       kind: 'data',
@@ -471,7 +479,7 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
       numFmt: '0.00',
     },
     { kind: 'spacer' },
-    { kind: 'section', left: 'PERFORMA ENERGI, AUDIT & INVESTASI', right: 'NILAI' },
+    { kind: 'section', left: 'PERFORMA ENERGI, MONITORING & INVESTASI', right: 'NILAI' },
     {
       kind: 'data',
       label: 'Kebutuhan Beban Harian (kWh/hari)',
@@ -542,13 +550,13 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
     },
     {
       kind: 'data',
-      label: 'Status Audit Keamanan IEC / SNI',
+      label: 'Status Monitoring Keamanan IEC / SNI',
       value: summary.auditStatus,
       bold: true,
     },
     {
       kind: 'data',
-      label: 'Jumlah Catatan / Temuan Audit',
+      label: 'Jumlah Catatan / Temuan Monitoring',
       value: state.validationIssues.length,
       numFmt: '#,##0',
     },
@@ -629,7 +637,7 @@ function buildSummarySheet(state: SolarSimulatorState): XLSX.WorkSheet {
 }
 
 // ============================================================================
-// Sheet 2: 02_Rincian_Beban_Listrik (Rumus Aktif =C2*E2*F2, =C2*E2*G2, =H2+I2, =SUM)
+// Sheet 2: 02 Rincian Beban (Rumus Aktif =C2*E2*F2, =C2*E2*G2, =H2+I2, =SUM)
 // ============================================================================
 
 function buildLoadsSheet(state: SolarSimulatorState): XLSX.WorkSheet {
@@ -814,7 +822,7 @@ function buildLoadsSheet(state: SolarSimulatorState): XLSX.WorkSheet {
 }
 
 // ============================================================================
-// Sheet 3: 03_Bill_of_Materials_RAB (Rumus Aktif =E2*G2 & GRAND TOTAL =SUM)
+// Sheet 3: 03 Bill of Materials (Rumus Aktif =E2*G2 & GRAND TOTAL =SUM)
 // ============================================================================
 
 function buildBomSheet(state: SolarSimulatorState): XLSX.WorkSheet {
@@ -989,7 +997,7 @@ function buildBomSheet(state: SolarSimulatorState): XLSX.WorkSheet {
 }
 
 // ============================================================================
-// Sheet 4: 04_Konfigurasi_Wiring_MPPT
+// Sheet 4: 04 Wiring & Monitoring
 // ============================================================================
 
 function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
@@ -1064,7 +1072,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Tegangan Vmp Panas (NOCT)',
         summary.vmpHotV,
         'V',
-        `Rentang Kerja MPPT: ${inverter.mpptMinVoltageV} - ${inverter.mpptMaxVoltageV} V`,
+        `Rentang Kerja MPPT: ${inverter.mpptMinVoltageV} hingga ${inverter.mpptMaxVoltageV} V`,
       ],
       numFmt: '0.00',
     },
@@ -1094,7 +1102,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Rasio DC/AC (ILR)',
         summary.ilrRatio,
         'kali',
-        'Rentang optimal: 1.00 - 1.35 kali (clipping di atas 1.45)',
+        'Rentang optimal: 1.00 hingga 1.35 kali (clipping di atas 1.45)',
       ],
       numFmt: '0.00',
     },
@@ -1104,7 +1112,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Rasio Inverter terhadap PV',
         summary.inverterToPvRatio ?? 0,
         'kali',
-        'Standar BPVP On-Grid: 0.90 - 1.25 kali',
+        'Standar BPVP On-Grid: 0.90 hingga 1.25 kali',
       ],
       numFmt: '0.00',
     },
@@ -1154,7 +1162,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Ukuran Kabel AC',
         state.acCableSizeMm2,
         'mm2',
-        `Sistem ${inverter.phase}-Fasa`,
+        `Sistem ${inverter.phase} Fasa`,
       ],
       numFmt: '#,##0',
     },
@@ -1189,7 +1197,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Panjang Baris Array',
         mounting.rowLengthM,
         'm',
-        'Termasuk celah mid-clamp 20 mm',
+        'Termasuk celah Mid Clamp 20 mm',
       ],
       numFmt: '0.00',
     },
@@ -1209,7 +1217,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
         'Kebutuhan Batang Rel 4.2m',
         mounting.railBars4200mm,
         'batang',
-        'Sinkron 100% dengan Sheet BOM & RAB',
+        'Sinkron 100% dengan Sheet Bill of Materials',
       ],
       numFmt: '#,##0',
     },
@@ -1272,7 +1280,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
     {
       kind: 'section',
       cols: [
-        'HASIL AUDIT KELISTRIKAN',
+        'HASIL MONITORING KELISTRIKAN',
         'STATUS',
         'KOMPONEN',
         'PENJELASAN & REKOMENDASI',
@@ -1298,10 +1306,10 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
       rows.push({
         kind: 'data',
         cols: [
-          issue.title,
+          sanitizeExcelText(issue.title),
           formatSeverityLabel(issue.severity),
-          componentLabel,
-          `${issue.message} Solusi: ${issue.recommendation}`,
+          sanitizeExcelText(componentLabel),
+          sanitizeExcelText(`${issue.message} Solusi: ${issue.recommendation}`),
         ],
       });
     });
@@ -1369,7 +1377,7 @@ function buildWiringSheet(state: SolarSimulatorState): XLSX.WorkSheet {
 }
 
 // ============================================================================
-// Sheet 5: 05_Simulasi_24_Jam (Rumus Aktif =SUM/1000 & =AVERAGE)
+// Sheet 5: 05 Simulasi 24 Jam (Rumus Aktif =SUM/1000 & =AVERAGE)
 // ============================================================================
 
 function buildSimulation24hSheet(state: SolarSimulatorState): XLSX.WorkSheet {

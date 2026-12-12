@@ -257,8 +257,12 @@ export function createGroundPileGeometry(): THREE.BufferGeometry {
  * Koordinat lokal: alas menapak tanah z = 0, blok beton menonjol hingga z = 0.34m,
  * pelat dasar baja galvanis (base plate) di z = 0.34..0.36m lengkap dengan gusset & 4 baut angkur stainless.
  * Memakai vertexColors agar seluruh detail (beton + baja + baut) cukup 1 draw call InstancedMesh.
+ * Mode `compact = true` digunakan pada skala utilitas (SCEN_UTILITY, ~1500 pedestal) untuk memangkas
+ * >80% jumlah segitiga sambil menjaga siluet blok beton 42x42 cm, base plate, dan 4 baut angkur tetap tajam.
  */
-export function createGroundFoundationPedestalGeometry(): THREE.BufferGeometry {
+export function createGroundFoundationPedestalGeometry(
+  compact = false,
+): THREE.BufferGeometry {
   const parts: Array<{ geo: THREE.BufferGeometry; color: string }> = [];
 
   // 1. Plinth dasar pondasi beton tertanam di permukaan kerikil (48x48 cm, z = 0..0.08m)
@@ -266,29 +270,34 @@ export function createGroundFoundationPedestalGeometry(): THREE.BufferGeometry {
   lowerPlinth.translate(0, 0, 0.04);
   parts.push({ geo: lowerPlinth, color: '#8d8d95' });
 
-  // 2. Blok pedestal beton utama proporsional BPVP (42x42 cm, z = 0.08..0.30m)
-  const mainBlock = new THREE.BoxGeometry(0.42, 0.42, 0.22);
-  mainBlock.translate(0, 0, 0.19);
+  // 2. Blok pedestal beton utama proporsional BPVP (42x42 cm, z = 0.08..0.34m)
+  const mainBlockH = compact ? 0.26 : 0.22;
+  const mainBlock = new THREE.BoxGeometry(0.42, 0.42, mainBlockH);
+  mainBlock.translate(0, 0, 0.08 + mainBlockH / 2);
   parts.push({ geo: mainBlock, color: '#a8a8b0' });
 
-  // 3. Undakan chamfer / grouting crown atas beton (36x36 cm, z = 0.30..0.34m)
-  const crown = new THREE.BoxGeometry(0.36, 0.36, 0.04);
-  crown.translate(0, 0, 0.32);
-  parts.push({ geo: crown, color: '#b8b8c0' });
+  if (!compact) {
+    // 3. Undakan chamfer / grouting crown atas beton (36x36 cm, z = 0.30..0.34m)
+    const crown = new THREE.BoxGeometry(0.36, 0.36, 0.04);
+    crown.translate(0, 0, 0.32);
+    parts.push({ geo: crown, color: '#b8b8c0' });
+  }
 
   // 4. Pelat dasar baja galvanis (Steel Base Plate 24x24 cm, tebal 20mm, z = 0.34..0.36m)
   const basePlate = new THREE.BoxGeometry(0.24, 0.24, 0.02);
   basePlate.translate(0, 0, 0.35);
   parts.push({ geo: basePlate, color: '#52525b' });
 
-  // 5. 2 Pelat pengaku vertikal (gusset stiffeners) mengapit pangkal H-Beam (z = 0.36..0.44m)
-  for (const gx of [-0.068, 0.068]) {
-    const gusset = new THREE.BoxGeometry(0.014, 0.11, 0.08);
-    gusset.translate(gx, 0, 0.4);
-    parts.push({ geo: gusset, color: '#64748b' });
+  if (!compact) {
+    // 5. 2 Pelat pengaku vertikal (gusset stiffeners) mengapit pangkal H-Beam (z = 0.36..0.44m)
+    for (const gx of [-0.068, 0.068]) {
+      const gusset = new THREE.BoxGeometry(0.014, 0.11, 0.08);
+      gusset.translate(gx, 0, 0.4);
+      parts.push({ geo: gusset, color: '#64748b' });
+    }
   }
 
-  // 6. 4 Baut angkur M16 (Anchor Bolts: washer + mur hex + ujung ulir menonjol di 4 sudut pelat dasar)
+  // 6. 4 Baut angkur M16 (Anchor Bolts) di 4 sudut pelat dasar
   const boltOffsets: Array<[number, number]> = [
     [-0.086, -0.086],
     [0.086, -0.086],
@@ -296,20 +305,21 @@ export function createGroundFoundationPedestalGeometry(): THREE.BufferGeometry {
     [0.086, 0.086],
   ];
   for (const [bx, by] of boltOffsets) {
-    const washer = new THREE.CylinderGeometry(0.019, 0.019, 0.006, 8);
-    washer.rotateX(Math.PI / 2);
-    washer.translate(bx, by, 0.363);
-    parts.push({ geo: washer, color: '#d4d4d8' });
+    if (compact) {
+      // Profil baut angkur 4-sisi super hemat (12 tris/baut -> total 84 tris/pedestal)
+      const anchorBolt = new THREE.BoxGeometry(0.028, 0.028, 0.042);
+      anchorBolt.translate(bx, by, 0.381);
+      parts.push({ geo: anchorBolt, color: '#e4e4e7' });
+    } else {
+      const washer = new THREE.BoxGeometry(0.036, 0.036, 0.007);
+      washer.translate(bx, by, 0.3635);
+      parts.push({ geo: washer, color: '#d4d4d8' });
 
-    const hexNut = new THREE.CylinderGeometry(0.014, 0.014, 0.016, 6);
-    hexNut.rotateX(Math.PI / 2);
-    hexNut.translate(bx, by, 0.374);
-    parts.push({ geo: hexNut, color: '#e4e4e7' });
-
-    const studTop = new THREE.CylinderGeometry(0.0085, 0.0085, 0.022, 8);
-    studTop.rotateX(Math.PI / 2);
-    studTop.translate(bx, by, 0.391);
-    parts.push({ geo: studTop, color: '#cbd5e1' });
+      const hexNut = new THREE.CylinderGeometry(0.014, 0.014, 0.034, 6);
+      hexNut.rotateX(Math.PI / 2);
+      hexNut.translate(bx, by, 0.384);
+      parts.push({ geo: hexNut, color: '#e4e4e7' });
+    }
   }
 
   return mergeColoredPartGeometries(parts);
@@ -347,7 +357,7 @@ export function createAluminumRailGeometry(railLengthM: number): THREE.BufferGeo
 /**
  * 7. MID CLAMP (Klem Tengah Bentuk T nyata + kepala baut hex M8 di celah 20mm antar 2 panel PV)
  */
-export function createMidClampGeometry(): THREE.BufferGeometry {
+export function createMidClampGeometry(compact = false): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
 
   // Batang spacer tengah yang masuk ke celah 20mm antar panel
@@ -360,11 +370,17 @@ export function createMidClampGeometry(): THREE.BufferGeometry {
   topWing.translate(0, 0, 0.018);
   parts.push(topWing);
 
-  // Kepala baut socket/hex M8 di tengah atas
-  const boltHead = new THREE.CylinderGeometry(0.007, 0.007, 0.009, 6);
-  boltHead.rotateX(Math.PI / 2);
-  boltHead.translate(0, 0, 0.026);
-  parts.push(boltHead);
+  // Kepala baut socket/hex M8 di tengah atas (box ringan di skala utilitas)
+  if (compact) {
+    const boltHead = new THREE.BoxGeometry(0.013, 0.013, 0.009);
+    boltHead.translate(0, 0, 0.026);
+    parts.push(boltHead);
+  } else {
+    const boltHead = new THREE.CylinderGeometry(0.007, 0.007, 0.009, 6);
+    boltHead.rotateX(Math.PI / 2);
+    boltHead.translate(0, 0, 0.026);
+    parts.push(boltHead);
+  }
 
   return mergePartGeometries(parts);
 }
@@ -373,7 +389,7 @@ export function createMidClampGeometry(): THREE.BufferGeometry {
  * 8. END CLAMP (Klem Ujung Bentuk Z nyata + kepala baut hex M8 di tepi luar array)
  * Sisi -X menghadap tepi panel PV (jika di sisi kanan array), sisi +X adalah kaki ke rel.
  */
-export function createEndClampGeometry(): THREE.BufferGeometry {
+export function createEndClampGeometry(compact = false): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
 
   // Dinding vertikal sejajar tebal frame panel
@@ -392,10 +408,16 @@ export function createEndClampGeometry(): THREE.BufferGeometry {
   parts.push(foot);
 
   // Baut M8 pengunci kaki ke rel
-  const bolt = new THREE.CylinderGeometry(0.0065, 0.0065, 0.022, 6);
-  bolt.rotateX(Math.PI / 2);
-  bolt.translate(0.01, 0, -0.004);
-  parts.push(bolt);
+  if (compact) {
+    const bolt = new THREE.BoxGeometry(0.012, 0.012, 0.022);
+    bolt.translate(0.01, 0, -0.004);
+    parts.push(bolt);
+  } else {
+    const bolt = new THREE.CylinderGeometry(0.0065, 0.0065, 0.022, 6);
+    bolt.rotateX(Math.PI / 2);
+    bolt.translate(0.01, 0, -0.004);
+    parts.push(bolt);
+  }
 
   return mergePartGeometries(parts);
 }
@@ -490,6 +512,7 @@ export function createPvHollowFrameGeometry(
   panelL: number,
   panelT: number,
   includeBacksheet = true,
+  compact = false,
 ): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const rim = 0.022;
@@ -520,17 +543,19 @@ export function createPvHollowFrameGeometry(
     parts.push(backsheet);
   }
 
-  // Junction Box IP68 belakang modul PV + 2 gland keluar kabel (+) & (-)
+  // Junction Box IP68 belakang modul PV (+ 2 gland keluar kabel pada skala normal atau Mode X-Ray)
   const jboxY = panelL * 0.28;
   const jboxZ = -panelT / 2 - 0.012;
   const jbox = new THREE.BoxGeometry(0.11, 0.13, 0.026);
   jbox.translate(0, jboxY, jboxZ);
   parts.push(jbox);
 
-  for (const gx of [-0.032, 0.032]) {
-    const gland = new THREE.CylinderGeometry(0.009, 0.009, 0.026, 8);
-    gland.translate(gx, jboxY - 0.074, jboxZ);
-    parts.push(gland);
+  if (!compact || !includeBacksheet) {
+    for (const gx of [-0.032, 0.032]) {
+      const gland = new THREE.CylinderGeometry(0.009, 0.009, 0.026, compact ? 6 : 8);
+      gland.translate(gx, jboxY - 0.074, jboxZ);
+      parts.push(gland);
+    }
   }
 
   return mergePartGeometries(parts);

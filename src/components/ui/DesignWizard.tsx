@@ -1008,14 +1008,24 @@ export function DesignWizard() {
                   </div>
                 </div>
 
-                {/* Kanan: Ringkasan & Status Audit */}
+                {/* Kanan: Ringkasan & Status Monitoring */}
                 <div className="min-w-0 space-y-3 lg:col-span-5">
                   <div className="rounded-xl border border-zinc-200 bg-[#F8F8F7] p-3.5 dark:border-zinc-800 dark:bg-[#111113]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        Audit IEC / SNI
+                        Monitoring IEC / SNI
                       </span>
                       <span
+                        title={
+                          auditStatus === 'LOLOS'
+                            ? 'Sistem memenuhi standar IEC / SNI'
+                            : `Status monitoring: ${auditStatus}`
+                        }
+                        aria-label={
+                          auditStatus === 'LOLOS'
+                            ? 'Memenuhi standar IEC dan SNI'
+                            : `Status monitoring ${auditStatus}`
+                        }
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                           auditStatus === 'LOLOS'
                             ? 'border-emerald-200 bg-emerald-50 text-[#059669] dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400'
@@ -1026,21 +1036,26 @@ export function DesignWizard() {
                       >
                         {auditStatus === 'LOLOS' ? (
                           <CheckCircle2
-                            className="h-3 w-3"
+                            className="h-3.5 w-3.5"
                             aria-hidden="true"
                           />
                         ) : auditStatus === 'PERINGATAN' ? (
-                          <AlertTriangle
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
+                          <>
+                            <AlertTriangle
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            <span>{auditStatus}</span>
+                          </>
                         ) : (
-                          <ShieldAlert
-                            className="h-3 w-3"
-                            aria-hidden="true"
-                          />
+                          <>
+                            <ShieldAlert
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            <span>{auditStatus}</span>
+                          </>
                         )}
-                        {auditStatus}
                       </span>
                     </div>
 

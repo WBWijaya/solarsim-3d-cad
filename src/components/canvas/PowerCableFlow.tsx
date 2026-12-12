@@ -15,6 +15,7 @@ type Vec3 = [number, number, number];
 const MID_CLAMP_GAP_M = 0.02;
 const ROW_GAP_M = 0.3;
 const DEG2RAD = Math.PI / 180;
+const SHARED_JUMPER_DUMMY = new THREE.Object3D();
 
 let cachedGroundingTex: THREE.CanvasTexture | null = null;
 
@@ -161,10 +162,14 @@ function createFilletedTube(
   radius: number,
   cornerRadius = 0.055,
   radialSegments = 8,
+  maxTubularSegments = 64,
 ): THREE.BufferGeometry {
   const path = buildFilletedPath(points, cornerRadius);
   const totalLen = Math.max(0.05, path.getLength());
-  const tubularSegments = Math.max(12, Math.min(72, Math.round(totalLen * 12)));
+  const tubularSegments = Math.max(
+    8,
+    Math.min(maxTubularSegments, Math.round(totalLen * 10)),
+  );
   return new THREE.TubeGeometry(path, tubularSegments, radius, radialSegments, false);
 }
 
@@ -301,7 +306,10 @@ function appendCopperGroundRod(target: THREE.BufferGeometry[], center: Vec3) {
  * Bangun 1 unit geometri kabel jumper seri antar-modul PV (Merah + | Konektor MC4 | Hitam -)
  * dengan vertexColors agar seluruh jumper seri di bawah array (hingga 2500 panel) cukup 1 draw call InstancedMesh.
  */
-function createModuleJumperUnitGeometry(pitchX: number): THREE.BufferGeometry {
+function createModuleJumperUnitGeometry(
+  pitchX: number,
+  compact = false,
+): THREE.BufferGeometry {
   const halfSpan = Math.max(0.18, pitchX / 2);
   const redPts: Vec3[] = [
     [-halfSpan + 0.032, 0, 0],
@@ -316,13 +324,15 @@ function createModuleJumperUnitGeometry(pitchX: number): THREE.BufferGeometry {
     [halfSpan - 0.032, 0, 0],
   ];
 
+  const radSegs = compact ? 4 : 5;
+  const maxTubSegs = compact ? 10 : 18;
   const coloredParts: Array<{ geo: THREE.BufferGeometry; color: string }> = [
-    { geo: createFilletedTube(redPts, 0.0075, 0.025, 5), color: '#ef4444' },
-    { geo: createFilletedTube(blackPts, 0.0075, 0.025, 5), color: '#18181b' },
+    { geo: createFilletedTube(redPts, 0.0072, 0.025, radSegs, maxTubSegs), color: '#ef4444' },
+    { geo: createFilletedTube(blackPts, 0.0072, 0.025, radSegs, maxTubSegs), color: '#18181b' },
   ];
 
   // Bodi konektor MC4 penghubung seri di tengah bentang antar-modul
-  const mc4Body = new THREE.CylinderGeometry(0.013, 0.013, 0.064, 8);
+  const mc4Body = new THREE.CylinderGeometry(0.0125, 0.0125, 0.064, compact ? 6 : 8);
   mc4Body.rotateZ(Math.PI / 2);
   mc4Body.translate(0, -0.14, -0.012);
   coloredParts.push({ geo: mc4Body, color: '#3f3f46' });
@@ -656,24 +666,24 @@ function buildAcBuildingRoutes(params: {
     fittings.push(createVerticalCollar(kwhOut, 0.018, 0.032));
   }
 
-  // 1. Pipa Conduit AC: Port AC Output Inverter -> Cable Tray Bawah -> Gland Input AC MCCB
+  // 1. Pipa Conduit AC: Port AC Output Inverter -> Cable Tray Atas (y=1.115, bersih di atas Battery Breaker & Grounding!) -> Gland Input AC MCCB
   const invToMccbPts: Vec3[] = [
     invAcOut,
-    bosW([0.21, 1.05, 0.075]),
-    bosW([0.98, 1.05, 0.075]),
+    bosW([0.21, 1.115, 0.068]),
+    bosW([0.98, 1.115, 0.068]),
     acMccbIn,
   ];
-  acConduitPaths.push({ points: invToMccbPts, radius: 0.016, clampSpacing: 0.55 });
+  acConduitPaths.push({ points: invToMccbPts, radius: 0.015, clampSpacing: 0.55 });
   acLoadFlowPaths.push(
-    invToMccbPts.map((p) => [p[0], p[1], p[2] + 0.016] as Vec3),
+    invToMccbPts.map((p) => [p[0], p[1], p[2] + 0.015] as Vec3),
   );
 
   // 2. Pipa Conduit AC: AC MCCB -> Meteran kWh Exim PLN (ON_GRID / HYBRID)
   if (topology !== 'OFF_GRID') {
     const mccbToKwhPts: Vec3[] = [
       acMccbGridOut,
-      bosW([1.14, 1.18, 0.08]),
-      bosW([1.33, 1.18, 0.08]),
+      bosW([1.14, 1.2, 0.072]),
+      bosW([1.33, 1.2, 0.072]),
       kwhIn,
     ];
     acConduitPaths.push({ points: mccbToKwhPts, radius: 0.014, clampSpacing: 0.5 });
@@ -682,13 +692,13 @@ function buildAcBuildingRoutes(params: {
     );
   }
 
-  // 3. Jalur Conduit AC ke Panel Beban Gedung/Rumah + Jalur Grid PLN per Skenario
+  // 3. Jalur Conduit AC ke Panel Beban Gedung/Rumah (y=1.125) & Jalur Grid PLN (y=1.045) terpisah elevasi agar 0% bentrok
   if (scenarioId === 'SCEN_HOUSE') {
     // Beban AC dari AC MCCB -> naik ke jalur atas BOS (y=2.21, bersih di bawah down-conduit PV y=2.28) -> masuk dinding kanan rumah (x=4.94)
     const houseLoadPts: Vec3[] = [
       acMccbLoadOut,
-      bosW([1.06, 1.11, 0.08]),
-      bosW([1.66, 1.11, 0.08]),
+      bosW([1.06, 1.125, 0.074]),
+      bosW([1.66, 1.125, 0.074]),
       bosW([1.66, 2.21, 0.07]),
       [4.94, 2.21, 0.42],
     ];
@@ -697,35 +707,35 @@ function buildAcBuildingRoutes(params: {
     fittings.push(createFittingBox([4.94, 2.21, 0.42], [0.12, 0.16, 0.14]));
 
     if (topology !== 'OFF_GRID') {
-      // kWh Exim -> turun vertikal ke plinth tanah menuju jaringan SR PLN
+      // kWh Exim -> turun vertikal ke plinth tanah menuju jaringan SR PLN (terpisah di x=1.78, y=1.045)
       const houseGridPts: Vec3[] = [
         kwhOut,
-        bosW([1.43, 1.04, 0.08]),
-        bosW([1.74, 1.04, 0.07]),
-        bosW([1.74, 0.11, 0.07]),
+        bosW([1.43, 1.045, 0.074]),
+        bosW([1.78, 1.045, 0.072]),
+        bosW([1.78, 0.11, 0.072]),
       ];
       acConduitPaths.push({ points: houseGridPts, radius: 0.015, clampSpacing: 0.65 });
       acGridFlowPaths.push(houseGridPts.map((p) => [p[0], p[1], p[2] + 0.015] as Vec3));
-      fittings.push(createVerticalCollar(bosW([1.74, 0.12, 0.07]), 0.024, 0.05));
+      fittings.push(createVerticalCollar(bosW([1.78, 0.12, 0.072]), 0.024, 0.05));
     }
   } else if (scenarioId === 'SCEN_CLUSTER') {
     // Beban internal masuk dinding depan Community Power House (z = 4.72)
     const clusterLoadPts: Vec3[] = [
       acMccbLoadOut,
-      bosW([1.06, 1.04, 0.08]),
-      bosW([1.88, 1.04, 0.07]),
-      [1.88, 1.04, 4.74],
+      bosW([1.06, 1.125, 0.074]),
+      bosW([1.84, 1.125, 0.07]),
+      [1.84, 1.125, 4.74],
     ];
     acConduitPaths.push({ points: clusterLoadPts, radius: 0.016, clampSpacing: 0.7 });
     acLoadFlowPaths.push(clusterLoadPts.map((p) => [p[0], p[1] + 0.015, p[2] + 0.01] as Vec3));
-    fittings.push(createFittingBox([1.88, 1.04, 4.74], [0.16, 0.16, 0.12]));
+    fittings.push(createFittingBox([1.84, 1.125, 4.74], [0.16, 0.16, 0.12]));
 
     if (topology !== 'OFF_GRID') {
       // kWh Exim -> turun ke plinth -> cable trench kanan -> masuk Kotak Panel Distribusi Komplek [7.2, 0.85, 5.6]
       const clusterGridPts: Vec3[] = [
         kwhOut,
-        bosW([1.43, 1.04, 0.08]),
-        bosW([1.96, 1.04, 0.07]),
+        bosW([1.43, 1.045, 0.074]),
+        bosW([1.96, 1.045, 0.07]),
         bosW([1.96, 0.15, 0.07]),
         [7.2, 0.15, 5.22],
         [7.2, 0.55, 5.38],
@@ -738,8 +748,8 @@ function buildAcBuildingRoutes(params: {
     // Beban AC dari AC MCCB -> turun di kanan BOS ke dak (y=10.58) -> jalan ke kanan masuk Shaft Lift/Riser [5.0, 11.2, -9.2]
     const officeLoadPts: Vec3[] = [
       acMccbLoadOut,
-      bosW([1.06, 1.04, 0.08]),
-      bosW([1.82, 1.04, 0.07]),
+      bosW([1.06, 1.125, 0.074]),
+      bosW([1.82, 1.125, 0.07]),
       bosW([1.82, 0.1, 0.07]),
       [4.96, 10.6, -9.38],
       [4.96, 11.32, -9.38],
@@ -751,9 +761,9 @@ function buildAcBuildingRoutes(params: {
     if (topology !== 'OFF_GRID') {
       const officeGridPts: Vec3[] = [
         kwhOut,
-        bosW([1.43, 1.04, 0.08]),
-        bosW([1.94, 1.04, 0.07]),
-        bosW([1.94, 0.1, 0.07]),
+        bosW([1.43, 1.045, 0.074]),
+        bosW([1.96, 1.045, 0.07]),
+        bosW([1.96, 0.1, 0.07]),
         [4.96, 10.6, -9.22],
         [4.96, 11.05, -9.22],
       ];
@@ -765,19 +775,19 @@ function buildAcBuildingRoutes(params: {
     // Beban AC masuk langsung ke dinding Ruang MDP Pabrik (z = 17.52)
     const indLoadPts: Vec3[] = [
       acMccbLoadOut,
-      bosW([1.06, 1.04, 0.08]),
-      bosW([1.88, 1.04, 0.07]),
-      [14.08, 1.04, 17.52],
+      bosW([1.06, 1.125, 0.074]),
+      bosW([1.84, 1.125, 0.07]),
+      [14.04, 1.125, 17.52],
     ];
     acConduitPaths.push({ points: indLoadPts, radius: 0.018, clampSpacing: 0.7 });
     acLoadFlowPaths.push(indLoadPts.map((p) => [p[0], p[1] + 0.017, p[2] + 0.01] as Vec3));
-    fittings.push(createFittingBox([14.08, 1.04, 17.52], [0.18, 0.18, 0.12]));
+    fittings.push(createFittingBox([14.04, 1.125, 17.52], [0.18, 0.18, 0.12]));
 
     if (topology !== 'OFF_GRID') {
       const indGridPts: Vec3[] = [
         kwhOut,
-        bosW([1.43, 1.04, 0.08]),
-        bosW([1.96, 1.04, 0.07]),
+        bosW([1.43, 1.045, 0.074]),
+        bosW([1.96, 1.045, 0.07]),
         bosW([1.96, 0.14, 0.07]),
       ];
       acConduitPaths.push({ points: indGridPts, radius: 0.018, clampSpacing: 0.65 });
@@ -788,19 +798,19 @@ function buildAcBuildingRoutes(params: {
     // SCEN_UTILITY: Beban AC -> masuk Kontainer Inverter Station; Grid -> Cable Tray -> Trafo Step-Up 20kV -> Gantry SUTM
     const utilLoadPts: Vec3[] = [
       acMccbLoadOut,
-      bosW([1.06, 1.04, 0.08]),
-      bosW([1.86, 1.04, 0.07]),
-      [29.36, 1.04, 38.42],
+      bosW([1.06, 1.125, 0.074]),
+      bosW([1.84, 1.125, 0.07]),
+      [29.34, 1.125, 38.42],
     ];
     acConduitPaths.push({ points: utilLoadPts, radius: 0.018, clampSpacing: 0.7 });
     acLoadFlowPaths.push(utilLoadPts.map((p) => [p[0], p[1] + 0.017, p[2] + 0.01] as Vec3));
-    fittings.push(createFittingBox([29.36, 1.04, 38.42], [0.18, 0.18, 0.12]));
+    fittings.push(createFittingBox([29.34, 1.125, 38.42], [0.18, 0.18, 0.12]));
 
     if (topology !== 'OFF_GRID') {
       const utilGridPts: Vec3[] = [
         kwhOut,
-        bosW([1.43, 1.04, 0.08]),
-        bosW([2.02, 1.04, 0.07]),
+        bosW([1.43, 1.045, 0.074]),
+        bosW([2.02, 1.045, 0.07]),
         bosW([2.02, 0.34, 0.07]),
         [30.8, 0.34, 38.6],
         [33.76, 0.34, 38.6],
@@ -871,27 +881,28 @@ function buildGroundingRoutes(params: {
   const concretePitParts: THREE.BufferGeometry[] = [];
   const copperParts: THREE.BufferGeometry[] = [];
 
-  // Titik terminal PE di dinding BOS (busbar tembaga duduk rapi di depan isolator braket dinding)
-  const combPePort = bosW([-1.47, 1.425, 0.085]);
-  const invPeLug = bosW([0.27, 1.24, 0.1]);
+  // Titik terminal PE di dinding BOS (terpisah bersih di belakang kabel daya, z=0.044..0.052, y=0.995)
+  const combPePort = bosW([-1.47, 1.46, 0.048]);
+  const invPeLug = bosW([0.27, 1.24, 0.052]);
+  const acPanelPeLug = bosW([1.04, 1.35, 0.048]);
   const busbarTop = bosW([1.66, 0.26, 0.082]);
   const busbarCenter = bosW([1.66, 0.24, 0.072]);
-  const downGndTopBos = bosW([-1.79, 2.24, 0.072]);
-  const downGndCombEntry = bosW([-1.79, 1.21, 0.078]);
+  const downGndTopBos = bosW([-1.91, 2.24, 0.045]);
+  const downGndBottomLeft = bosW([-1.91, 0.995, 0.045]);
 
   // Busbar tembaga utama (MEB) pada dinding kanan bawah BOS & lug PE bodi inverter
   copperParts.push(createFittingBox(busbarCenter, [0.21, 0.042, 0.018]));
-  copperParts.push(createFittingBox(invPeLug, [0.036, 0.036, 0.028]));
+  copperParts.push(createFittingBox(invPeLug, [0.036, 0.036, 0.026]));
 
-  // 1. Bonding Frame/Rail Array PV -> Down-Conductor Grounding -> Terminal PE DC Combiner Box
+  // 1. Bonding Frame/Rail Array PV -> Down-Conductor Grounding (sisi kiri luar BOS x=-1.91) -> Jalur Bawah Tray (y=0.995, z=0.045)
   if (scenarioId === 'SCEN_HOUSE') {
     const rightX = Math.min(4.78, rowLengthM / 2 + 0.04);
-    const pBackRail = arrW([rightX - 0.08, backRowY, railBondZ]);
-    const pFrontRail = arrW([rightX - 0.08, frontRowY, railBondZ]);
-    const pRoofGndEdge = arrW([rightX + 0.1, frontRowY, roofSurfaceZ]);
-    const pRoofGndMid = arrW([rightX + 0.1, 0.1, roofSurfaceZ]);
-    const roofRightEdge: Vec3 = [5.03, 7.62, 0.43];
-    const wallDropBosY: Vec3 = [5.03, 2.24, 0.43];
+    const pBackRail = arrW([rightX + 0.01, backRowY, railBondZ]);
+    const pFrontRail = arrW([rightX + 0.01, frontRowY, railBondZ]);
+    const pRoofGndEdge = arrW([rightX + 0.11, frontRowY, roofSurfaceZ]);
+    const pRoofGndMid = arrW([rightX + 0.11, 0.1, roofSurfaceZ]);
+    const roofRightEdge: Vec3 = [5.04, 7.62, 0.44];
+    const wallDropBosY: Vec3 = [5.04, 2.24, 0.44];
 
     copperParts.push(createFittingBox(pFrontRail, [0.045, 0.045, 0.035]));
     copperParts.push(createFittingBox(pBackRail, [0.045, 0.045, 0.035]));
@@ -902,20 +913,18 @@ function buildGroundingRoutes(params: {
       pRoofGndEdge,
       pRoofGndMid,
       roofRightEdge,
-      [5.03, 7.28, 0.43],
+      [5.04, 7.28, 0.44],
       wallDropBosY,
       downGndTopBos,
-      downGndCombEntry,
-      bosW([-1.47, 1.21, 0.085]),
-      combPePort,
+      downGndBottomLeft,
     ]);
   } else if (scenarioId === 'SCEN_CLUSTER') {
-    const xPick = clampVal(-1.78, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
+    const xPick = clampVal(-1.91, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
     const pBackRail = arrW([xPick, backRowY, railBondZ]);
     const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
-    const pTrunk = arrW([xPick + 0.06, frontRowY - 0.16, roofSurfaceZ]);
-    const eaveGnd: Vec3 = [-1.79, 3.4, 4.82];
-    const bosTopGnd: Vec3 = [-1.79, 2.74, 5.24];
+    const pTrunk = arrW([xPick, frontRowY - 0.16, roofSurfaceZ]);
+    const eaveGnd: Vec3 = [-1.91, 3.4, 4.82];
+    const bosTopGnd: Vec3 = [-1.91, 2.74, 5.2];
 
     copperParts.push(createFittingBox(pFrontRail, [0.048, 0.048, 0.036]));
 
@@ -926,17 +935,15 @@ function buildGroundingRoutes(params: {
       eaveGnd,
       bosTopGnd,
       downGndTopBos,
-      downGndCombEntry,
-      bosW([-1.47, 1.21, 0.085]),
-      combPePort,
+      downGndBottomLeft,
     ]);
   } else if (scenarioId === 'SCEN_OFFICE') {
-    const xPick = clampVal(-1.78, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
+    const xPick = clampVal(-1.91, -rowLengthM / 2 + 0.25, rowLengthM / 2 - 0.25);
     const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
     const pBackRail = arrW([xPick, backRowY, railBondZ]);
-    const pDeckDrop: Vec3 = [pBackRail[0] + 0.07, 10.57, pBackRail[2] - 0.24];
-    const deckCorner: Vec3 = [-1.79, 10.57, pDeckDrop[2] - 0.25];
-    const bosFootGnd = bosW([-1.79, 0.09, 0.078]);
+    const pDeckDrop: Vec3 = [pBackRail[0], 10.57, pBackRail[2] - 0.24];
+    const deckCorner: Vec3 = [-1.91, 10.57, pDeckDrop[2] - 0.25];
+    const bosFootGnd = bosW([-1.91, 0.09, 0.045]);
 
     copperParts.push(createFittingBox(pBackRail, [0.048, 0.048, 0.036]));
 
@@ -946,17 +953,15 @@ function buildGroundingRoutes(params: {
       pDeckDrop,
       deckCorner,
       bosFootGnd,
-      downGndCombEntry,
-      bosW([-1.47, 1.21, 0.085]),
-      combPePort,
+      downGndBottomLeft,
     ]);
   } else if (scenarioId === 'SCEN_INDUSTRY') {
-    const xPick = clampVal(10.56, -rowLengthM / 2 + 0.3, rowLengthM / 2 - 0.3);
+    const xPick = clampVal(10.29, -rowLengthM / 2 + 0.3, rowLengthM / 2 - 0.3);
     const pBackRail = arrW([xPick, backRowY, railBondZ]);
     const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
-    const pRoofTrunk = arrW([xPick + 0.06, frontRowY - 0.2, roofSurfaceZ]);
-    const eaveGnd: Vec3 = [10.56, 8.16, 17.7];
-    const ladderMid: Vec3 = [10.56, 2.24, 17.74];
+    const pRoofTrunk = arrW([xPick, frontRowY - 0.2, roofSurfaceZ]);
+    const eaveGnd: Vec3 = [10.29, 8.16, 17.68];
+    const ladderMid: Vec3 = [10.29, 2.24, 17.7];
 
     copperParts.push(createFittingBox(pFrontRail, [0.052, 0.052, 0.04]));
 
@@ -967,19 +972,17 @@ function buildGroundingRoutes(params: {
       eaveGnd,
       ladderMid,
       downGndTopBos,
-      downGndCombEntry,
-      bosW([-1.47, 1.21, 0.085]),
-      combPePort,
+      downGndBottomLeft,
     ]);
   } else {
-    // SCEN_UTILITY: Bonding struktur ground-mount -> tepi cable tray utama -> kaki kiri BOS -> Combiner PE
+    // SCEN_UTILITY: Bonding struktur ground-mount -> tepi selatan cable tray utama -> kaki kiri BOS
     const xPick = clampVal(14.1, -rowLengthM / 2 + 0.5, rowLengthM / 2 - 0.5);
     const pBackRail = arrW([xPick, backRowY, railBondZ]);
     const pFrontRail = arrW([xPick, frontRowY, railBondZ]);
     const pPileBase: Vec3 = [pFrontRail[0] + 0.08, 0.34, pFrontRail[2]];
-    const pMainTray: Vec3 = [pPileBase[0], 0.34, 38.62];
-    const pTrayEast: Vec3 = [25.2, 0.34, 38.62];
-    const bosFootGnd = bosW([-1.79, 0.34, 0.078]);
+    const pMainTray: Vec3 = [pPileBase[0], 0.34, 38.68];
+    const pTrayEast: Vec3 = [25.2, 0.34, 38.68];
+    const bosFootGnd = bosW([-1.91, 0.34, 0.045]);
 
     copperParts.push(createFittingBox(pFrontRail, [0.06, 0.06, 0.045]));
 
@@ -990,31 +993,29 @@ function buildGroundingRoutes(params: {
       pMainTray,
       pTrayEast,
       bosFootGnd,
-      downGndCombEntry,
-      bosW([-1.47, 1.21, 0.085]),
-      combPePort,
+      downGndBottomLeft,
     ]);
   }
 
-  // 2. DC Combiner Box (SPD PE) -> Jalur Tray Bawah -> Bodi Inverter (PE Lug) -> Busbar Grounding BOS
+  // 2. Jalur Bus Grounding Horizontal Rapi di Belakang Tray Bawah (y=0.995, z=0.045):
+  // Kiri BOS -> Cabang Combiner PE -> Cabang Inverter PE -> Cabang AC Panel PE -> Busbar Grounding BOS
   groundingPaths.push([
-    combPePort,
-    bosW([-1.47, 0.985, 0.078]),
-    bosW([0.27, 0.985, 0.078]),
-    invPeLug,
-  ]);
-  groundingPaths.push([
-    bosW([0.27, 0.985, 0.078]),
-    bosW([1.66, 0.985, 0.072]),
+    downGndBottomLeft,
+    bosW([1.66, 0.995, 0.045]),
+    bosW([1.66, 0.26, 0.048]),
     busbarTop,
   ]);
+  // Cabang naik vertikal rapi di belakang ke DC Combiner, Inverter, dan Panel AC
+  groundingPaths.push([bosW([-1.47, 0.995, 0.045]), combPePort]);
+  groundingPaths.push([bosW([0.27, 0.995, 0.045]), invPeLug]);
+  groundingPaths.push([bosW([1.04, 0.995, 0.045]), acPanelPeLug]);
 
-  // Cabang bonding sasis rak baterai bila memakai baterai
+  // Cabang bonding sasis rak baterai bila memakai baterai (bersih di x=0.27, jauh di kiri Battery Breaker x=0.56)
   if (hasBattery) {
     groundingPaths.push([
-      bosW([0.27, 0.985, 0.078]),
-      bosW([0.27, 0.44, 0.078]),
-      bosW([0.27, 0.44, 0.18]),
+      bosW([0.27, 0.995, 0.045]),
+      bosW([0.27, 0.44, 0.045]),
+      bosW([0.27, 0.44, 0.14]),
     ]);
   }
 
@@ -1226,8 +1227,12 @@ function UnderArraySeriesJumpersInstanced({
   const meshRef = useRef<THREE.InstancedMesh | null>(null);
   const pitchX = panelW + MID_CLAMP_GAP_M;
   const jumperCount = Math.min(Math.max(0, rows * (cols - 1)), 2500);
+  const isCompactUtility = scenarioId === 'SCEN_UTILITY' || jumperCount > 200;
 
-  const jumperGeo = useMemo(() => createModuleJumperUnitGeometry(pitchX), [pitchX]);
+  const jumperGeo = useMemo(
+    () => createModuleJumperUnitGeometry(pitchX, isCompactUtility),
+    [pitchX, isCompactUtility],
+  );
   const jumperMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -1253,7 +1258,7 @@ function UnderArraySeriesJumpersInstanced({
 
   useLayoutEffect(() => {
     if (!meshRef.current || jumperCount === 0) return;
-    const dummy = new THREE.Object3D();
+    const dummy = SHARED_JUMPER_DUMMY;
     const rowLengthM = cols * panelW + (cols - 1) * MID_CLAMP_GAP_M;
     const rowPitchY = panelL + ROW_GAP_M;
     const totalArrayHeightM = rows * panelL + (rows - 1) * ROW_GAP_M;
@@ -1517,9 +1522,13 @@ export function PowerCableFlow() {
   const trackerXrayHourKey =
     showXrayPv && trackerEnabled ? Math.round(timeOfDayHours * 4) : 0;
 
-  // Bangun seluruh geometri kabel & conduit 3D secara tergabung (hemat draw calls, 0 clipping!)
+  // Bangun seluruh geometri kabel & conduit 3D secara tergabung (hemat draw calls, 0 clipping & bebas tabrakan!)
   const wiringGeometries = useMemo(() => {
     const bosW = (local: Vec3): Vec3 => bosLocalToWorld(layout, local);
+    const isUtilityScale = scenarioId === 'SCEN_UTILITY';
+    const conduitRadSegs = isUtilityScale ? 6 : 8;
+    const cableRadSegs = isUtilityScale ? 5 : 7;
+    const maxTubSegs = isUtilityScale ? 36 : 64;
 
     const conduitParts: THREE.BufferGeometry[] = [];
     const clampParts: THREE.BufferGeometry[] = [];
@@ -1545,16 +1554,22 @@ export function PowerCableFlow() {
     });
 
     for (const c of pvFeeder.conduitPaths) {
-      conduitParts.push(createFilletedTube(c.points, c.radius, 0.08, 8));
+      conduitParts.push(
+        createFilletedTube(c.points, c.radius, 0.08, conduitRadSegs, maxTubSegs),
+      );
       appendConduitClamps(clampParts, c.points, c.radius, c.clampSpacing);
     }
     clampParts.push(...pvFeeder.fittings);
 
     for (const pts of pvFeeder.pvRedStringPaths) {
-      pvRedParts.push(createFilletedTube(pts, 0.0085, 0.045, 7));
+      pvRedParts.push(
+        createFilletedTube(pts, 0.0074, 0.055, cableRadSegs, maxTubSegs),
+      );
     }
     for (const pts of pvFeeder.pvBlackStringPaths) {
-      pvBlackParts.push(createFilletedTube(pts, 0.0085, 0.045, 7));
+      pvBlackParts.push(
+        createFilletedTube(pts, 0.0074, 0.055, cableRadSegs, maxTubSegs),
+      );
     }
 
     // 2. Jalur DC Terproteksi: Port Gland Keluar Combiner -> (SCC jika OFF_GRID) -> Input PV1/PV2 Bawah Inverter
@@ -1572,66 +1587,73 @@ export function PowerCableFlow() {
       // Combiner Out -> SCC Input
       pvRedParts.push(
         createFilletedTube(
-          [combOutRed, bosW([-1.51, 1.11, 0.092]), bosW([-0.9, 1.11, 0.092]), sccPvInRed],
-          0.009,
-          0.045,
-          7,
+          [combOutRed, bosW([-1.51, 1.115, 0.082]), bosW([-0.9, 1.115, 0.082]), sccPvInRed],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
       pvBlackParts.push(
         createFilletedTube(
-          [combOutBlk, bosW([-1.43, 1.07, 0.084]), bosW([-0.85, 1.07, 0.084]), sccPvInBlk],
-          0.009,
-          0.045,
-          7,
+          [combOutBlk, bosW([-1.43, 1.07, 0.078]), bosW([-0.85, 1.07, 0.078]), sccPvInBlk],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
       // SCC Output -> Inverter PV1/PV2 Input
       pvRedParts.push(
         createFilletedTube(
-          [sccOutRed, bosW([-0.79, 1.11, 0.095]), bosW([-0.12, 1.11, 0.14]), invPvPos],
-          0.009,
-          0.045,
-          7,
+          [sccOutRed, bosW([-0.79, 1.115, 0.085]), bosW([-0.12, 1.115, 0.14]), invPvPos],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
       pvBlackParts.push(
         createFilletedTube(
-          [sccOutBlk, bosW([-0.74, 1.07, 0.088]), bosW([-0.06, 1.07, 0.14]), invPvNeg],
-          0.009,
-          0.045,
-          7,
+          [sccOutBlk, bosW([-0.74, 1.07, 0.082]), bosW([-0.06, 1.07, 0.14]), invPvNeg],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
     } else {
       // ON_GRID / HYBRID: Combiner Out -> Cable Tray Bawah -> Inverter PV1/PV2 Input
       pvRedParts.push(
         createFilletedTube(
-          [combOutRed, bosW([-1.51, 1.11, 0.092]), bosW([-0.12, 1.11, 0.14]), invPvPos],
-          0.009,
-          0.045,
-          7,
+          [combOutRed, bosW([-1.51, 1.115, 0.082]), bosW([-0.12, 1.115, 0.14]), invPvPos],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
       pvBlackParts.push(
         createFilletedTube(
-          [combOutBlk, bosW([-1.43, 1.07, 0.084]), bosW([-0.06, 1.07, 0.14]), invPvNeg],
-          0.009,
-          0.045,
-          7,
+          [combOutBlk, bosW([-1.43, 1.07, 0.078]), bosW([-0.06, 1.07, 0.14]), invPvNeg],
+          0.0085,
+          0.04,
+          cableRadSegs,
+          maxTubSegs,
         ),
       );
     }
 
-    // 3. Jalur Kabel DC Baterai Tebal Merah (+) & Hitam (-): Inverter -> DC Breaker Baterai -> Bank Baterai
-    const battBreakerPosLocal: Vec3 = [0.46, 0.96, 0.065];
+    // 3. Jalur Kabel DC Baterai Tebal Merah (+) & Hitam (-):
+    // Kotak DC Breaker ditempatkan di [0.56, 0.78, 0.055] (100% di bawah jalur AC y=1.115 & grounding y=0.995!)
+    const battBreakerPosLocal: Vec3 = [0.56, 0.78, 0.055];
     if (hasBattery) {
       const invBattPos = bosW([0.03, 1.2, 0.155]);
       const invBattNeg = bosW([0.075, 1.2, 0.155]);
-      const brkTopPos = bosW([0.43, 1.06, 0.085]);
-      const brkTopNeg = bosW([0.49, 1.06, 0.085]);
-      const brkBotPos = bosW([0.43, 0.86, 0.085]);
-      const brkBotNeg = bosW([0.49, 0.86, 0.085]);
+      const brkTopPos = bosW([0.53, 0.88, 0.08]);
+      const brkTopNeg = bosW([0.59, 0.88, 0.08]);
+      const brkBotPos = bosW([0.53, 0.68, 0.08]);
+      const brkBotNeg = bosW([0.59, 0.68, 0.08]);
 
       const topUnitY = 0.52 + (visibleStacks - 1) * 0.18;
       const battTermPos = bosW([0.255, topUnitY + 0.032, 0.445]);
@@ -1643,53 +1665,67 @@ export function PowerCableFlow() {
       clampParts.push(createVerticalCollar(brkBotPos, 0.017, 0.026));
       clampParts.push(createVerticalCollar(brkBotNeg, 0.017, 0.026));
 
-      // Inverter -> DC Breaker Baterai (kabel tebal radius 0.0135m)
+      // Inverter -> DC Breaker Baterai (turun rapi di lapisan depan z=0.145, bebas bentrok pipa AC z=0.068)
       battRedParts.push(
         createFilletedTube(
-          [invBattPos, bosW([0.03, 1.135, 0.155]), bosW([0.43, 1.135, 0.095]), brkTopPos],
-          0.0135,
-          0.04,
-          8,
+          [
+            invBattPos,
+            bosW([0.03, 0.955, 0.155]),
+            bosW([0.53, 0.955, 0.095]),
+            brkTopPos,
+          ],
+          0.013,
+          0.038,
+          conduitRadSegs,
+          maxTubSegs,
         ),
       );
       battBlackParts.push(
         createFilletedTube(
-          [invBattNeg, bosW([0.075, 1.095, 0.155]), bosW([0.49, 1.095, 0.095]), brkTopNeg],
-          0.0135,
-          0.04,
-          8,
+          [
+            invBattNeg,
+            bosW([0.075, 0.92, 0.155]),
+            bosW([0.59, 0.92, 0.095]),
+            brkTopNeg,
+          ],
+          0.013,
+          0.038,
+          conduitRadSegs,
+          maxTubSegs,
         ),
       );
 
       // DC Breaker Baterai -> Terminal Positif Merah & Negatif Hitam Bank Baterai
-      const routeYPos = Math.min(0.81, topUnitY + 0.032);
-      const routeYNeg = Math.min(0.78, topUnitY - 0.028);
+      const routeYPos = Math.min(0.64, topUnitY + 0.032);
+      const routeYNeg = Math.min(0.6, topUnitY - 0.028);
       battRedParts.push(
         createFilletedTube(
           [
             brkBotPos,
-            bosW([0.43, routeYPos, 0.11]),
-            bosW([0.39, topUnitY + 0.032, 0.455]),
-            bosW([0.31, topUnitY + 0.032, 0.46]),
+            bosW([0.53, routeYPos, 0.11]),
+            bosW([0.46, topUnitY + 0.032, 0.455]),
+            bosW([0.33, topUnitY + 0.032, 0.455]),
             battTermPos,
           ],
-          0.0135,
-          0.045,
-          8,
+          0.013,
+          0.042,
+          conduitRadSegs,
+          maxTubSegs,
         ),
       );
       battBlackParts.push(
         createFilletedTube(
           [
             brkBotNeg,
-            bosW([0.49, routeYNeg, 0.13]),
-            bosW([0.45, topUnitY - 0.028, 0.47]),
-            bosW([0.32, topUnitY - 0.028, 0.47]),
+            bosW([0.59, routeYNeg, 0.13]),
+            bosW([0.52, topUnitY - 0.028, 0.472]),
+            bosW([0.34, topUnitY - 0.028, 0.472]),
             battTermNeg,
           ],
-          0.0135,
-          0.045,
-          8,
+          0.013,
+          0.042,
+          conduitRadSegs,
+          maxTubSegs,
         ),
       );
 
@@ -1705,9 +1741,10 @@ export function PowerCableFlow() {
               bosW([0.31, yHigh + 0.03, 0.448]),
               bosW([0.26, yHigh + 0.03, 0.442]),
             ],
-            0.0095,
+            0.009,
             0.028,
-            7,
+            cableRadSegs,
+            maxTubSegs,
           ),
         );
         battBlackParts.push(
@@ -1718,9 +1755,10 @@ export function PowerCableFlow() {
               bosW([0.335, yHigh - 0.03, 0.456]),
               bosW([0.26, yHigh - 0.03, 0.442]),
             ],
-            0.0095,
+            0.009,
             0.028,
-            7,
+            cableRadSegs,
+            maxTubSegs,
           ),
         );
       }
@@ -1729,19 +1767,21 @@ export function PowerCableFlow() {
     // 4. Pipa Conduit AC Abu-abu/Putih: Inverter -> AC MCCB -> kWh Exim PLN -> Panel Gedung / Rumah / Trafo
     const acRoutes = buildAcBuildingRoutes({ scenarioId, layout, topology });
     for (const c of acRoutes.acConduitPaths) {
-      conduitParts.push(createFilletedTube(c.points, c.radius, 0.06, 8));
+      conduitParts.push(
+        createFilletedTube(c.points, c.radius, 0.055, conduitRadSegs, maxTubSegs),
+      );
       appendConduitClamps(clampParts, c.points, c.radius, c.clampSpacing);
     }
     clampParts.push(...acRoutes.fittings);
 
     for (const pts of acRoutes.acLoadFlowPaths) {
-      acLoadParts.push(createFilletedTube(pts, 0.0075, 0.055, 6));
+      acLoadParts.push(createFilletedTube(pts, 0.007, 0.05, cableRadSegs, maxTubSegs));
     }
     for (const pts of acRoutes.acGridFlowPaths) {
-      acGridParts.push(createFilletedTube(pts, 0.0075, 0.055, 6));
+      acGridParts.push(createFilletedTube(pts, 0.007, 0.05, cableRadSegs, maxTubSegs));
     }
 
-    // 5. Jalur Kabel Grounding 3D Hijau-Kuning (Array PV -> Combiner -> Inverter -> Ground Rod / Bak Kontrol)
+    // 5. Jalur Kabel Grounding 3D Hijau-Kuning (Array PV -> Combiner -> Inverter -> AC Panel -> Ground Rod / Bak Kontrol)
     const groundingRoutes = buildGroundingRoutes({
       scenarioId,
       layout,
@@ -1754,7 +1794,9 @@ export function PowerCableFlow() {
       hasBattery,
     });
     for (const pts of groundingRoutes.groundingPaths) {
-      groundingParts.push(createFilletedTube(pts, 0.009, 0.045, 7));
+      groundingParts.push(
+        createFilletedTube(pts, 0.0085, 0.042, cableRadSegs, maxTubSegs),
+      );
     }
     conduitParts.push(...groundingRoutes.concretePitParts);
     copperParts.push(...groundingRoutes.copperParts);
@@ -1776,11 +1818,17 @@ export function PowerCableFlow() {
         panelL: pvSpec.dimensionsM.length,
         panelT: pvSpec.dimensionsM.thickness,
       });
+      const homerunRadSegs = isUtilityScale ? 4 : 5;
+      const homerunMaxTub = isUtilityScale ? 24 : 36;
       for (const pts of homeruns.redHomeruns) {
-        pvRedParts.push(createFilletedTube(pts, 0.0075, 0.035, 5));
+        pvRedParts.push(
+          createFilletedTube(pts, 0.0072, 0.032, homerunRadSegs, homerunMaxTub),
+        );
       }
       for (const pts of homeruns.blackHomeruns) {
-        pvBlackParts.push(createFilletedTube(pts, 0.0075, 0.035, 5));
+        pvBlackParts.push(
+          createFilletedTube(pts, 0.0072, 0.032, homerunRadSegs, homerunMaxTub),
+        );
       }
     }
 

@@ -22,7 +22,7 @@ export function AlertStrip({
     return (
       <div
         role="status"
-        className="pointer-events-none fixed inset-x-0 top-[142px] z-20 flex justify-center px-3 sm:top-[108px] lg:top-[64px]"
+        className="pointer-events-none fixed inset-x-0 top-[62px] z-20 flex justify-center px-3 sm:top-[64px]"
       >
         <div
           data-tour="alert-strip"
@@ -35,7 +35,7 @@ export function AlertStrip({
             />
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-[#111113] dark:text-[#FAFAFA]">
-                Audit IEC / SNI: LOLOS ({electricalSummary.installedPvKwp.toFixed(2)} kWp)
+                Monitoring IEC / SNI: Aman ({electricalSummary.installedPvKwp.toFixed(2)} kWp)
               </p>
               <p className="truncate text-[11px] text-zinc-600 dark:text-zinc-400">
                 Rugi tegangan DC {electricalSummary.dcVoltageDropPct.toFixed(2)}% |{' '}
@@ -75,7 +75,7 @@ export function AlertStrip({
         exit={{ opacity: 0, y: -10 }}
         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
         role="alert"
-        className="pointer-events-none fixed inset-x-0 top-[142px] z-20 flex justify-center px-3 sm:top-[108px] lg:top-[64px]"
+        className="pointer-events-none fixed inset-x-0 top-[62px] z-20 flex justify-center px-3 sm:top-[64px]"
       >
         <div
           data-tour="alert-strip"
